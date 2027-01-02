@@ -265,10 +265,10 @@ function uce(/** @type {Xen.Props<'nParamsUI' | 'updateNParams'>} */ {
       const ge = nce(I, { character: N });
       (te(ge), L(ge.events[0]?.id ?? ""));
     },
-    fe = (ce, ge, Ce = I.segmentCount) => {
+    fe = (/** @type {number} */ ce, /** @type {number} */ ge, Ce = I.segmentCount) => {
       te($le(I, ce, ge, Ce));
     },
-    he = (ce, ge) => {
+    he = (/** @type {string} */ ce, /** @type {string=} */ ge) => {
       te(Zle(I, ce, ge));
     },
     re = (ce, ge, Ce = {}) => {
@@ -292,7 +292,7 @@ function uce(/** @type {Xen.Props<'nParamsUI' | 'updateNParams'>} */ {
       opts
     );
   };
-  const __dawTransform = (kind, opts = {}) => {
+  const __dawTransform = (/** @type {string} */ kind, opts = {}) => {
     const bd = typeof __XenTs_bassDawTools !== "undefined" ? __XenTs_bassDawTools : null;
     if (!bd) return;
     const multi = __selIds.size > 1 ? __selIds : null;
@@ -352,7 +352,7 @@ function uce(/** @type {Xen.Props<'nParamsUI' | 'updateNParams'>} */ {
     L(first);
     __setSelIds(new Set(first ? [first] : []));
   };
-  const __bounceBass = async (target) => {
+  const __bounceBass = async (/** @type {string} */ target) => {
     if (__bounceBusy) return;
     __setBounceBusy(target);
     __setBounceMsg("");
@@ -1595,7 +1595,7 @@ const vT = {
   clap: "Clap",
   perc: "Perc"
 };
-function AT(e) {
+function AT(/** @type {string} */ e) {
   return typeof e == "string" && Ny.some((t) => t.value === e);
 }
 const Ky = {
@@ -1633,7 +1633,7 @@ function dce(e, t) {
     n
   );
 }
-function qG(e, t, n) {
+function qG(e, /** @type {string} */ t, /** @type {string} */ n) {
   const r = bc(e);
   return ((r[t] = AT(n) ? n : void 0), r);
 }

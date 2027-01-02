@@ -13,7 +13,7 @@ async function __xenAddWorkletModule(ctx,code,{preferDataOnFile=true}={}){
  let error=null;
  const modes=preferDataOnFile&&typeof location!=='undefined'&&location.protocol==='file:'?['data','blob']:['blob','data'];
  for(const mode of modes){
-  let url=null;
+  let /** @type {string | null} */ url=null;
   try{
    url=mode==='blob'?URL.createObjectURL(new Blob([code],{type:'application/javascript'})):'data:application/javascript;charset=utf-8,'+encodeURIComponent(code);
    await ctx.audioWorklet.addModule(url);
@@ -493,7 +493,7 @@ function __xenObserveResize(targets,callback){
  const noop=Object.freeze({observer:null,disconnect(){}});
  if(typeof ResizeObserver!=='function'||typeof callback!=='function')return noop;
  const list=Array.isArray(targets)?targets:[targets];
- let observer=null;
+ let /** @type {ResizeObserver | null} */ observer=null;
  try{observer=new ResizeObserver(callback)}catch{return noop}
  let attached=0;
  for(const node of list){
@@ -578,7 +578,7 @@ const __xenAudioSafety=(()=>{
   const maxAbs=Number.isFinite(ceiling)&&ceiling>0?ceiling:1.0;
   let repaired=0;
   for(let ch=0;ch<chCount;ch++){
-   let data;
+   let /** @type {Float32Array} */ data;
    try{data=buffer.getChannelData(ch)}catch{continue}
    if(!data)continue;
    for(let i=0;i<data.length;i++){

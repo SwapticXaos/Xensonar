@@ -18,7 +18,7 @@ function normalizeEntrophonInstrument(value) {
   const result=Object.freeze({schema:'xensonar.entrophon-instrument',schemaVersion:1,engineVersion:'c11-v1',name:value.name.trim(),surface:value.surface,config});
   __EntrophonDefinitions.add(result);return result;
 }
-function captureEntrophonInstrument(name,surface='wave') {
+function captureEntrophonInstrument(/** @type {string} */ name,surface='wave') {
   if(!['wave','particle','spectral'].includes(surface))throw new Error('Invalid Entrophon sound origin');
   return normalizeEntrophonInstrument({schema:'xensonar.entrophon-instrument',schemaVersion:1,engineVersion:'c11-v1',name,surface,config:Ew(surface)});
 }
@@ -38,7 +38,7 @@ function resolveEntrophonInstrument(value,note) {
 
 // Pure recipe generation; the same normalizer, renderer and library own the result.
 function generateEntrophonInstrument(random=Math.random){
- const pick=values=>values[Math.floor(random()*values.length)];
+ const pick=(/** @type {string[] | number[]} */ values)=>values[Math.floor(random()*values.length)];
  return normalizeEntrophonInstrument({schema:'xensonar.entrophon-instrument',schemaVersion:1,engineVersion:'c11-v1',surface:'wave',name:'Entrophon discovery',config:{
   ...ES.wave,volume:.35,waveform:pick(['sine','triangle','sawtooth','square']),unison:pick([1,2,3]),detune:random()*12,
   attack:.002+random()*.12,decay:.05+random()*.4,sustain:.25+random()*.7,release:.06+random()*.65,

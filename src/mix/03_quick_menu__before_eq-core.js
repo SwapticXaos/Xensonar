@@ -12,11 +12,11 @@ const __xenGridKey = (e) =>
   e?.kind === "grid"
     ? "grid\0" + (e.instanceId?.startsWith("legacy:") ? e.id : e.instanceId || e.id)
     : e.kind + "\0" + e.id;
-const __xenGridCompatibleMode = (tuningId, mode) =>
+const __xenGridCompatibleMode = (/** @type {string} */ tuningId, /** @type {string} */ mode) =>
   typeof Ka === "function" && !Ka(tuningId).some((m) => m.value === mode)
     ? "chromatic"
     : mode || "chromatic";
-const __xenGridModeName = (id) =>
+const __xenGridModeName = (/** @type {string | undefined} */ id) =>
   (typeof yF !== "undefined" ? yF : []).find((m) => m.value === id)?.label ||
   String(id || "Chromatic");
 /** @param {any} raw @returns {import('../ts/live/quickRack').GridProfile & { bassConfig: import('../ts/live/bassSound').BassGridConfig }} */
@@ -113,7 +113,7 @@ const __XenQuickDisplay = (() => {
   return Object.freeze({
     snapshot: () => mode,
     subscribe: (fn) => (listeners.add(fn), () => listeners.delete(fn)),
-    set(next) {
+    /** @param {string} next */ set(next) {
       if ((next !== "symbol" && next !== "title") || next === mode) return false;
       mode = next;
       try {
@@ -169,7 +169,7 @@ const __XenGridPatternAbbrev = Object.freeze({
   bp_major: "BPD",
   bp_minor: "BPM"
 });
-function __xenQuickGridPatternShort(entry) {
+function __xenQuickGridPatternShort(/** @type {import('../ts/live/quickRack').LibraryRef} */ entry) {
   if (entry?.kind !== "grid") return "";
   const mode = entry.gridProfile?.modeId || "chromatic";
   if (!Object.hasOwn(__XenGridPatternAbbrev, mode)) return "CUS";
@@ -221,8 +221,8 @@ const __XenOctaves = (() => {
   return {
     snapshot: () => state,
     subscribe: (fn) => (listeners.add(fn), () => listeners.delete(fn)),
-    factor: (lane) => 2 ** (state[lane] ?? 0),
-    set(lane, value) {
+    /** @param {string} lane */ factor: (lane) => 2 ** (state[lane] ?? 0),
+    set(/** @type {string} */ lane, /** @type {number} */ value) {
       if (!(lane in state)) return;
       state = { ...state, [lane]: Math.max(-3, Math.min(3, value)) };
       if (typeof __XenNodalSurfaces !== "undefined") __XenNodalSurfaces.refreshPitch?.();
@@ -281,10 +281,10 @@ const __XenMaterialLayers = (() => {
   const emit = () => {
     for (const f of listeners) f();
   };
-  const touch = (id) => {
+  const touch = (/** @type {string} */ id) => {
     if (id) order = Object.freeze([...order.filter((x) => x !== id), id]);
   };
-  const oldestFirst = (primaryId, primaryMuted = false) => {
+  const oldestFirst = (/** @type {string | undefined | null} */ primaryId, primaryMuted = false) => {
     const audible = [
       ...(primaryId && !primaryMuted ? [primaryId] : []),
       ...ids.filter((id) => id !== primaryId)
@@ -295,7 +295,7 @@ const __XenMaterialLayers = (() => {
   return Object.freeze({
     snapshot: () => ids,
     maxVoices: () => maxVoices,
-    setMaxVoices(n) {
+    setMaxVoices(/** @type {number} */ n) {
       const next = Math.max(3, Math.min(6, Math.round(Number(n) || 3)));
       if (next === maxVoices) return maxVoices;
       maxVoices = next;
@@ -308,7 +308,7 @@ const __XenMaterialLayers = (() => {
       return maxVoices;
     },
     subscribe: (f) => (listeners.add(f), () => listeners.delete(f)),
-    toggle(id, validIds, primaryId) {
+    toggle(/** @type {string} */ id, /** @type {string[]} */ validIds, /** @type {string | undefined | null} */ primaryId) {
       if (!validIds.includes(id) || id === primaryId) return false;
       if (ids.includes(id)) {
         ids = Object.freeze(ids.filter((x) => x !== id));
@@ -321,7 +321,7 @@ const __XenMaterialLayers = (() => {
       emit();
       return true;
     },
-    restore(values, allowed, primaryId) {
+    restore(/** @type {string[] | readonly string[]} */ values, /** @type {string[]} */ allowed, /** @type {string | null} */ primaryId) {
       const next = [...new Set(values)]
         .filter((id) => allowed.includes(id) && id !== primaryId)
         .slice(0, maxExtras());
@@ -332,13 +332,13 @@ const __XenMaterialLayers = (() => {
       if (changed) emit();
     },
     oldestFirst,
-    notePrimary(id) {
+    notePrimary(/** @type {string} */ id) {
       if (id && observedPrimary !== id) {
         observedPrimary = id;
         touch(id);
       }
     },
-    restoreOrder(values, primaryId, primaryMuted = false) {
+    restoreOrder(/** @type {string[] | undefined} */ values, /** @type {string | null} */ primaryId, primaryMuted = false) {
       const audible = [
         ...(primaryId && !primaryMuted ? [primaryId] : []),
         ...ids.filter((id) => id !== primaryId)
@@ -351,7 +351,7 @@ const __XenMaterialLayers = (() => {
     },
     // LR9 and Non-Looper use the SAME canonical audible chronology.
     // Recorder auto-activation and manual Shift-activation must not diverge.
-    autoPromote(id, primaryId, primaryMuted, validIds) {
+    autoPromote(/** @type {string} */ id, /** @type {string | undefined | null} */ primaryId, /** @type {boolean} */ primaryMuted, /** @type {string[]} */ validIds) {
       if (!validIds.includes(id)) return null;
       return oldestFirst(primaryId, primaryMuted)
         .filter((x) => x !== id && validIds.includes(x))
@@ -362,7 +362,7 @@ const __XenMaterialLayers = (() => {
     },
     // A shift-click beyond maxVoices displaces only the oldest audible voice. It never
     // deletes a sample, a Quick-Rack tile, or a Session-owned WAV.
-    rolloverKeep(id, validIds, primaryId, primaryMuted) {
+    rolloverKeep(/** @type {string} */ id, /** @type {string[]} */ validIds, /** @type {string | undefined | null} */ primaryId, /** @type {boolean} */ primaryMuted) {
       if (!validIds.includes(id) || id === primaryId || ids.includes(id)) return null;
       return oldestFirst(primaryId, primaryMuted)
         .filter((x) => x !== id && validIds.includes(x))
@@ -375,13 +375,13 @@ const __XenMaterialLayers = (() => {
       observedPrimary = null;
       emit();
     },
-    dropPrimary(id) {
+    dropPrimary(/** @type {string} */ id) {
       if (ids.includes(id)) {
         ids = Object.freeze(ids.filter((value) => value !== id));
         emit();
       }
     },
-    prune(allowed) {
+    prune(/** @type {string[]} */ allowed) {
       const next = ids.filter((id) => allowed.includes(id));
       order = Object.freeze(order.filter((id) => allowed.includes(id)));
       if (next.length !== ids.length) {
@@ -389,10 +389,10 @@ const __XenMaterialLayers = (() => {
         emit();
       }
     },
-    has: (id) => ids.includes(id)
+    has: (/** @type {string} */ id) => ids.includes(id)
   });
 })();
-function __xenMaterialPolyPlan(records, selectedId, secondaryIds) {
+function __xenMaterialPolyPlan(records, selectedId, /** @type {readonly string[]} */ secondaryIds) {
   const available = new Map(
     (records || []).filter((row) => row?.id && row.blob).map((row) => [row.id, row])
   );
@@ -409,7 +409,7 @@ function __xenMaterialPolyPlan(records, selectedId, secondaryIds) {
    replaces ALL active voices; clicking an already active tile toggles only
    that voice. Shift-click/right-click adds or removes a parallel voice up to
    THREE total. Loop-Rec session takes and library material behave identically. */
-function __xenDrumSampleHover(name) {
+function __xenDrumSampleHover(/** @type {string} */ name) {
   return [
     (name || "Select sample") + " · If you need more slots, it’s no crime",
     "to drop percussive samples to a Melodic Loop project, which can",
@@ -426,7 +426,7 @@ function __xenQuickMaterialClickIntent({ kind, isSecondary, shift, isPrimary }) 
    Muting the primary must NOT mute the parallel, polymetric voices. */
 const __XenMaterialPrimarySwitch = (() => {
   let muted = false,
-    restoredSelection = null,
+    /** @type {string | null} */ restoredSelection = null,
     listeners = new Set();
   const emit = () => {
     for (const callback of listeners) callback();
@@ -434,11 +434,11 @@ const __XenMaterialPrimarySwitch = (() => {
   return Object.freeze({
     snapshot: () => muted,
     subscribe: (fn) => (listeners.add(fn), () => listeners.delete(fn)),
-    restore(value, selectedId) {
+    restore(/** @type {boolean} */ value, /** @type {string} */ selectedId) {
       restoredSelection = selectedId;
       this.setMuted(value);
     },
-    selectionChanged(id) {
+    selectionChanged(/** @type {string} */ id) {
       if (restoredSelection === id) {
         restoredSelection = null;
         return;
@@ -457,7 +457,7 @@ const __XenMaterialPrimarySwitch = (() => {
         emit();
       }
     },
-    setMuted(value) {
+    setMuted(/** @type {boolean} */ value) {
       const next = !!value;
       if (muted !== next) {
         muted = next;
@@ -487,12 +487,12 @@ const __XenRFLPitchReentryProbe = (() => {
       }
     })(),
     seq = 0;
-  const stamp = (ctx) => ({
+  const stamp = (/** @type {BaseAudioContext | null} */ ctx) => ({
     perfMs: performance.now(),
     iso: new Date().toISOString(),
     audioSec: ctx?.currentTime ?? null
   });
-  function event(type, detail = {}, ctx = /** @type {BaseAudioContext | null} */ (null)) {
+  function event(/** @type {string} */ type, detail = {}, ctx = /** @type {BaseAudioContext | null} */ (null)) {
     const row = { seq: ++seq, type, ...stamp(ctx), detail };
     if (events.length === max) {
       events.shift();
@@ -522,7 +522,7 @@ const __XenRFLPitchReentryProbe = (() => {
       event("rfl-pitch-worklet-detached", {}, ctx);
     };
   }
-  function setEnabled(value) {
+  function setEnabled(/** @type {boolean} */ value) {
     const next = !!value;
     if (next === enabled) return enabled;
     enabled = next;
@@ -548,7 +548,7 @@ const __XenRFLPitchReentryProbe = (() => {
   }
   // Distinguish physical canvas boundary crossings from the semantic RFL playfield gate.
   if (typeof document !== "undefined") {
-    const boundary = (name, /** @type {Xen.PointerInput} */ e) => {
+    const boundary = (/** @type {string} */ name, /** @type {Xen.PointerInput} */ e) => {
       if (!enabled) return;
       const canvas = e.target?.closest?.("[data-xen-play-area]");
       if (!canvas || canvas.contains(e.relatedTarget)) return;
@@ -702,7 +702,7 @@ class XenLaneShift extends AudioWorkletProcessor {
       diagnostics.attempts = [];
       diagnostics.via = null;
       for (const scheme of schemes) {
-        let url = null;
+        let /** @type {string | null} */ url = null;
         try {
           diagnostics.attempts.push({ scheme, result: "started" });
           if (scheme === "data")
@@ -768,7 +768,7 @@ class XenLaneShift extends AudioWorkletProcessor {
       return null;
     }
   }
-  const tune = (/** @type {AudioWorkletNode} */ node, cents) => {
+  const tune = (/** @type {AudioWorkletNode} */ node, /** @type {number} */ cents) => {
     if (!node || !Number.isFinite(cents)) return;
     const target = Math.max(-1200, Math.min(1200, cents));
     if (node.__xenPitchCents === target) return;
@@ -779,7 +779,7 @@ class XenLaneShift extends AudioWorkletProcessor {
   };
   // P9-C3: every pitch lane warms its delay history before the wet crossfade.
   // This includes RFL's shared bus, which can be inserted at nonzero pitch.
-  const createMaterial = (ctx, cents = 0, startAtSec = 0) => create(ctx, cents, true, startAtSec);
+  const createMaterial = (/** @type {AudioContext} */ ctx, cents = 0, startAtSec = 0) => create(ctx, cents, true, startAtSec);
   return Object.freeze({ ensure, create, createMaterial, tune });
 })();
 /* One Root Follow pitch offset for the entire Root Follow output (synthetic
@@ -788,7 +788,7 @@ const __XenRootFollowPitch = (() => {
   let cents = 0,
     listeners = new Set(),
     devices = new Set();
-  function set(raw) {
+  function set(/** @type {number} */ raw) {
     if (!Number.isFinite(raw)) return;
     const next = Math.max(-1200, Math.min(1200, raw));
     if (next === cents) return;
@@ -826,22 +826,22 @@ const __XenAttackLanes = (() => {
     listeners = new Set();
   const snapshot = () => state;
   const subscribe = (fn) => (listeners.add(fn), () => listeners.delete(fn));
-  function set(lane, raw) {
+  function set(/** @type {string} */ lane, /** @type {number} */ raw) {
     if (!Object.hasOwn(state, lane) || !Number.isFinite(raw)) return;
     const value = Math.max(-2, Math.min(2, raw));
     if (value === state[lane]) return;
     state = Object.freeze({ ...state, [lane]: value });
     for (const cb of listeners) cb();
   }
-  function seconds(lane, bpm) {
+  function seconds(/** @type {string} */ lane, /** @type {number} */ bpm) {
     return ((state[lane] ?? 0) * 60) / Math.max(40, Number(bpm) || 108);
   }
-  function bassHorizon(bpm) {
+  function bassHorizon(/** @type {number} */ bpm) {
     const step = 60 / Math.max(40, Number(bpm) || 108) / 4;
     const standard = Math.max(0.36, Math.min(0.72, step * 6));
     return Math.max(standard, Math.max(0, -seconds("bass", bpm)) + 0.16);
   }
-  function phaseRfl(runtime, now, cycleSec, bpm) {
+  function phaseRfl(runtime, now, /** @type {number} */ cycleSec, bpm) {
     if (!Number.isFinite(runtime.transportAnchor ?? NaN)) {
       /* LIVE-TEMPO-01: the bar line of the Live Room tempo map (the classic formula when no ramp has run) */
       runtime.transportAnchor = __XenLiveTempo.alignBar(now + 0.02, cycleSec, bpm);
@@ -861,7 +861,7 @@ const __XenAttackLanes = (() => {
 /* LIVE-CONTROL14: UI observation and storage run at bounded control rate.
  * Runtime snapshots and AudioParam owners remain synchronous. No note queue. */
 function __xenControlNotifier(listeners) {
-  let timer = null;
+  let /** @type {number | null} */ timer = null;
   const cancel = () => {
     if (timer !== null) {
       clearTimeout(timer);
@@ -877,11 +877,11 @@ function __xenControlNotifier(listeners) {
   };
   return { now, queue, cancel };
 }
-function __xenCreateControlPersistence(commit, keys) {
+function __xenCreateControlPersistence(commit, /** @type {string[]} */ keys) {
   const allowed = new Set(keys);
-  let previous = null,
-    pending = null,
-    timer = null;
+  let /** @type {Xen.LiveParams | null} */ previous = null,
+    /** @type {Xen.LiveParams | null} */ pending = null,
+    /** @type {number | null} */ timer = null;
   const cancel = () => {
     if (timer !== null) clearTimeout(timer);
     timer = null;
@@ -946,11 +946,11 @@ function __xenCreateMaterialVoiceMix() {
     revisions = new Map(),
     pending = new Map(),
     gestures = new Set();
-  const invalidate = (id) => {
+  const invalidate = (/** @type {string} */ id) => {
     revisions.set(id, (revisions.get(id) ?? 0) + 1);
     for (const key of pending.keys()) if (key.id === id) pending.delete(key);
   };
-  const isSettling = (items) => {
+  const isSettling = (/** @type {import('../ts/live/quickRack').LibraryRef[]} */ items) => {
     const ids = items
       ? new Set(items.filter((item) => item?.kind === "material").map((item) => item.id))
       : null;
@@ -971,8 +971,8 @@ function __xenCreateMaterialVoiceMix() {
     if (continuous) uiNotify.queue();
     else uiNotify.now();
   };
-  const get = (id, source = state) => source?.[String(id ?? "")] ?? neutral;
-  function set(id, field, raw, interaction) {
+  const get = (/** @type {string | undefined} */ id, source = state) => source?.[String(id ?? "")] ?? neutral;
+  function set(/** @type {string} */ id, /** @type {string} */ field, /** @type {number} */ raw, /** @type {string=} */ interaction) {
     if (
       typeof id !== "string" ||
       !id ||
@@ -1020,7 +1020,7 @@ function __xenCreateMaterialVoiceMix() {
       );
     }
   }
-  function setMode(id, mode) {
+  function setMode(/** @type {string} */ id, /** @type {string} */ mode) {
     if (!id || !["granular", "vinyl"].includes(mode)) return;
     const before = get(id);
     if (before.nudgeMode === mode) return;
@@ -1030,7 +1030,7 @@ function __xenCreateMaterialVoiceMix() {
     for (const owner of transports.get(id) ?? []) owner.mode(mode);
     notify();
   }
-  function registerTransport(id, owner) {
+  function registerTransport(/** @type {string} */ id, owner) {
     let owners = transports.get(id);
     if (!owners) {
       owners = new Set();
@@ -1050,13 +1050,13 @@ function __xenCreateMaterialVoiceMix() {
       if (!owners.size) transports.delete(id);
     };
   }
-  function beginGesture(id, interaction) {
+  function beginGesture(/** @type {string} */ id, /** @type {string} */ interaction) {
     if (interaction !== "drag") return;
     gestures.add(id);
     invalidate(id);
     for (const owner of transports.get(id) ?? []) owner.beginGesture?.("drag");
   }
-  function endGesture(id, interaction) {
+  function endGesture(/** @type {string} */ id, /** @type {string} */ interaction) {
     if (interaction !== "drag") return;
     gestures.delete(id);
     const revision = revisions.get(id) ?? 0,
@@ -1092,7 +1092,7 @@ function __xenCreateMaterialVoiceMix() {
     }
     __XenNudgeFeedback.endPreview(id);
   }
-  function setFeel(id, feel) {
+  function setFeel(/** @type {string} */ id, /** @type {string} */ feel) {
     if (!id || !["soft", "hard"].includes(feel)) return;
     const before = get(id);
     if (before.nudgeFeel === feel) return;
@@ -1104,7 +1104,7 @@ function __xenCreateMaterialVoiceMix() {
   }
   // P0 SONG PERFORMANCE: commit one coherent mixer snapshot on song activation.
   // The ordinary set()/drag path is deliberately unchanged (no extra storage writes).
-  function restoreSession(items, values = {}) {
+  function restoreSession(/** @type {import('../ts/live/quickRack').LibraryRef[]} */ items, values = {}) {
     const next = { ...state };
     for (const item of items || []) {
       if (item?.kind !== "material") continue;
@@ -1115,7 +1115,7 @@ function __xenCreateMaterialVoiceMix() {
       clearTimeout(attTimers.get(id));
       attTimers.delete(id);
       __XenNudgeFeedback.endPreview(id, true);
-      const bounded = (field, low, high, defaultValue) =>
+      const bounded = (/** @type {string} */ field, /** @type {number} */ low, /** @type {number} */ high, /** @type {number} */ defaultValue) =>
         Number.isFinite(raw[field]) ? Math.min(high, Math.max(low, raw[field])) : defaultValue;
       const cfg = Object.freeze({
         volume: bounded("volume", 0, 1.5, 1),
@@ -1223,7 +1223,7 @@ const __XenMaterialPhase = (() => {
    * Do not use a microtask: it would starve input and transport scheduling.
    * A per-preparation MessageChannel serves unsupported schedulers (Firefox);
    * periodic timer turns remain the task-source fairness fallback. */
-  async function __xenMaterialPrepYield(sequence, messageYield) {
+  async function __xenMaterialPrepYield(/** @type {number} */ sequence, messageYield) {
     /* Every fourth yield uses a timer to avoid starving browser task sources. */
     if (
       sequence % 4 !== 0 &&
@@ -1306,10 +1306,10 @@ const __XenMaterialPhase = (() => {
       return null;
     if (!stillCurrent()) return null;
     let node,
-      timer,
-      probeTimer,
+      /** @type {number | undefined} */ timer,
+      /** @type {number | undefined} */ probeTimer,
       resolveProbe,
-      voiceId = null,
+      /** @type {string | null} */ voiceId = null,
       selectedMode = "granular",
       granularFeel = "soft",
       gestureToken = 0;
@@ -1335,7 +1335,7 @@ const __XenMaterialPhase = (() => {
         node,
         /** @type {(() => void) | null} */ onFault: null,
         ended: false,
-        start(plan, offset, attack, mode, id, feel = "soft") {
+        start(plan, /** @type {number} */ offset, attack, mode, /** @type {string} */ id, feel = "soft") {
           try {
             globalThis.__XenRenderMonitor?.mark("material-player-start", { id, mode }, ctx);
           } catch {}

@@ -21,14 +21,14 @@ function XenMultitrackRoom(){
  const [group,setGroup]=P.useState([]),[band,setBand]=P.useState(null),[eqOpen,setEqOpen]=P.useState(null),[eqWide,setEqWide]=P.useState(()=>{try{return localStorage.getItem('xensonar.mt.eqwide')!=='0'}catch{return true}}),[autoLane,setAutoLane]=P.useState(null);
  const autoDrag=P.useRef(null);
  /* ROOM4-14 recording state (hooks live up here, before the early return that waits for the project) */
- const [recording,setRecording]=P.useState(false),[inputs,setInputs]=P.useState([]);
+ const [recording,setRecording]=P.useState(false),[inputs,setInputs]=P.useState(/** @type {MediaDeviceInfo[]} */ ([]));
  const [recDevice,setRecDevice]=P.useState(()=>{try{return localStorage.getItem('xensonar.mt.recdev')||''}catch{return ''}}),[recLat,setRecLat]=P.useState(()=>{try{const v=localStorage.getItem('xensonar.mt.reclat');return v==null?null:Number(v)}catch{return null}});
  const recRef=P.useRef(null),recFinishRef=P.useRef(null),trackMeters=P.useRef(new Map()),meterFall=P.useRef(new Map()),peakRef=P.useRef(null),peakHold=P.useRef(0),inMeterRef=P.useRef(null);
  const [metro,setMetro]=P.useState(()=>{try{return localStorage.getItem('xensonar.mt.metro')==='1'}catch{return false}}),[countIn,setCountIn]=P.useState(()=>{try{return localStorage.getItem('xensonar.mt.countin')==='1'}catch{return false}});
  engine.metro=metro;engine.countIn=countIn;
  const toggleMetro=()=>{const v=!metro;setMetro(v);try{localStorage.setItem('xensonar.mt.metro',v?'1':'0')}catch{}announce(v?'Metronome on':'Metronome off')};
  const toggleCountIn=()=>{const v=!countIn;setCountIn(v);try{localStorage.setItem('xensonar.mt.countin',v?'1':'0')}catch{}announce(v?'Count-in on':'Count-in off')};
- const inGroup=id=>group.length>1&&group.includes(id);const selIds=()=>group.length>1?group.filter(id=>findClip(id)):(sel?[sel]:[]);
+ const inGroup=(/** @type {string | import('../ts/multitrack/multitrackContracts').ClipId} */ id)=>group.length>1&&group.includes(id);const selIds=()=>group.length>1?group.filter(id=>findClip(id)):(sel?[sel]:[]);
  const [exportFormat,setExportFormat]=P.useState(()=>{try{const v=/** @type {string} */ (localStorage.getItem('xensonar.mt.exportfmt'));return ['pcm16','pcm24','float32'].includes(v??'')?v:'pcm16'}catch{return 'pcm16'}}),[exportFinish,setExportFinish]=P.useState(()=>{try{const v=/** @type {string} */ (localStorage.getItem('xensonar.mt.exportfinish'));return ['','lufs-14','lufs-16','lufs-23'].includes(v??'')?v:''}catch{return ''}}),[busy,setBusy]=P.useState(false);
  const rootRef=P.useRef(/** @type {Div} */ (null)),keyRef=P.useRef(/** @type {((e: Xen.KeyInput) => void) | null} */ (null)),hist=P.useRef(/** @type {{ past: Project[]; future: Project[] }} */ ({past:[],future:[]})),saveTimer=P.useRef(/** @type {number | null} */ (null)),phRef=P.useRef(/** @type {Div} */ (null)),meterRef=P.useRef(/** @type {(HTMLDivElement & { __w?: string }) | null} */ (null)),rafRef=P.useRef(0),meterCleanupRef=P.useRef(/** @type {(() => void) | null} */ (null)),drag=P.useRef(null),projectRef=P.useRef(/** The open arrangement: null only until the first load, code that can run earlier checks it. @type {Project} */ (/** @type {any} */ (null))),libRef=P.useRef(new Map());
  projectRef.current=/** @type {Project} */ (project);
@@ -38,11 +38,11 @@ function XenMultitrackRoom(){
  const viewGeo=()=>{const el=scrollRef.current,rr=rulerRef.current?.offsetHeight??29;return {el,uh:Math.max(20,(el?.clientHeight??300)-rr),uw:Math.max(40,(el?.clientWidth??800)-240)}};
  const vView=()=>{const p=projectRef.current,{el,uh}=viewGeo();return _me.computeRailAxisView(el?.scrollTop??0,uh,p.trackHeight,p.tracks.length)};
  const hView=()=>{const p=projectRef.current,{el,uw}=viewGeo();return _me.computeRailAxisView(el?.scrollLeft??0,uw,p.zoom,totalRef.current)};
- const setThumb=(th,v,x)=>{if(!th)return;const {offsetPct:a,sizePct:b}=_me.computeRailThumbPercent(v);if(x){th.style.left=a+'%';th.style.width=b+'%'}else{th.style.top=a+'%';th.style.height=b+'%'}};
+ const setThumb=(/** @type {Div} */ th,/** @type {import('../ts/multitrack/multitrackEditMath').RailAxisView} */ v,/** @type {boolean} */ x)=>{if(!th)return;const {offsetPct:a,sizePct:b}=_me.computeRailThumbPercent(v);if(x){th.style.left=a+'%';th.style.width=b+'%'}else{th.style.top=a+'%';th.style.height=b+'%'}};
  const updateRail=()=>{if(!projectRef.current)return;setThumb(thumbRef.current,vView(),false);setThumb(hthumbRef.current,hView(),true)};
  P.useLayoutEffect(()=>{const el=scrollRef.current,ps=pendingScroll.current;if(el&&ps){if(ps.top!=null)el.scrollTop=ps.top;if(ps.left!=null)el.scrollLeft=ps.left;pendingScroll.current=null}updateRail()});
  P.useEffect(()=>{if(project)consumeRef.current?.()},[!!project]);
- const announce=t=>{setSay('');setTimeout(()=>setSay(t),20)};
+ const announce=(/** @type {string} */ t)=>{setSay('');setTimeout(()=>setSay(t),20)};
  P.useEffect(()=>{let live=true;loadProject().then(raw=>{if(!live)return;
   const result=sanitize(raw,bridge?.getLiveBpm?.()),returned=__XenMultitrackRoundTrip.takeReceipt();
   if(globalThis.__XenMultitrackContracts&&globalThis.__XenTs_units)globalThis.__XenTs_units.recordBoundaryShadow('multitrack.project.load',globalThis.__XenMultitrackContracts.validateMultitrackProject(result));
@@ -67,7 +67,7 @@ function XenMultitrackRoom(){
  /* MT-PROJECTS: switching projects. The working project is put away first (unless it is untouched); if that fails nothing changes. */
  const [projRev,setProjRev]=P.useState(0);
  const projectActions=(()=>{const untouched=(/** @type {Project} */ p)=>!p.tracks.some(t=>t.clips.length)&&(p.name||'')==='Untitled Arrangement';
-  const switchTo=async(next,label)=>{const cur=projectRef.current;clearTimeout(saveTimer.current);
+  const switchTo=async(/** @type {Xen.MultitrackProject} */ next,/** @type {string} */ label)=>{const cur=projectRef.current;clearTimeout(saveTimer.current);
    try{if(cur&&!untouched(cur))await archivePut(cur)}catch{setStatus('The current project could not be put away; nothing was changed.');return false}
    stopPlayback();hist.current={past:[],future:[]};setSel(null);setTrackSel(null);setCursor(0);pushEq(next);setProject(next);projectRef.current=next;
    try{await saveProject(next)}catch{setStatus('Saving failed; keep this tab open and export a mixdown.')}setProjRev(v=>v+1);announce(label);setStatus(label);return true};
@@ -81,13 +81,13 @@ function XenMultitrackRoom(){
  /* ROOM4-11: project <-> shared EQ state. pushEq: project -> live EQ (identity compare, so an unchanged curve costs nothing). The subscription below writes edits back (debounced). */
  const eqSeen=P.useRef(new Map());
  const eqFlatCurve=()=>({a:Array(360).fill(0),b:Array(360).fill(0),morph:0,enabled:true,manualCenters:[]});
- const pushEq=p=>{const seen=eqSeen.current;for(const t of p.tracks){const key=eqKey(t.id);if(t.eq){if(seen.get(key+'p')!==t.eq){__XenEQ.set(key,t.eq);seen.set(key+'p',t.eq);seen.set(key,__XenEQ.get(key))}}else if(seen.get(key+'p')){__XenEQ.set(key,eqFlatCurve());seen.delete(key+'p');seen.set(key,__XenEQ.get(key))}}};
- const keepEq=(/** @type {Project} */ target,cur)=>({...target,tracks:target.tracks.map(t=>{const c=cur.tracks.find(x=>x.id===t.id);if(!c)return t;const n={...t};if(c.eq)n.eq=c.eq;else delete n.eq;return n})});// EQ edits are not history steps: undoing something else must not roll them back
- const apply=(next,label)=>{pushEq(next);setProject(next);projectRef.current=next;if(engine.update(next,libRef.current)){const b=engine.restartBeat??engine.position()??cursor;engine.restartBeat=null;void play(b,next)}persist(next);if(label)announce(label)};
- const commit=(next,label)=>{const prev=projectRef.current;if(prev){hist.current.past.push(prev);if(hist.current.past.length>100)hist.current.past.shift();hist.current.future=[]}apply(next,label)};
+ const pushEq=(/** @type {Xen.MultitrackProject} */ p)=>{const seen=eqSeen.current;for(const t of p.tracks){const key=eqKey(t.id);if(t.eq){if(seen.get(key+'p')!==t.eq){__XenEQ.set(key,t.eq);seen.set(key+'p',t.eq);seen.set(key,__XenEQ.get(key))}}else if(seen.get(key+'p')){__XenEQ.set(key,eqFlatCurve());seen.delete(key+'p');seen.set(key,__XenEQ.get(key))}}};
+ const keepEq=(/** @type {Project} */ target,/** @type {Xen.MultitrackProject} */ cur)=>({...target,tracks:target.tracks.map(t=>{const c=cur.tracks.find(x=>x.id===t.id);if(!c)return t;const n={...t};if(c.eq)n.eq=c.eq;else delete n.eq;return n})});// EQ edits are not history steps: undoing something else must not roll them back
+ const apply=(next,/** @type {string | undefined} */ label)=>{pushEq(next);setProject(next);projectRef.current=next;if(engine.update(next,libRef.current)){const b=engine.restartBeat??engine.position()??cursor;engine.restartBeat=null;void play(b,next)}persist(next);if(label)announce(label)};
+ const commit=(next,/** @type {string | undefined} */ label)=>{const prev=projectRef.current;if(prev){hist.current.past.push(prev);if(hist.current.past.length>100)hist.current.past.shift();hist.current.future=[]}apply(next,label)};
  const undo=()=>{const h=hist.current;if(!h.past.length)return;h.future.push(projectRef.current);apply(keepEq(/** @type {Project} */ (h.past.pop()),projectRef.current),'Undo')};
  const redo=()=>{const h=hist.current;if(!h.future.length)return;h.past.push(projectRef.current);apply(keepEq(/** @type {Project} */ (h.future.pop()),projectRef.current),'Redo')};
- P.useEffect(()=>{let timer=null;const sync=()=>{timer=null;const p=projectRef.current;if(!p)return;let changed=false;const seen=eqSeen.current;
+ P.useEffect(()=>{let /** @type {number | null} */ timer=null;const sync=()=>{timer=null;const p=projectRef.current;if(!p)return;let changed=false;const seen=eqSeen.current;
   const tracks=p.tracks.map(t=>{const key=eqKey(t.id),cfg=__XenEQ.get(key);if(cfg===seen.get(key))return t;seen.set(key,cfg);const e=eqFlat(cfg)?undefined:eqPick(cfg);if(!e&&!t.eq)return t;changed=true;seen.set(key+'p',e);const nt={...t};if(e)nt.eq=e;else delete nt.eq;return nt});
   if(changed){const next={...p,tracks};setProject(next);projectRef.current=next;persist(next)}};
   const off=__XenEQ.subscribe(()=>{clearTimeout(timer);timer=setTimeout(sync,250)});return()=>{off();clearTimeout(timer)}},[]);
@@ -113,12 +113,12 @@ function XenMultitrackRoom(){
   catch(e){setStatus('Import failed: '+(e?.message||e))}finally{setBusy(false)}};
  /* View changes (track height, zoom) are not edits: no undo entry, no audio re-sync, saved at rest. */
  const applyView=(next,label)=>{setProject(next);projectRef.current=next;persist(next);if(label)announce(label)};
- const applyAxis=(axis,v)=>{const p=projectRef.current,{el,uh,uw}=viewGeo();if(!el||!p)return;
+ const applyAxis=(/** @type {string | undefined} */ axis,v)=>{const p=projectRef.current,{el,uh,uw}=viewGeo();if(!el||!p)return;
   if(axis==='x'){const T=Math.max(1,totalRef.current),vis=clamp(v.visible,Math.min(1,T),T),z=uw/vis,left=v.start*z;
    if(Math.abs(z-p.zoom)>1e-6*z){pendingScroll.current={left};applyView({...p,zoom:z})}else{el.scrollLeft=left;updateRail()}return}
   const n=Math.max(1,p.tracks.length),vis=clamp(v.visible,Math.min(1,n),n),h=uh/vis,top=v.start*h;
   if(Math.abs(h-p.trackHeight)>1e-6*h){pendingScroll.current={top};applyView({...p,trackHeight:h})}else{el.scrollTop=top;updateRail()}};
- const railDown=(/** @type {Xen.PointerInput} */ e,axis,mode)=>{if(e.button!==0)return;e.preventDefault();e.stopPropagation();const r=/** @type {HTMLElement} */ ((axis==='x'?hrailRef:railRef).current),rect=r.getBoundingClientRect(),c=axis==='x'?e.clientX:e.clientY;let view=axis==='x'?hView():vView();
+ const railDown=(/** @type {Xen.PointerInput} */ e,/** @type {undefined | 'x' | 'y'} */ axis,mode)=>{if(e.button!==0)return;e.preventDefault();e.stopPropagation();const r=/** @type {HTMLElement} */ ((axis==='x'?hrailRef:railRef).current),rect=r.getBoundingClientRect(),c=axis==='x'?e.clientX:e.clientY;let view=axis==='x'?hView():vView();
   /* MT-NAV-SEEK: while the arrangement plays, a click in the timeline navigator also moves the play position there and keeps playing from that point (like the overview of the Wave Editor) */
   if(mode==='jump'&&axis==='x'&&engine.playing&&rect.width>0){const beat=snap(clamp((c-rect.left)/rect.width,0,1)*Math.max(1,totalRef.current));setCursor(beat);void play(beat)}
   /* MT-NAV-SEEK-02: a click WITHOUT dragging anywhere in the navigator (also inside the view window or on its edges) seeks while playing, as in the other rooms; a drag still only moves / zooms the view */
@@ -129,9 +129,9 @@ function XenMultitrackRoom(){
  const railMove=(/** @type {Xen.ClientPoint} */ e)=>{const d=railDrag.current;if(!d)return;d.pending=d.axis==='x'?e.clientX:e.clientY;if(!d.raf)d.raf=requestAnimationFrame(()=>{d.raf=0;if(railDrag.current===d)flushRail(d)})};
  const railUp=(/** @type {Xen.MouseInput | null | undefined} */ e)=>{const d=railDrag.current;if(!d)return;if(d.raf){cancelAnimationFrame(d.raf);d.raf=0}flushRail(d);railDrag.current=null;
   if(d.seek&&e?.type==='pointerup'&&Math.abs(e.clientX-d.seek.x)<4&&engine.playing){const beat=snap(clamp((d.seek.x-d.seek.rect.left)/d.seek.rect.width,0,1)*Math.max(1,totalRef.current));setCursor(beat);void play(beat)}};
- const railFit=axis=>{const v=axis==='x'?hView():vView();applyAxis(axis,{start:0,visible:v.total});announce(axis==='x'?'Whole arrangement in view':'All tracks in view')};
+ const railFit=(/** @type {string} */ axis)=>{const v=axis==='x'?hView():vView();applyAxis(axis,{start:0,visible:v.total});announce(axis==='x'?'Whole arrangement in view':'All tracks in view')};
  /* Keyboard for the bars (they replace the zoom slider): arrows scroll, Shift+arrows or +/- zoom, Home/End, Enter = show all. */
- const railKey=(/** @type {Xen.KeyInput} */ e,axis)=>{const v=axis==='x'?hView():vView(),nv=_me.stepRailViewportByKey(v,e.key,!!e.shiftKey,axis==='x'?projectRef.current.beatsPerBar:1,axis);
+ const railKey=(/** @type {Xen.KeyInput} */ e,/** @type {'x' | 'y'} */ axis)=>{const v=axis==='x'?hView():vView(),nv=_me.stepRailViewportByKey(v,e.key,!!e.shiftKey,axis==='x'?projectRef.current.beatsPerBar:1,axis);
   if(nv==='fit'){e.preventDefault();e.stopPropagation();railFit(axis);return}
   if(!nv)return;e.preventDefault();e.stopPropagation();applyAxis(axis,nv)};
  /* Ctrl/Cmd + wheel over the timeline zooms horizontally around the pointer (non-passive listener, room open only). */
@@ -139,25 +139,25 @@ function XenMultitrackRoom(){
   applyAxis('x',_me.computeWheelZoomViewport(hView(),(e.clientX-r.left-240)/uw,e.deltaY))};el.addEventListener('wheel',wheel,{passive:false});return()=>el.removeEventListener('wheel',wheel)},[!!project]);
  if(!project)return u.jsx('div',{className:'xmt',children:'Loading arrangement …'});
  const bpb=project.beatsPerBar,ppb=project.zoom,step=1/project.grid.div;
- const snap=b=>_me.snapMultitrackBeat(b,project.grid.snap,project.grid.div);
+ const snap=(/** @type {number} */ b)=>_me.snapMultitrackBeat(b,project.grid.snap,project.grid.div);
  const len=(/** @type {Clip} */ c)=>clipLen(c,libMap,project.bpm);const cyc=(/** @type {Clip} */ c)=>cycleBeats(libMap.get(c.materialId),c,project.bpm);
- const mapClips=(p,fn)=>({...p,tracks:p.tracks.map(t=>({...t,clips:t.clips.map(c=>fn(c,t))}))});
- const updTrack=(id,patch,label)=>commit({...project,tracks:project.tracks.map(t=>t.id===id?{...t,...patch}:t)},label);
- const updClip=(cid,patch,label)=>commit(mapClips(project,c=>c.id===cid?{...c,...patch}:c),label);
- const findClip=(cid,p=project)=>{for(const t of p.tracks)for(const c of t.clips)if(c.id===cid)return {t,c};return null};
- const removeClip=cid=>{commit({...project,tracks:project.tracks.map(t=>({...t,clips:t.clips.filter(c=>c.id!==cid)}))},'Clip removed');setSel(null);rootRef.current?.focus({preventScroll:true})};
+ const mapClips=(/** @type {Xen.MultitrackProject} */ p,fn)=>({...p,tracks:p.tracks.map(t=>({...t,clips:t.clips.map(c=>fn(c,t))}))});
+ const updTrack=(id,patch,/** @type {string=} */ label)=>commit({...project,tracks:project.tracks.map(t=>t.id===id?{...t,...patch}:t)},label);
+ const updClip=(/** @type {string | import('../ts/multitrack/multitrackContracts').ClipId} */ cid,patch,/** @type {string} */ label)=>commit(mapClips(project,c=>c.id===cid?{...c,...patch}:c),label);
+ const findClip=(/** @type {string | import('../ts/multitrack/multitrackContracts').ClipId} */ cid,p=project)=>{for(const t of p.tracks)for(const c of t.clips)if(c.id===cid)return {t,c};return null};
+ const removeClip=(/** @type {string | import('../ts/multitrack/multitrackContracts').ClipId} */ cid)=>{commit({...project,tracks:project.tracks.map(t=>({...t,clips:t.clips.filter(c=>c.id!==cid)}))},'Clip removed');setSel(null);rootRef.current?.focus({preventScroll:true})};
  /* ROOM4-10 markers: named flags on the ruler (beats, so they follow nothing but the grid), part of the project and of undo */
  const markers=project.markers||[];
- const setMarkers=(list,label)=>commit({...project,markers:[...list].sort((a,b)=>a.beat-b.beat)},label);
- const addMarker=beat=>{const b=Math.max(0,Math.round(beat*1000)/1000);if(markers.some(m=>Math.abs(m.beat-b)<1e-6)){announce('There is already a marker here');return}if(markers.length>=256){announce('Marker limit reached');return}setMarkers([...markers,{id:uid('mk'),beat:b,name:'Marker '+(markers.length+1)}],'Marker added at '+fmtPos(b,bpb))};
- const renameMarker=m=>{const n=window.prompt('Marker name',m.name||'');if(n==null)return;setMarkers(markers.map(x=>x.id===m.id?{...x,name:String(n).slice(0,40)}:x),'Marker renamed')};
+ const setMarkers=(list,/** @type {string} */ label)=>commit({...project,markers:[...list].sort((a,b)=>a.beat-b.beat)},label);
+ const addMarker=(/** @type {number} */ beat)=>{const b=Math.max(0,Math.round(beat*1000)/1000);if(markers.some(m=>Math.abs(m.beat-b)<1e-6)){announce('There is already a marker here');return}if(markers.length>=256){announce('Marker limit reached');return}setMarkers([...markers,{id:uid('mk'),beat:b,name:'Marker '+(markers.length+1)}],'Marker added at '+fmtPos(b,bpb))};
+ const renameMarker=(/** @type {import('../ts/multitrack/multitrack').MultitrackMarker} */ m)=>{const n=window.prompt('Marker name',m.name||'');if(n==null)return;setMarkers(markers.map(x=>x.id===m.id?{...x,name:String(n).slice(0,40)}:x),'Marker renamed')};
  /* MT-PARTS-01: the colour belongs to the part name: setting it on one marker sets it on every marker with that name (one undo step) */
- const setPartColor=(m,color)=>{const k=partKey(m.name);setMarkers(markers.map(x=>(x.id===m.id||(k&&partKey(x.name)===k))?(color?{...x,color}:(({color:_,...rest})=>rest)(x)):x),color?'Part colour set'+(m.name?' for '+m.name:''):'Part colour removed'+(m.name?' from '+m.name:''))};
- const partColorItems=m=>{const cur=partColors(markers)[markers.findIndex(x=>x.id===m.id)];return [...PART_COLORS.map(([n,c])=>({label:u.jsxs('span',{'data-xmt-part-color':c,children:[u.jsx('b',{style:{color:c},children:cur===c?'◉ ':'● '}),'Part colour: '+n]}),run:()=>setPartColor(m,c)})),{label:'No part colour',run:()=>setPartColor(m,null),disabled:!cur}]};
- const markerMenu=(e,m)=>{const i=markers.findIndex(x=>x.id===m.id),next=markers[i+1];openMenu(e,m.name||'Marker',[{label:'Cursor here',run:()=>setCursor(m.beat)},{label:'Play from here',run:()=>{setCursor(m.beat);void play(m.beat)}},{label:'Loop to the next marker',run:()=>setLoop({start:m.beat,end:next.beat,on:true}),disabled:!next},{label:'Loop from the previous marker',run:()=>setLoop({start:markers[i-1].beat,end:m.beat,on:true}),disabled:i<1},'-',{label:'Rename …',run:()=>renameMarker(m)},{label:'Move to the cursor',run:()=>setMarkers(markers.map(x=>x.id===m.id?{...x,beat:Math.max(0,cursor)}:x),'Marker moved')},{label:'Delete marker',run:()=>setMarkers(markers.filter(x=>x.id!==m.id),'Marker deleted')},'-',...partColorItems(m)])};
+ const setPartColor=(/** @type {import('../ts/multitrack/multitrack').MultitrackMarker} */ m,/** @type {string | null} */ color)=>{const k=partKey(m.name);setMarkers(markers.map(x=>(x.id===m.id||(k&&partKey(x.name)===k))?(color?{...x,color}:(({color:_,...rest})=>rest)(x)):x),color?'Part colour set'+(m.name?' for '+m.name:''):'Part colour removed'+(m.name?' from '+m.name:''))};
+ const partColorItems=(/** @type {import('../ts/multitrack/multitrack').MultitrackMarker} */ m)=>{const cur=partColors(markers)[markers.findIndex(x=>x.id===m.id)];return [...PART_COLORS.map(([n,c])=>({label:u.jsxs('span',{'data-xmt-part-color':c,children:[u.jsx('b',{style:{color:c},children:cur===c?'◉ ':'● '}),'Part colour: '+n]}),run:()=>setPartColor(m,c)})),{label:'No part colour',run:()=>setPartColor(m,null),disabled:!cur}]};
+ const markerMenu=(/** @type {import('../ts/runtime/react').UiMouseEvent<HTMLButtonElement>} */ e,/** @type {import('../ts/multitrack/multitrack').MultitrackMarker} */ m)=>{const i=markers.findIndex(x=>x.id===m.id),next=markers[i+1];openMenu(e,m.name||'Marker',[{label:'Cursor here',run:()=>setCursor(m.beat)},{label:'Play from here',run:()=>{setCursor(m.beat);void play(m.beat)}},{label:'Loop to the next marker',run:()=>setLoop({start:m.beat,end:next.beat,on:true}),disabled:!next},{label:'Loop from the previous marker',run:()=>setLoop({start:markers[i-1].beat,end:m.beat,on:true}),disabled:i<1},'-',{label:'Rename …',run:()=>renameMarker(m)},{label:'Move to the cursor',run:()=>setMarkers(markers.map(x=>x.id===m.id?{...x,beat:Math.max(0,cursor)}:x),'Marker moved')},{label:'Delete marker',run:()=>setMarkers(markers.filter(x=>x.id!==m.id),'Marker deleted')},'-',...partColorItems(m)])};
 /* ROOM4-13 automation lanes: click an empty place to add a point, drag to move it, double-click or right-click a point to delete it */
  const setAutoPts=(p,tid,name,pts)=>({...p,tracks:p.tracks.map(t=>{if(t.id!==tid)return t;const n={...t},a={...(t.auto||{})};if(pts&&pts.length)a[name]=pts;else delete a[name];const clean=sanitizeAuto(a);if(clean)n.auto=clean;else delete n.auto;return n})});
- const autoGeo=(name,w,h)=>_me.createAutomationAxisMapper(AUTO[name],h);
+ const autoGeo=(name,/** @type {number} */ w,/** @type {number} */ h)=>_me.createAutomationAxisMapper(AUTO[name],h);
  const autoPointerDown=(/** @type {Xen.PointerInput} */ e,/** @type {Track} */ t,name)=>{if(e.button!==0)return;e.preventDefault();const /** @type {HTMLElement} */ svg=e.currentTarget,r=svg.getBoundingClientRect(),g=autoGeo(name,r.width,r.height),pts=[...(t.auto?.[name]||[])];
   let idx=e.target.dataset?.i!==undefined?Number(e.target.dataset.i):-1;
   if(idx<0){const b=Math.max(0,snap((e.clientX-r.left)/ppb)),v=g.vOf(e.clientY-r.top);if(pts.some(q=>Math.abs(q.b-b)<1e-6)){idx=pts.findIndex(q=>Math.abs(q.b-b)<1e-6)}else{pts.push({b,v});pts.sort((x,y)=>x.b-y.b);idx=pts.findIndex(q=>q.b===b);const next=setAutoPts(projectRef.current,t.id,name,pts);setProject(next);projectRef.current=next}}
@@ -171,14 +171,14 @@ function XenMultitrackRoom(){
  const autoPointerUp=()=>{const d=autoDrag.current;if(!d)return;if(d.raf){cancelAnimationFrame(d.raf);d.raf=0}flushAuto(d);autoDrag.current=null;const p=projectRef.current;if(p===d.base&&!d.moved)return;projectRef.current=d.base;commit(p,AUTO[d.name].label+' curve edited')};
  /* the pointer is captured by the lane while dragging, so double-click / right-click reach the lane, not the dot: find the nearest dot by distance */
  const autoNearest=(/** @type {Xen.MouseInput} */ ev,/** @type {Track} */ t,name)=>{const r=ev.currentTarget.getBoundingClientRect(),g=autoGeo(name,r.width,r.height);return _me.findNearestAutomationPoint(t.auto?.[name]||[],ev.clientX-r.left,ev.clientY-r.top,ppb,g.yOf)};
- const autoDelete=(/** @type {Track} */ t,name,i)=>{const pts=[...(t.auto?.[name]||[])];pts.splice(i,1);commit(setAutoPts(project,t.id,name,pts),pts.length?'Point deleted':AUTO[name].label+' curve removed')};
+ const autoDelete=(/** @type {Track} */ t,name,/** @type {number} */ i)=>{const pts=[...(t.auto?.[name]||[])];pts.splice(i,1);commit(setAutoPts(project,t.id,name,pts),pts.length?'Point deleted':AUTO[name].label+' curve removed')};
  const removeClips=ids=>{const set=new Set(ids);commit({...project,tracks:project.tracks.map(t=>({...t,clips:t.clips.filter(c=>!set.has(c.id))}))},ids.length+' clips removed');setSel(null);setGroup([]);rootRef.current?.focus({preventScroll:true})};
- const patchClips=(ids,fn,label)=>{const set=new Set(ids);commit(mapClips(project,c=>set.has(c.id)?{...c,...fn(c)}:c),label)};
+ const patchClips=(ids,fn,/** @type {string} */ label)=>{const set=new Set(ids);commit(mapClips(project,c=>set.has(c.id)?{...c,...fn(c)}:c),label)};
  const groupBounds=ids=>{const sp=[];for(const id of ids){const f=findClip(id);if(f)sp.push({startBeat:f.c.startBeat,lenBeats:len(f.c)})}return _me.computeClipGroupBounds(sp)};
  const duplicateClips=ids=>{const {a,b}=groupBounds(ids),shift=b-a,made=[];const tracks=project.tracks.map(t=>{const add=t.clips.filter(c=>ids.includes(c.id)).map(c=>{const n={...fixedLen(c),id:uid('clip'),startBeat:c.startBeat+shift};made.push(n.id);return n});return add.length?{...t,clips:[...t.clips,...add]}:t});commit({...project,tracks},ids.length+' clips duplicated to '+fmtPos(a+shift,bpb));setGroup(made);setSel(made[0]||null)};
  const copyClips=ids=>{const {a}=groupBounds(ids),items=[];for(const t of project.tracks)for(const c of t.clips)if(ids.includes(c.id))items.push({tid:t.id,clip:{...fixedLen(c)},rel:c.startBeat-a});clipboard={group:items};announce(items.length+' clips copied')};
- const insertClip=(tid,c,label)=>{commit({...project,tracks:project.tracks.map(t=>t.id===tid?{...t,clips:[...t.clips,c]}:t)},label);setSel(c.id);setTrackSel(tid)};
- const fixedLen=c=>({...c,lenBeats:len(c),repeats:undefined});
+ const insertClip=(tid,c,/** @type {string} */ label)=>{commit({...project,tracks:project.tracks.map(t=>t.id===tid?{...t,clips:[...t.clips,c]}:t)},label);setSel(c.id);setTrackSel(tid)};
+ const fixedLen=(/** @type {Xen.MultitrackClip} */ c)=>({...c,lenBeats:len(c),repeats:undefined});
  /* ROOM4-08: rhythm section as a source. The pattern is rendered once by its authentic owner (same path as the library
     audition), cut to its exact loop length and kept as a normal Material (lossless float WAV) with a known tempo. */
  const rhythm=(()=>{try{const l=__XenRhythmSources.current?.list?.();return l?{ready:true,drums:l.drums||[],bass:l.bass||[]}:{ready:false,drums:[],bass:[]}}catch{return {ready:false,drums:[],bass:[]}}})();
@@ -192,8 +192,8 @@ function XenMultitrackRoom(){
    announce((kind==='drum'?'Drum pattern ':'Bass pattern ')+r.name+' added')}
   catch(e){setStatus('Could not add the '+(kind==='drum'?'drum':'bass')+' pattern: '+String(e?.message||e))}finally{setBusy(false)}};
  /* ROOM4-07 warp edits: one factor scales cycle, length and in-point together, so the clip keeps its content. */
- const warpPatch=(/** @type {Clip} */ c,stretch)=>_me.computeClipWarpPatch(c.stretch,len(c),c.inBeat,stretch);
- const setStretch=(/** @type {Clip} */ c,stretch,label)=>updClip(c.id,warpPatch(c,stretch),label||('Stretch ×'+(Math.round(clamp(stretch,.05,20)*1000)/1000)));
+ const warpPatch=(/** @type {Clip} */ c,/** @type {number} */ stretch)=>_me.computeClipWarpPatch(c.stretch,len(c),c.inBeat,stretch);
+ const setStretch=(/** @type {Clip} */ c,/** @type {number} */ stretch,/** @type {string=} */ label)=>updClip(c.id,warpPatch(c,stretch),label||('Stretch ×'+(Math.round(clamp(stretch,.05,20)*1000)/1000)));
  const resetWarp=(/** @type {Clip} */ c)=>updClip(c.id,{...warpPatch(c,1),warp:c.synth?'synth':undefined,pitch:undefined,reverse:undefined},'Original speed, pitch and direction restored');
  const startBand=(/** @type {Xen.MouseInput} */ e)=>{if(e.button!==0||e.target!==e.currentTarget)return;const x0=e.clientX,y0=e.clientY,additive=e.shiftKey||e.ctrlKey||e.metaKey,base=additive?(group.length>1?group:(sel?[sel]:[])):[];let moved=false,r=null,raf=0;
   const rect=(/** @type {Xen.ClientPoint} */ ev)=>({l:Math.min(x0,ev.clientX),t:Math.min(y0,ev.clientY),r:Math.max(x0,ev.clientX),b:Math.max(y0,ev.clientY)});
@@ -208,33 +208,33 @@ function XenMultitrackRoom(){
   window.addEventListener('pointermove',move);window.addEventListener('pointerup',up);window.addEventListener('pointercancel',cancel);window.addEventListener('blur',cancel);document.addEventListener('visibilitychange',onVis)};
  const magnet=b=>_me.magnetizeBeatToBar(b,project.grid.snap,project.grid.div,bpb,ppb);
  const warpInfo=(/** @type {Clip} */ c,/** @type {Track} */ t)=>{const e=libMap.get(c.materialId),a=e?audio.get(e.id):null;if(!a?.buffer)return '';return _me.formatClipWarpSummary(c.stretch,c.reverse,c.warp,pitchCentsOf(c,t),voiceSource(c,t,e,a.buffer,project.bpm).state)};
- const duplicateClip=cid=>{const f=findClip(cid);if(!f)return;const n={...fixedLen(f.c),id:uid('clip'),startBeat:f.c.startBeat+len(f.c)};insertClip(f.t.id,n,'Clip duplicated to '+fmtPos(n.startBeat,bpb))};
- const splitClip=cid=>{const f=findClip(cid);if(!f)return;const pair=_me.buildClipSplitPair(fixedLen(f.c),cursor,uid('clip'));if(!pair){announce('Place the cursor inside the clip to split');return}
+ const duplicateClip=(/** @type {string | import('../ts/multitrack/multitrackContracts').ClipId} */ cid)=>{const f=findClip(cid);if(!f)return;const n={...fixedLen(f.c),id:uid('clip'),startBeat:f.c.startBeat+len(f.c)};insertClip(f.t.id,n,'Clip duplicated to '+fmtPos(n.startBeat,bpb))};
+ const splitClip=(/** @type {string | import('../ts/multitrack/multitrackContracts').ClipId} */ cid)=>{const f=findClip(cid);if(!f)return;const pair=_me.buildClipSplitPair(fixedLen(f.c),cursor,uid('clip'));if(!pair){announce('Place the cursor inside the clip to split');return}
   commit({...project,tracks:project.tracks.map(t=>t.id===f.t.id?{...t,clips:t.clips.flatMap(x=>x.id===cid?[pair.left,pair.right]:[x])}:t)},'Clip split at '+fmtPos(cursor,bpb));setSel(pair.right.id)};
  /* MTW-02 crossfade: where the clip overlaps a neighbour on its track, the earlier one fades out and the later one fades in over exactly the overlap (equal power: the level stays even for different material) */
- const crossfade=cid=>{const f=findClip(cid);if(!f)return;const res=_me.computeTrackCrossfadePatches({id:f.c.id,startBeat:f.c.startBeat,lenBeats:len(f.c)},f.t.clips.map(o=>({id:o.id,startBeat:o.startBeat,lenBeats:len(o)})));
+ const crossfade=(/** @type {string | import('../ts/multitrack/multitrackContracts').ClipId} */ cid)=>{const f=findClip(cid);if(!f)return;const res=_me.computeTrackCrossfadePatches({id:f.c.id,startBeat:f.c.startBeat,lenBeats:len(f.c)},f.t.clips.map(o=>({id:o.id,startBeat:o.startBeat,lenBeats:len(o)})));
   if(!res.count){announce('No crossfade: this clip does not overlap a neighbour on its track');setStatus('Crossfade: drag the clips on this track so that they overlap, then crossfade the overlap.');return}
   commit(mapClips(project,c=>res.patches[c.id]?{...c,...res.patches[c.id]}:c),'Crossfade over the overlap (equal power)'+(res.capped?'; a fade is at most half a clip long: shorten the overlap for a full crossfade':''))};
  /* MTW-04: level clips by ear-related loudness instead of by peak: the source audio of each clip is measured with the shared core (BS.1770) and the CLIP GAIN brings it to
     one working level (-18 LUFS leaves headroom for the mix). Nothing is rendered or rewritten; the gain stays within 0 … 2 (+6 dB) and the status says when that limit holds a clip back. */
  const LEVEL=-18;
- const loudnessGain=c=>{const e=libMap.get(c.materialId),au=e?audio.get(e.id):null;if(!au?.buffer)return null;const core=globalThis.__XenWaveCoreW01;if(!core?.loudness)return null;
+ const loudnessGain=(/** @type {Xen.MultitrackClip} */ c)=>{const e=libMap.get(c.materialId),au=e?audio.get(e.id):null;if(!au?.buffer)return null;const core=globalThis.__XenWaveCoreW01;if(!core?.loudness)return null;
   let row=au.loud;if(!row){const r=regionOf(e,au.buffer),sr=au.buffer.sampleRate,chs=Array.from({length:Math.min(2,au.buffer.numberOfChannels)},(_,i)=>au.buffer.getChannelData(i));row=au.loud=core.loudness(chs,sr,{start:Math.round(r.a*sr),end:Math.round(r.b*sr)})}
   return _me.computeClipLoudnessGain(row.integrated,LEVEL)};
  const matchLoudness=ids=>{const made=new Map();let capped=0,skipped=0;for(const id of ids){const f=findClip(id);if(!f)continue;const g=loudnessGain(f.c);if(!g||g.silent){skipped++;continue}made.set(id,g);if(g.capped)capped++}
   if(!made.size){setStatus('Nothing to level yet (audio still loading, or silent).');return}
   commit(mapClips(project,c=>made.has(c.id)?{...c,gain:made.get(c.id).gain}:c),made.size===1?'Clip gain '+[...made.values()][0].gain.toFixed(2)+': '+[...made.values()][0].from.toFixed(1)+' → '+LEVEL+' LUFS':made.size+' clips levelled to '+LEVEL+' LUFS');
   setStatus((made.size===1?'Clip levelled: '+[...made.values()][0].from.toFixed(1)+' → '+(capped?(([...made.values()][0].from+6.02).toFixed(1)):LEVEL)+' LUFS (clip gain '+[...made.values()][0].gain.toFixed(2)+')':made.size+' clips levelled to '+LEVEL+' LUFS by their clip gain')+(capped?' · '+capped+' at the +6 dB limit of the clip gain (raise the track fader for more)':'')+(skipped?' · '+skipped+' skipped (silent or still loading)':'')+'.')};
- const copyClip=cid=>{const f=findClip(cid);if(f){clipboard=fixedLen(f.c);announce('Clip copied')}};
- const pasteAt=(tid,beat)=>{if(!clipboard){announce('Clipboard is empty');return}
+ const copyClip=(/** @type {string | import('../ts/multitrack/multitrackContracts').ClipId} */ cid)=>{const f=findClip(cid);if(f){clipboard=fixedLen(f.c);announce('Clip copied')}};
+ const pasteAt=(tid,/** @type {number} */ beat)=>{if(!clipboard){announce('Clipboard is empty');return}
   if(clipboard.group){const at=snap(beat),made=[];const tracks=project.tracks.map(t=>{const add=clipboard.group.filter(x=>x.tid===t.id||(!project.tracks.some(y=>y.id===x.tid)&&t.id===(tid||project.tracks[0]?.id))).map(x=>{const n={...x.clip,id:uid('clip'),startBeat:Math.max(0,at+x.rel)};made.push(n.id);return n});return add.length?{...t,clips:[...t.clips,...add]}:t});commit({...project,tracks},made.length+' clips pasted at '+fmtPos(at,bpb));setGroup(made);setSel(made[0]||null);return}insertClip(tid,{...clipboard,id:uid('clip'),startBeat:snap(beat)},'Clip pasted at '+fmtPos(snap(beat),bpb))};
- const moveClipToTrack=(cid,tid)=>{const f=findClip(cid);if(!f||f.t.id===tid)return;commit({...project,tracks:project.tracks.map(t=>t.id===f.t.id?{...t,clips:t.clips.filter(c=>c.id!==cid)}:t.id===tid?{...t,clips:[...t.clips,f.c]}:t)},'Clip moved to '+project.tracks.find(t=>t.id===tid)?.name);setTrackSel(tid)};
+ const moveClipToTrack=(/** @type {string | import('../ts/multitrack/multitrackContracts').ClipId} */ cid,tid)=>{const f=findClip(cid);if(!f||f.t.id===tid)return;commit({...project,tracks:project.tracks.map(t=>t.id===f.t.id?{...t,clips:t.clips.filter(c=>c.id!==cid)}:t.id===tid?{...t,clips:[...t.clips,f.c]}:t)},'Clip moved to '+project.tracks.find(t=>t.id===tid)?.name);setTrackSel(tid)};
  const ends=project.tracks.flatMap(t=>t.clips.map(c=>c.startBeat+len(c)));const songEnd=ends.length?Math.max(...ends):0;
  const totalBeats=Math.max(bpb*16,songEnd+bpb*4,project.loop.end+bpb);
  const addTrack=(after)=>{const t=blankTrack(project.tracks.length);const i=after?project.tracks.findIndex(x=>x.id===after)+1:project.tracks.length;const tracks=[...project.tracks];tracks.splice(i,0,t);commit({...project,tracks},'Track added');setTrackSel(t.id);return t.id};
  /* ROOM4-12 bounce / freeze: the track (clips with warp, pitch, EQ and effects) is rendered once at neutral volume and pan; the new track brings its own volume and pan.
     Bounce keeps the original active. Freeze also puts it to sleep (no voices, no DSP) until Unfreeze removes the bounce and wakes it. Nothing is overwritten. */
- const bounceTrack=async(tid,freeze)=>{if(busy)return;const t=project.tracks.find(x=>x.id===tid);if(!t)return;if(isFrozen(project,t)){setStatus('This track is already frozen.');return}
+ const bounceTrack=async(tid,/** @type {boolean} */ freeze)=>{if(busy)return;const t=project.tracks.find(x=>x.id===tid);if(!t)return;if(isFrozen(project,t)){setStatus('This track is already frozen.');return}
   const live=t.clips.filter(c=>!c.muted&&c.gain>0);if(!live.length){setStatus('Nothing to bounce: the track has no audible clips.');return}
   const from=Math.min(...live.map(c=>c.startBeat)),to=Math.max(...live.map(c=>c.startBeat+len(c)));if(!(to>from)){setStatus('Nothing to bounce.');return}
   if(playing)stop();setBusy(true);setStatus((freeze?'Freezing ':'Bouncing ')+t.name+' …');
@@ -254,14 +254,14 @@ function XenMultitrackRoom(){
   commit({...project,tracks:project.tracks.filter(x=>x.id!==id)},'Track removed')};
  const duplicateTrack=id=>{const i=project.tracks.findIndex(t=>t.id===id);if(i<0)return;const s=project.tracks[i],t={...s,id:uid('track'),name:(s.name+' copy').slice(0,60),solo:false,clips:s.clips.map(c=>({...c,id:uid('clip')}))};
   const tracks=[...project.tracks];tracks.splice(i+1,0,t);commit({...project,tracks},'Track duplicated')};
- const moveTrack=(id,d)=>{const i=project.tracks.findIndex(t=>t.id===id),j=i+d;if(i<0||j<0||j>=project.tracks.length)return;const tracks=[...project.tracks];[tracks[i],tracks[j]]=[tracks[j],tracks[i]];commit({...project,tracks},'Track moved')};
- const addClipAt=(tid,beat,mid=pick)=>{const e=libMap.get(mid);if(!e){announce('Choose a material first');return}const target=tid&&project.tracks.some(t=>t.id===tid)?tid:project.tracks[0]?.id;if(!target)return;
+ const moveTrack=(id,/** @type {number} */ d)=>{const i=project.tracks.findIndex(t=>t.id===id),j=i+d;if(i<0||j<0||j>=project.tracks.length)return;const tracks=[...project.tracks];[tracks[i],tracks[j]]=[tracks[j],tracks[i]];commit({...project,tracks},'Track moved')};
+ const addClipAt=(tid,/** @type {number} */ beat,mid=pick)=>{const e=libMap.get(mid);if(!e){announce('Choose a material first');return}const target=tid&&project.tracks.some(t=>t.id===tid)?tid:project.tracks[0]?.id;if(!target)return;
   requestAudio(e);const fit=e.sessionTake?'natural':'tempo';insertClip(target,{id:uid('clip'),materialId:e.id,startBeat:snap(beat),inBeat:0,lenBeats:cycleBeats(e,{fit},project.bpm),gain:1,fadeIn:0,fadeOut:0,muted:false,fit},'Clip "'+(e.name||'material')+'" added at '+fmtPos(snap(beat),bpb))};
  const setLoop=patch=>commit({...project,loop:{...project.loop,...patch}},patch.on===undefined?'Loop '+fmtPos(patch.start??project.loop.start,bpb)+' – '+fmtPos(patch.end??project.loop.end,bpb):(patch.on?'Loop on':'Loop off'));
  /* MTW-02 meters: dB scale (-60 … +6 dBFS), instant rise and a slow fall, peak hold in dB for the master with a clip mark. Direct DOM writes from one rAF loop while playing: no React per frame. */
- const meterPos=v=>v>0?clamp((20*Math.log10(v)+60)/66,0,1)*100:0;
+ const meterPos=(/** @type {number} */ v)=>v>0?clamp((20*Math.log10(v)+60)/66,0,1)*100:0;
  const meterIdle=()=>{if(meterRef.current){meterRef.current.style.width='0';meterRef.current.__w=''}for(const el of trackMeters.current.values()){el.style.width='0';el.__w=''}meterFall.current.clear()};
- const meterShow=(el,key,v)=>{const fall=meterFall.current,pos=Math.max(meterPos(v),(fall.get(key)||0)-1.6);fall.set(key,pos);const w=pos.toFixed(1)+'%';if(el.__w!==w){el.__w=w;el.style.width=w}const bg=v>=1?'#ef4444':'';if(el.__bg!==bg){el.__bg=bg;el.style.background=bg}};
+ const meterShow=(el,/** @type {string} */ key,/** @type {number} */ v)=>{const fall=meterFall.current,pos=Math.max(meterPos(v),(fall.get(key)||0)-1.6);fall.set(key,pos);const w=pos.toFixed(1)+'%';if(el.__w!==w){el.__w=w;el.style.width=w}const bg=v>=1?'#ef4444':'';if(el.__bg!==bg){el.__bg=bg;el.style.background=bg}};
  const resetPeak=()=>{peakHold.current=0;if(peakRef.current){peakRef.current.textContent='peak —';peakRef.current.classList.remove('clip')}};
  const startMeters=()=>{meterCleanupRef.current?.();meterCleanupRef.current=null;
   let lastTrackCount=-1,cachedScrollH=0,cachedClientW=0,cachedScrollL=0,phShown=false,lastPx=NaN,meterSkip=0,geoDirty=true;
@@ -272,7 +272,7 @@ function XenMultitrackRoom(){
   if(sc0){cachedScrollL=sc0.scrollLeft;cachedClientW=sc0.clientWidth;cachedScrollH=sc0.scrollHeight;sc0.addEventListener('scroll',onScroll,{passive:true});if(sc0 instanceof Element)ro?.observe(sc0)}
   const cleanup=()=>{if(sc0)sc0.removeEventListener('scroll',onScroll);ro?.disconnect();if(meterCleanupRef.current===cleanup)meterCleanupRef.current=null};
   meterCleanupRef.current=cleanup;
-  const loop=(rafTs)=>{const b=engine.position(rafTs);if(b===null){if(phRef.current&&phShown){phRef.current.style.display='none';phShown=false}meterIdle();cleanup();return}
+  const loop=(/** @type {number} */ rafTs)=>{const b=engine.position(rafTs);if(b===null){if(phRef.current&&phShown){phRef.current.style.display='none';phShown=false}meterIdle();cleanup();return}
   /* MT-END-01: without Loop the engine plans to infinity and played on silently after the last clip; the button stayed on Stop.
      Now it stops by itself once the song end plus 1.5 s of echo / reverb tail has passed and shows Play again (the cursor stays where
      playback started). Not while recording, and not when playback started behind the song end (metronome practice). */
@@ -304,7 +304,7 @@ function XenMultitrackRoom(){
   try{h=await recorder.start(recDevice);recRef.current={h,startBeat:cursor,t0:null};await play(cursor);const t0=engine.segs[0]?.t;if(!(t0>0))throw Error('playback did not start');recRef.current.t0=t0;setRecording(true);setStatus('');announce('Recording from '+fmtPos(cursor,bpb));
    navigator.mediaDevices.enumerateDevices().then(l=>setInputs(l.filter(d=>d.kind==='audioinput'))).catch(()=>{})}
   catch(e){const r=recRef.current;recRef.current=null;if(h)await recorder.finish(h).catch(()=>{});engine.stop();setPlaying(false);setRecording(false);setStatus('Recording could not start: '+String(e?.name==='NotAllowedError'?'microphone access was refused':(e?.message||e)))}};
- const finishRec=async(viaInbox)=>{const r=recRef.current;if(!r)return;recRef.current=null;const pj=projectRef.current;
+ const finishRec=async(/** @type {boolean} */ viaInbox)=>{const r=recRef.current;if(!r)return;recRef.current=null;const pj=projectRef.current;
   try{if(!viaInbox){stopPlayback();setRecording(false)}else engine.stop();
    const cap=await recorder.finish(r.h),ch=recSlice(cap,r.t0||0,latencyMs),secs=ch[0].length/cap.sampleRate;
    if(secs<.05){if(!viaInbox)setStatus('Nothing was recorded.');return}
@@ -320,11 +320,11 @@ function XenMultitrackRoom(){
  recFinishRef.current=finishRec;
  const stop=()=>{if(recRef.current){void finishRec(false);return}stopPlayback()};
 
- const saveFile=(/** @type {Blob} */ blob,name)=>{const url=URL.createObjectURL(blob),link=document.createElement('a');link.href=url;link.download=name;document.body.appendChild(link);link.click();link.remove();setTimeout(()=>URL.revokeObjectURL(url),4000)};
+ const saveFile=(/** @type {Blob} */ blob,/** @type {string} */ name)=>{const url=URL.createObjectURL(blob),link=document.createElement('a');link.href=url;link.download=name;document.body.appendChild(link);link.click();link.remove();setTimeout(()=>URL.revokeObjectURL(url),4000)};
  const fileBase=()=>(project.name||'arrangement').replace(/[^\w\- .]+/g,'_');
- const exportRange=range=>{const [a,b]=range==='loop'?[project.loop.start,project.loop.end]:[0,songEnd];if(!(b>a))throw Error('Nothing to render.');return [a,b]};
+ const exportRange=(/** @type {string} */ range)=>{const [a,b]=range==='loop'?[project.loop.start,project.loop.end]:[0,songEnd];if(!(b>a))throw Error('Nothing to render.');return [a,b]};
  /* MTW-01: the status line reports what was delivered: length, programme loudness (BS.1770), true peak; with a loudness target also what was measured before */
- const exportMix=async(range)=>{setBusy(true);setStatus('Rendering mixdown …');try{const [a,b]=exportRange(range),fin=FINISH[exportFinish]||null;
+ const exportMix=async(/** @type {string} */ range)=>{setBusy(true);setStatus('Rendering mixdown …');try{const [a,b]=exportRange(range),fin=FINISH[exportFinish]||null;
    const r=await mixdown(project,libMap,a,b,exportFormat,{measure:true,finish:fin});saveFile(r.blob,fileBase()+(range==='loop'?'-loop':'')+(fin?' '+fin.label.replace(/\s+/g,''):'')+'.wav');
    const m=/** @type {any} */ (r.report),af=m.after,clipped=af.truePeakDb>0&&exportFormat!=='float32';
    setStatus('Mixdown ready: '+r.seconds.toFixed(1)+' s · '+fmtDb(af.integrated,'LUFS')+' · true peak '+fmtDb(af.truePeakDb,'dBTP')+(af.range>0?' · range '+af.range.toFixed(1)+' LU':'')
@@ -333,7 +333,7 @@ function XenMultitrackRoom(){
   catch(e){setStatus('Mixdown failed: '+(e?.message||e))}finally{setBusy(false)}};
  /* MTW-01 stems: every audible track alone through its own volume, pan, EQ, effects and the master volume, all with the same start and length, in ONE zip.
     The shared room is linear, so the stems add up to the mixdown (as mixed, without a loudness target). Frozen tracks are represented by their bounce track. */
- const exportStems=async(range)=>{if(busy)return;setBusy(true);try{const [a,b]=exportRange(range),p=projectRef.current,any=p.tracks.some(t=>t.solo);
+ const exportStems=async(/** @type {string} */ range)=>{if(busy)return;setBusy(true);try{const [a,b]=exportRange(range),p=projectRef.current,any=p.tracks.some(t=>t.solo);
    const list=p.tracks.filter(t=>!t.mute&&(!any||t.solo)&&t.volume>0&&!isFrozen(p,t)&&t.clips.some(c=>!c.muted&&c.gain>0&&Math.min(c.startBeat+len(c),b)>Math.max(c.startBeat,a)));
    if(!list.length)throw Error('no audible track in this range');const tailSec=fxTailSec(p),files=[],quiet=[];
    for(let i=0;i<list.length;i++){const t=list[i];setStatus('Rendering stem '+(i+1)+' of '+list.length+': '+t.name+' …');const r=await mixdown(p,libMap,a,b,exportFormat,{only:t.id,tailSec});if(!(r.peak>1e-6))quiet.push(t.name);
@@ -343,7 +343,7 @@ function XenMultitrackRoom(){
   catch(e){setStatus('Stem export failed, nothing was written: '+(e?.message||e))}finally{setBusy(false)}};
  /* MTW-01 mastering path: the mixdown (32-bit float, as mixed) goes to the Wave Editor through the one hand-off every room uses (SEND-WAVE). There the whole
     effect chain (EQ, compressor, limiter, automation), loudness analysis and the export wait; "Send to Multitrack" brings a master back as a track. */
- const masterInWave=async(range)=>{if(busy)return;if(__XenMultitrackRoundTrip.status().active){setStatus('A clip is still open in the Wave Editor. Apply & Return or close it first.');return}
+ const masterInWave=async(/** @type {string} */ range)=>{if(busy)return;if(__XenMultitrackRoundTrip.status().active){setStatus('A clip is still open in the Wave Editor. Apply & Return or close it first.');return}
   setBusy(true);setStatus('Rendering the mixdown for the Wave Editor …');let left=false;
   try{const [a,b]=exportRange(range),p=projectRef.current,r=await mixdown(p,libMap,a,b,'float32');if(!(r.peak>1e-6))throw Error('the mixdown is silent');
    clearTimeout(saveTimer.current);await saveProject(p);engine.stop();setPlaying(false);
@@ -355,7 +355,7 @@ function XenMultitrackRoom(){
   {label:'Master in the Wave Editor'+what,icon:'wave-editor',run:()=>void masterInWave(r),disabled:busy||!songEnd}])};
   /* EDIT-RETURN-01: immutable clip render for the existing Wave Editor. Preserve
      arrangement placement, edit only the chosen clip, never mutate shared source. */
-  const openClipInWave=async (track,/** @type {Clip} */ clip)=>{
+  const openClipInWave=async (/** @type {Xen.MultitrackTrack} */ track,/** @type {Clip} */ clip)=>{
    if(busy){setStatus('Finish the current import or export before opening the Wave Editor.');return}
    if(__XenMultitrackRoundTrip.status().active){setStatus('A clip is still open in the Wave Editor ('+(__XenMultitrackRoundTrip.status().label||'Multitrack clip')+'). Return to the Forge and Apply & Return, or close the Wave Editor, first.');return}
    setBusy(true);
@@ -372,7 +372,7 @@ function XenMultitrackRoom(){
     const name=String(entry.name||'Multitrack clip');
     const cleanLinkEligible=!liveClip.reverse&&!(liveClip.stretch&&Math.abs(liveClip.stretch-1)>1e-4)&&!liveClip.warp&&!liveClip.pitch&&!(liveClip.inBeat>1e-4)&&Math.abs(duration-naturalSec(entry))<=Math.max(.08,naturalSec(entry)*.03);
     const matLink=cleanLinkEligible&&globalThis.__XenMaterialStore?.loadMaterialLink?await globalThis.__XenMaterialStore.loadMaterialLink(liveClip.materialId):null;
-    let file=null,materialRecipeJson=null;
+    let /** @type {File | null} */ file=null,materialRecipeJson=null;
     if(matLink?.sourceBlob&&matLink?.recipeJson){
      file=new File([matLink.sourceBlob],name.replace(/[\\/:*?"<>|]/g,'_')+' · Multitrack source.wav',{type:'audio/wav'});
      materialRecipeJson=matLink.recipeJson;
@@ -396,9 +396,9 @@ function XenMultitrackRoom(){
    finally{setBusy(false)}
   };
  /* ---- context menus ---- */
- const openMenu=(/** @type {Xen.MouseInput} */ e,label,items)=>{e.preventDefault();e.stopPropagation();const r=e.currentTarget?.getBoundingClientRect?.();setMenu({x:e.clientX||r?.left||40,y:e.clientY||r?.bottom||40,label,items})};
- const beatFromEvent=(e,/** @type {HTMLDivElement} */ el)=>{const r=el.getBoundingClientRect();return Math.max(0,(e.clientX-r.left)/ppb)};
- const setFit=(/** @type {Clip} */ c,fit,sourceBpm=c.sourceBpm,label)=>{const nc={...c,fit,sourceBpm};updClip(c.id,{fit,sourceBpm,lenBeats:cycleBeats(libMap.get(c.materialId),nc,project.bpm),repeats:undefined},label)};
+ const openMenu=(/** @type {Xen.MouseInput} */ e,/** @type {string} */ label,items)=>{e.preventDefault();e.stopPropagation();const r=e.currentTarget?.getBoundingClientRect?.();setMenu({x:e.clientX||r?.left||40,y:e.clientY||r?.bottom||40,label,items})};
+ const beatFromEvent=(/** @type {Xen.MouseInput | import('../ts/runtime/react').UiMouseEvent<HTMLDivElement>} */ e,/** @type {HTMLDivElement} */ el)=>{const r=el.getBoundingClientRect();return Math.max(0,(e.clientX-r.left)/ppb)};
+ const setFit=(/** @type {Clip} */ c,/** @type {string} */ fit,sourceBpm=c.sourceBpm,/** @type {string} */ label)=>{const nc={...c,fit,sourceBpm};updClip(c.id,{fit,sourceBpm,lenBeats:cycleBeats(libMap.get(c.materialId),nc,project.bpm),repeats:undefined},label)};
  const fitItems=(/** @type {Clip} */ c)=>[
   {label:'Original speed (real audio length)'+(c.fit==='natural'?' ✓':''),run:()=>setFit(c,'natural',c.sourceBpm,'Original speed')},
   {label:'Fit bars × beats to tempo'+(c.fit==='tempo'?' ✓':''),run:()=>setFit(c,'tempo',c.sourceBpm,'Fitted to tempo')},
@@ -435,7 +435,7 @@ function XenMultitrackRoom(){
   {label:'Set cursor here',run:()=>{setCursor(beat);announce('Cursor '+fmtPos(beat,bpb))}},{label:'Play from here',run:()=>{setCursor(beat);void play(beat)}},'-',
   {label:'Loop start here',run:()=>setLoop({start:beat,end:Math.max(beat+step,project.loop.end)})},{label:'Loop end here',run:()=>setLoop({end:Math.max(project.loop.start+step,beat)})},'-',
   {label:'Add track below',run:()=>addTrack(t.id)}])};
- const trackMenu=(e,/** @type {Track} */ t)=>{setTrackSel(t.id);openMenu(e,'Track',[
+ const trackMenu=(/** @type {import('../ts/runtime/react').UiMouseEvent<HTMLDivElement> | import('../ts/runtime/react').UiMouseEvent<HTMLButtonElement>} */ e,/** @type {Track} */ t)=>{setTrackSel(t.id);openMenu(e,'Track',[
   {label:t.mute?'Unmute':'Mute',run:()=>updTrack(t.id,{mute:!t.mute},(t.mute?'Unmuted ':'Muted ')+t.name)},{label:t.solo?'Solo off':'Solo',run:()=>updTrack(t.id,{solo:!t.solo},(t.solo?'Solo off ':'Solo ')+t.name)},
   {label:'Reset volume and pan',run:()=>updTrack(t.id,{volume:.8,pan:0},'Mixer reset')},'-',
   isFrozen(project,t)||project.tracks.some(x=>isFrozen(project,x)&&x.frozenBy===t.id)?{label:'Unfreeze track (restore the original)',run:()=>unfreezeTrack(t.id)}:{label:'Freeze track (render it, put it to sleep)',run:()=>void bounceTrack(t.id,true),disabled:busy||!t.clips.length},
@@ -504,7 +504,7 @@ function XenMultitrackRoom(){
    const next={...base,tracks};setProject(next);projectRef.current=next;return}
   d.moved=true;
   if(d.mode==='fi'||d.mode==='fo'){/* MTW-02: fade length follows the handle, free of the grid (fades are usually shorter than a grid step), at most half the clip */
-   const r3=v=>Math.round(clamp(v,0,d.len/2)*1000)/1000;if(d.mode==='fi')c.fadeIn=r3(d.fi+db);else c.fadeOut=r3(d.fo-db);
+   const r3=(/** @type {number} */ v)=>Math.round(clamp(v,0,d.len/2)*1000)/1000;if(d.mode==='fi')c.fadeIn=r3(d.fi+db);else c.fadeOut=r3(d.fo-db);
    const key='f:'+c.fadeIn+'|'+c.fadeOut;if(key===d.lastKey)return;d.lastKey=key;
    const next=mapClips(base,x=>x.id===d.id?{...x,fadeIn:c.fadeIn,fadeOut:c.fadeOut}:x);setProject(next);projectRef.current=next;return}
   if(d.mode==='sr'||d.mode==='sl'){// ROOM4-07: lower half of an edge stretches / compresses (snaps to the grid, bar lines attract)
@@ -531,7 +531,7 @@ function XenMultitrackRoom(){
  const th=project.trackHeight,tier=th>=58?'':th>=34?' compact':' mini',nT=project.tracks.length;
  const parts=partBands(markers,totalBeats),partCols=partColors(markers);
  const laneWidth=totalBeats*ppb,selF=sel?findClip(sel):null,selT=project.tracks.find(t=>t.id===trackSel)||null;
- const clipView=(/** @type {Track} */ t,ti,/** @type {Clip} */ c)=>{const e=libMap.get(c.materialId),a=e?audio.get(e.id):null,L=len(c),mb=cyc(c),w=Math.max(10,L*ppb);
+ const clipView=(/** @type {Track} */ t,/** @type {number} */ ti,/** @type {Clip} */ c)=>{const e=libMap.get(c.materialId),a=e?audio.get(e.id):null,L=len(c),mb=cyc(c),w=Math.max(10,L*ppb);
   const bad=!e||a?.status==='error',state=!e?'source missing in library':a?.status==='error'?'cannot decode: '+a.error:a?.status==='ready'?'':'loading audio';
   const reps=[];for(let k=Math.ceil((c.inBeat+1e-9)/mb);(k*mb-c.inBeat)<L-1e-9&&reps.length<64;k++){const x=(k*mb-c.inBeat)*ppb;if(x>0)reps.push(u.jsx('span',{className:'rep',style:{left:x}},'r'+k))}
   const clipDurSec=L*60/project.bpm;
@@ -582,7 +582,7 @@ function XenMultitrackRoom(){
      onDoubleClick:e=>{if(e.target===e.currentTarget)addClipAt(t.id,beatFromEvent(e,e.currentTarget))},children:[...parts.map(q=>u.jsx('div',{className:'part',style:{left:q.a*ppb,width:(q.b-q.a)*ppb,background:q.color+'17'}},'p'+q.id)),...t.clips.map(c=>clipView(t,ti,c))]})]},t.id),
     autoLane&&autoLane.tid===t.id?(()=>{const name=autoLane.name,sp=AUTO[name],pts=t.auto?.[name]||[],H=96,g=autoGeo(name,laneWidth,H),W=Math.max(1,laneWidth);
      const line=pts.length?[`0,${g.yOf(pts[0].v)}`,...pts.map(q=>`${q.b*ppb},${g.yOf(q.v)}`),`${W},${g.yOf(pts[pts.length-1].v)}`].join(' '):'';
-     const readout=v=>sp.log?Math.round(v)+' Hz':(Math.round(v*100)/100)+(name==='volume'?' ×':'');
+     const readout=(/** @type {number} */ v)=>sp.log?Math.round(v)+' Hz':(Math.round(v*100)/100)+(name==='volume'?' ×':'');
      return u.jsxs('div',{className:'trk auto',style:{height:H},'data-xmt-auto-row':t.id+'|'+name,children:[
       u.jsxs('div',{className:'hdr',children:[u.jsx('span',{className:'tn',children:t.name+' · '+sp.label}),u.jsxs('div',{className:'row',children:[u.jsx('span',{className:'muted',children:'at cursor '+readout(autoValue(pts,sp,cursor))}),
        u.jsx('button',{type:'button',disabled:!pts.length,onClick:()=>commit(setAutoPts(project,t.id,name,[]),sp.label+' curve removed'),title:'Remove this curve; the knob is in charge again',children:'Clear'}),u.jsx('button',{type:'button',onClick:()=>setAutoLane(null),title:'Hide the lane (the curve stays)',children:'Hide'})]})]}),

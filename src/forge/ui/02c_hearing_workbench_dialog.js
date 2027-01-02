@@ -25,12 +25,12 @@ const MHe = _hw.sortLibraryEntries,
 function THe(e) {
   const t = cB((T) => T.entries),
     [n, r] = P.useState(e.materialExportName || "spectral-forge-project"),
-    [a, o] = P.useState(null),
+    [a, o] = P.useState(/** @type {string | null} */ (null)),
     [i, s] = P.useState("updated-desc"),
     [l, c] = P.useState(!1),
-    [d, p] = P.useState(null),
-    [f, b] = P.useState(null),
-    [g, y] = P.useState([]),
+    [d, p] = P.useState(/** @type {string | null} */ (null)),
+    [f, b] = P.useState(/** @type {string | null} */ (null)),
+    [g, y] = P.useState(/** @type {string[]} */ ([])),
     [x, A] = P.useState(null);
   P.useEffect(() => {
     !a && e.materialExportName && r(e.materialExportName);
@@ -130,7 +130,7 @@ function THe(e) {
           e.setAuditionError(G.auditionError),
           p(G.libraryMessage));
       }),
-    loadLibraryEntry: async (T) => {
+    loadLibraryEntry: async (/** @type {import('../../ts/forge/hearingWorkbenchMath').HearingLibraryEntryLike} */ T) => {
       (await I(async () => {
         const G = await jd(T.id);
         (e.loadProjectSnapshot(G), E(G));
@@ -144,14 +144,14 @@ function THe(e) {
   };
 }
 function LHe(/** @type {Xen.Props<'harmonicXplore'> & { synthLab: import('../../ts/runtime/carrierBodyProfiles').SynthLabState }} */ e) {
-  const [t, n] = P.useState(null),
+  const [t, n] = P.useState(/** @type {string | null} */ (null)),
     [r, a] = P.useState(null),
     [o, i] = P.useState(0),
     [s, l] = P.useState(0.82),
     [c, d] = P.useState(108),
-    [p, f] = P.useState(null),
+    [p, f] = P.useState(/** @type {number | null} */ (null)),
     b = r ?? e.selectedMachine,
-    g = async (v, w) => {
+    g = async (/** @type {string} */ v, w) => {
       (n(v), e.setAuditionError(null));
       try {
         await w();
@@ -161,7 +161,7 @@ function LHe(/** @type {Xen.Props<'harmonicXplore'> & { synthLab: import('../../
         n(null);
       }
     },
-    y = (v, w, R = "right-override") =>
+    y = (/** @type {import('../../ts/forge/hearingWorkbenchMath').HearingLibraryEntryLike} */ v, /** @type {string} */ w, R = "right-override") =>
       void g(v_e({ entryId: v.id, machineId: w, valueSource: R }), async () => {
         const k = await jd(v.id),
           I = await IK(
@@ -185,7 +185,7 @@ function LHe(/** @type {Xen.Props<'harmonicXplore'> & { synthLab: import('../../
           e.setAuditionValueSource(R),
           I.played || e.setAuditionError(I.reason));
       }),
-    x = (v, w) => {
+    x = (/** @type {import('../../ts/forge/hearingWorkbenchMath').HearingLibraryEntryLike} */ v, /** @type {string} */ w) => {
       const R = x_e({ machineId: w });
       (e.setCarrierIntegralSelection(R.selectionPatch),
         a(R.lastPreviewMachineId),
@@ -201,7 +201,7 @@ function LHe(/** @type {Xen.Props<'harmonicXplore'> & { synthLab: import('../../
     P.useEffect(() => {
       const v = e.selectedProject;
       if (!v || !r) return;
-      let w;
+      let /** @type {number} */ w;
       const R = () => {
         if (A.current) {
           w = window.setTimeout(R, 40);
@@ -959,7 +959,7 @@ async function __xenSendSavedFigureProject(projectId, expectedUpdatedAt) {
     };
     const ticket = __XenSFMLP8.make(entryId, detail, state);
     __XenSFMLP8.store(ticket);
-    let entry;
+    let /** @type {Xen.MaterialEntry} */ entry;
     try {
       entry = await __registerDurableMaterial(Yd(metadata, __xenSfmlNoRawPlaceholder()));
     } catch (error) {
@@ -1040,9 +1040,9 @@ const __XenSFPNG01 = (() => {
     for (let k = 0; k < 8; k++) x = x & 1 ? 0xedb88320 ^ (x >>> 1) : x >>> 1;
     return x >>> 0;
   });
-  const same = (a, b) => a.length === b.length && a.every((v, i) => v === b[i]);
-  const u32 = (/** @type {Uint8Array} */ b, o) => (b[o] * 16777216 + (b[o + 1] << 16) + (b[o + 2] << 8) + b[o + 3]) >>> 0;
-  const put32 = (/** @type {Uint8Array} */ b, o, n) => {
+  /** @param {number[]} a @param {number[]} b */ const same = (a, b) => a.length === b.length && a.every((v, i) => v === b[i]);
+  const u32 = (/** @type {Uint8Array} */ b, /** @type {number} */ o) => (b[o] * 16777216 + (b[o + 1] << 16) + (b[o + 2] << 8) + b[o + 3]) >>> 0;
+  const put32 = (/** @type {Uint8Array} */ b, /** @type {number} */ o, /** @type {number} */ n) => {
     b[o] = (n >>> 24) & 255;
     b[o + 1] = (n >>> 16) & 255;
     b[o + 2] = (n >>> 8) & 255;
@@ -1066,7 +1066,7 @@ const __XenSFPNG01 = (() => {
       throw Error("Not a PNG file.");
     let cursor = 8,
       found = null,
-      last = null;
+      /** @type {number | null} */ last = null;
     while (cursor + 12 <= bytes.length) {
       const length = u32(bytes, cursor),
         end = cursor + 12 + length;
@@ -1098,7 +1098,7 @@ const __XenSFPNG01 = (() => {
       ).arrayBuffer()
     );
   }
-  async function gunzip(/** @type {Uint8Array} */ bytes, expected) {
+  async function gunzip(/** @type {Uint8Array} */ bytes, /** @type {number} */ expected) {
     if (typeof DecompressionStream !== "function")
       throw Error("This browser does not support lossless PNG project decompression.");
     const reader = new Blob([bytes])
@@ -1555,7 +1555,7 @@ function __F34CompactLibrary({ onClose }) {
 }
 function jHe({ onOpenInSpectralForge: e, compact = false }) {
   const [open, setOpen] = P.useState(false),
-    [intent, setIntent] = P.useState(null),
+    [intent, setIntent] = P.useState(/** @type {import('../../ts/forge/hearingWorkbenchMath').CarrierEditorIntent | null} */ (null)),
     [externalEditor, setExternalEditor] = P.useState(false),
     wrapper = P.useRef(/** @type {HTMLDivElement | null} */ (null));
   P.useEffect(() => {
@@ -1582,7 +1582,7 @@ function jHe({ onOpenInSpectralForge: e, compact = false }) {
     const outside = (event) => {
       if (wrapper.current && !wrapper.current.contains(event.target)) setOpen(false);
     };
-    const esc = (event) => {
+    const esc = (/** @type {KeyboardEvent} */ event) => {
       if (event.key === "Escape") setOpen(false);
     };
     document.addEventListener("pointerdown", outside);

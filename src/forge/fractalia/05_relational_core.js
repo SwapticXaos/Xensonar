@@ -4,7 +4,7 @@ function createFractaliaInstrumentCore({resolution='standard'}={}) {
  const analyze=typeof analyzeFractaliaRelations==='function'?analyzeFractaliaRelations:require('./04_relations.js');
  const renderer=typeof renderFractaliaRelationalPCM==='function'?renderFractaliaRelationalPCM:require('./06_relational_render.js');
  const ENGINE='fractalia-relational-instrument-f4',REVISION=1,SIZE=2048,LEVELS=f3.LEVELS,TAU=Math.PI*2,fft=f3.fft;
- const clamp=(v,a=0,b=1)=>Math.max(a,Math.min(b,Number.isFinite(v)?v:a)),lerp=(a,b,t)=>a+(b-a)*t;
+ const clamp=(/** @type {number} */ v,a=0,b=1)=>Math.max(a,Math.min(b,Number.isFinite(v)?v:a)),lerp=(/** @type {number} */ a,/** @type {number} */ b,/** @type {number} */ t)=>a+(b-a)*t;
  function settings(input={}) {
   if(input.version!=null&&input.version!==4||input.material?.version===2)return f3.settings(input);
   if(input.schema&&input.schema!=='xensonar.fractalia')throw Error('Invalid Fractalia recipe');
@@ -42,13 +42,13 @@ function createFractaliaInstrumentCore({resolution='standard'}={}) {
   return f3.material({schema:'xensonar.fractalia-material',version:3,columns:C,rows:R,field:Array.from(field,v=>v/maximum),silent:false});
  }
  function point(points,u) {const pos=clamp(u)*(points.length-1),a=Math.floor(pos),b=Math.min(points.length-1,a+1),t=pos-a;const out={};for(const k of ['center','width','mass','near','branch','bend'])out[k]=lerp(points[a][k],points[b][k],t);return out}
- function sample(/** @type {Float64Array} */ w,p){p=(p-Math.floor(p))*w.length;const i=Math.floor(p);return lerp(w[i],w[(i+1)%w.length],p-i)}
+ function sample(/** @type {Float64Array} */ w,/** @type {number} */ p){p=(p-Math.floor(p))*w.length;const i=Math.floor(p);return lerp(w[i],w[(i+1)%w.length],p-i)}
  async function compile(/** @type {import('../../ts/runtime/job').FieldCompileRequest} */ {grid,tracks,durationSec,instrument={},check=()=>{},onProgress=/** @type {(...progress: any[]) => void} */ (()=>{}),diagnostics=/** @type {Record<string, any>} */ ({})}={}) {
   const recipe=settings(instrument);if(recipe.version!==4)return f3.compile({grid,tracks,durationSec,instrument:recipe,check,onProgress});
   if(recipe.material&&recipe.material.rows!==(resolution==='fine'?256:128))return createFractaliaInstrumentCore({resolution:recipe.material.rows===256?'fine':'standard'}).compile({grid,tracks,durationSec,instrument:recipe,check,onProgress,diagnostics});
   check();const material=recipe.material||await captureAsync({grid,tracks,durationSec,check}),relations=await analyze(material,{check,onProgress:p=>onProgress(p*.16)}),p=recipe.params;
   if(recipe.donor?.revision>=2){check();onProgress(1);return {engine:ENGINE,compilerRevision:recipe.compilerRevision,recipe,material,relations,bytes:material.field.length*8,key:JSON.stringify({recipe,material}),kind:'material-relations-only'};}
-  const R=material.rows,states=[],stateLevels=[],positions=relations.statePositions,count=positions.length,global=f3.describe(material),ratio=y=>Math.pow(2,(y-relations.base)/R*6);
+  const R=material.rows,states=[],stateLevels=[],positions=relations.statePositions,count=positions.length,global=f3.describe(material),/** @param {number} y */ ratio=(y)=>Math.pow(2,(y-relations.base)/R*6);
   const signature=diagnostics.signature===false?0:1,relational=diagnostics.relational===false?0:1;
   const modeStrength=p.geometry*(p.body==='prism'?.6:p.body==='hollow'?.5:.36);
   const modes=relations.modes.map(m=>{

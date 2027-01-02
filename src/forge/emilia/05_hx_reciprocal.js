@@ -10,7 +10,7 @@ function compileEmiliaHXSource(/** @type {Xen.NodalInstrument} */ model,geometry
   const synthLab={presetId:'neutral-body',paramsPatch:{sine:0,triangle:.04+(1-y)*.16,
     sawtooth:.90*(1-x)+.12,square:.10+x*.86,sub:0,overtone:0,detuneCents:0,
     drive:0,outputGain:1}};
-  const compile=seriesType=>RR({synthLab,harmonicXplore:{profileId:'harmonic-xplore-natural-ribbon',
+  const compile=(/** @type {string} */ seriesType)=>RR({synthLab,harmonicXplore:{profileId:'harmonic-xplore-natural-ribbon',
     seriesType,phase:'phaseUp',count:6,rolloff:.40+(1-y)*.55,
     registerFold:'balanced',detailDensity:1,detailMode:'dense'}});
   const a=compile(series[index]),b=compile(series[index+1]);

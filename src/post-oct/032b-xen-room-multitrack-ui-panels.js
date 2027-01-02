@@ -18,11 +18,11 @@ const XMT_TOOLTIPS=Object.freeze({
  'Fade out':'Fade-out length in beats (at most half the clip). Also: drag the round handle at the top right of the clip.'
 });
 
-function xmtNumIn(label,value,min,max,stepv,onv,w){
+function xmtNumIn(/** @type {string} */ label,/** @type {number} */ value,/** @type {number} */ min,/** @type {number} */ max,/** @type {number} */ stepv,onv,/** @type {number=} */ w){
  return u.jsxs('label',{title:XMT_TOOLTIPS[label],children:[label,u.jsx('input',{type:'number',min,max,step:stepv,value:Math.round(value*1000)/1000,style:w?{width:w}:null,onChange:e=>onv(num(e.target.value,value))})]});
 }
 
-function xmtFadeShape(dir,c,updClip){
+function xmtFadeShape(/** @type {string} */ dir,c,updClip){
  const key=dir==='in'?'fadeInShape':'fadeOutShape';
  return u.jsxs('select',{value:c[key]||'','aria-label':'Fade '+dir+' shape','data-xmt-fade-shape':dir,title:'Shape of the fade '+dir+'. Linear: even slope (right for the same sound crossing itself). Equal power: stays loud in the middle (right for crossfades between different sounds). S-curve: soft start and end.',onChange:e=>updClip(c.id,{[key]:e.target.value||undefined},'Fade '+dir+': '+FADE_NAME[e.target.value||'']),children:[u.jsx('option',{value:'',children:'linear'}),u.jsx('option',{value:'eq',children:'equal power'}),u.jsx('option',{value:'s',children:'S-curve'})]},'fs'+dir);
 }
@@ -107,8 +107,8 @@ function XmtMaterialMasterBar({project,projectRef,pick,setPick,lib,addClipAt,tra
   u.jsx('span',{style:{flex:1}}),
   u.jsxs('label',{children:['Master',u.jsx('input',{type:'range',min:0,max:1.5,step:.01,value:project.master.volume,title:'Master volume of the arrangement '+gainDb(project.master.volume),'aria-label':'Master volume','aria-valuetext':gainDb(project.master.volume),onChange:e=>commit({...project,master:{...project.master,volume:num(e.target.value,.9)}})})]}),
   /* MT-MASTER-01: master strip (Glue · Tape · Air · Limit) – listening and mixdown alike; stems stay raw */
-  ...(()=>{const ms=project.master.strip||MASTER_STRIP_DEF,setMs=(patch,label)=>{const cur=projectRef.current||project;commit({...cur,master:{...cur.master,strip:{...(cur.master.strip||MASTER_STRIP_DEF),...patch}}},label)},/* from the CURRENT project: two quick changes must not overwrite each other */
-    rng=(key,label,min,max,step,val,txt,title)=>u.jsxs('label',{className:'xmt-ms',title,children:[label,u.jsx('input',{type:'range',min,max,step,value:val,'aria-label':'Master '+label,'aria-valuetext':txt,'data-xmt-master-strip':key,onChange:e=>setMs({[key]:num(e.target.value,val)})}),u.jsx('small',{children:txt})]});
+  ...(()=>{const ms=project.master.strip||MASTER_STRIP_DEF,setMs=(patch,/** @type {string=} */ label)=>{const cur=projectRef.current||project;commit({...cur,master:{...cur.master,strip:{...(cur.master.strip||MASTER_STRIP_DEF),...patch}}},label)},/* from the CURRENT project: two quick changes must not overwrite each other */
+    rng=(/** @type {string} */ key,/** @type {string} */ label,/** @type {number} */ min,/** @type {number} */ max,/** @type {number} */ step,val,/** @type {string} */ txt,/** @type {string} */ title)=>u.jsxs('label',{className:'xmt-ms',title,children:[label,u.jsx('input',{type:'range',min,max,step,value:val,'aria-label':'Master '+label,'aria-valuetext':txt,'data-xmt-master-strip':key,onChange:e=>setMs({[key]:num(e.target.value,val)})}),u.jsx('small',{children:txt})]});
    return [u.jsx('button',{type:'button','aria-pressed':!!ms.on,'data-xmt-master-fx':'true',title:'Master strip: Glue (bus compressor), Tape (saturation), Air (high shelf), Limit (ceiling). Works for listening and for the mixdown; stems stay raw.',onClick:()=>setMs({on:!ms.on},ms.on?'Master FX off':'Master FX on'),children:'Master FX'}),
     ...(ms.on?[rng('glue','Glue',0,1,.01,ms.glue,Math.round(ms.glue*100)+'%','Bus compressor: holds the tracks together; more = denser'),
       rng('tape','Tape',0,1,.01,ms.tape,ms.tape>0?Math.round(ms.tape*100)+'%':'off','Soft saturation (oversampled): warmth and density, at the top it really drives'),
@@ -171,7 +171,7 @@ function XmtSelectionBar({group,setGroup,selIds,findClip,patchClips,duplicateCli
 function XmtTrackFxBar({project,projectRef,selT,updTrack,commit,autoLane,setAutoLane,eqOpen,setEqOpen}){
  if(!selT)return null;
  const f=fxOf(selT),sh=fxShape(f),set=patch=>updTrack(selT.id,{fx:sanitizeFx({...f,...patch})});
- const sl=(label,title,value,min,max,stepv,on,show)=>u.jsxs('label',{title,children:[label,u.jsx('input',{type:'range',min,max,step:stepv,value,'aria-label':label+' of '+selT.name,style:{width:86},onChange:e=>on(num(e.target.value,value))}),u.jsx('span',{className:'muted',style:{minWidth:46},children:show})]});
+ const sl=(/** @type {string} */ label,/** @type {string} */ title,/** @type {number} */ value,/** @type {number} */ min,/** @type {number} */ max,/** @type {number} */ stepv,on,/** @type {string} */ show)=>u.jsxs('label',{title,children:[label,u.jsx('input',{type:'range',min,max,step:stepv,value,'aria-label':label+' of '+selT.name,style:{width:86},onChange:e=>on(num(e.target.value,value))}),u.jsx('span',{className:'muted',style:{minWidth:46},children:show})]});
  const {lowCutPos:lcV,highCutPos:hcV}=_me.computeTrackFxFilterSliderPos(f.lowCut,f.highCut);
  return u.jsxs('div',{className:'bar row','data-xmt-fx':selT.id,children:[u.jsx('strong',{title:'Effects of the selected track, after its volume, pan and EQ. Playback and mixdown use the same chain.',children:'FX · '+selT.name}),
   sl('Low cut','Removes everything below this frequency (off at the left end).',lcV,0,1,.005,v=>set({lowCut:_me.fxSliderToLowCutHz(v)}),f.lowCut>0?f.lowCut+' Hz':'off'),

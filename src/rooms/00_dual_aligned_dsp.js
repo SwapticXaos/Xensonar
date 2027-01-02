@@ -222,14 +222,14 @@ function __f35636DualDSPFactoryAligned(){
         const tgtA=l.mode==='imprint'&&L.tgt==='A',tgtB=l.mode==='imprint'&&L.tgt==='B';
         const lo=tgtA?L.a.low:tgtB?L.b.low:Math.exp(lerp(Math.log(L.a.low),Math.log(L.b.low),bal)),hi=tgtA?L.a.high:tgtB?L.b.high:Math.exp(lerp(Math.log(L.a.high),Math.log(L.b.high),bal));
         const span=Math.log(hi/lo),ea=Math.log(L.a.high/L.a.low)/span,eb=Math.log(L.b.high/L.b.low)/span;
-        const gA=f=>L.a.low*Math.pow(f/lo,ea),gB=f=>L.b.low*Math.pow(f/lo,eb),invA=x=>lo*Math.pow(x/L.a.low,1/ea),invB=x=>lo*Math.pow(x/L.b.low,1/eb);
+        const gA=(/** @type {number} */ f)=>L.a.low*Math.pow(f/lo,ea),gB=(/** @type {number} */ f)=>L.b.low*Math.pow(f/lo,eb),invA=(/** @type {number} */ x)=>lo*Math.pow(x/L.a.low,1/ea),invB=(/** @type {number} */ x)=>lo*Math.pow(x/L.b.low,1/eb);
         // Roles: who owns envelope, fine structure (incl. pitch) and motion.
-        let wEnv,wFine,wMot,f0out=0,blend=1;
+        let /** @type {number} */ wEnv,/** @type {number} */ wFine,/** @type {number} */ wMot,f0out=0,blend=1;
         const fA=ca.f0?invA(ca.f0):0,fB=cb.f0?invB(cb.f0):0;
         if(l.mode==='cross'){wEnv=shareB('env',L.fa,L.fb,bal);wFine=shareB('fine',L.fa,L.fb,bal);wMot=shareB('motion',L.fa,L.fb,bal);blend=s;
           if(fA&&fB)f0out=Math.exp(lerp(Math.log(fA),Math.log(fB),wFine));}
         else if(l.mode==='interlock'){wEnv=.5;wFine=.5;wMot=.5;if(fA&&fB)f0out=Math.sqrt(fA*fB);}
-        else{const toB=L.src==='B',f=L.srcFeature,x=v=>toB?v:1-v;/* x(v): share of B when the source owns v */
+        else{const toB=L.src==='B',f=L.srcFeature,x=(/** @type {number} */ v)=>toB?v:1-v;/* x(v): share of B when the source owns v */
           wEnv=x(f==='resonance'||f==='all'?s:0);wFine=x(f==='texture'||f==='all'?s:0);wMot=x(f==='motion'?s:0);
           const ft=L.tgt==='A'?fA:fB,fs=L.src==='A'?fA:fB,cs=L.src==='A'?ca:cb;
           if(ft){f0out=ft;if(f==='motion'&&fs&&cs.a.f0Median)f0out=ft*Math.pow(cs.f0/cs.a.f0Median,s);}}

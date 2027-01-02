@@ -6,9 +6,9 @@ exports.hybridPitchAt = hybridPitchAt;
 exports.prepareDonorHybrid = prepareDonorHybrid;
 const realSpectrum_1 = require("../audio/realSpectrum");
 const donorSourceWindows_1 = require("./donorSourceWindows");
-const clamp = (x, a, b) => Math.max(a, Math.min(b, x));
+/** @param {number} x @param {number} a @param {number} b */ const clamp = (x, a, b) => Math.max(a, Math.min(b, x));
 const isDesktopHiRes = () => !!(typeof globalThis !== 'undefined' && globalThis.__XenDesktop?.isDesktop);
-function measureSpectralLocation(/** @type {Float32Array} */ samples, sampleRate, start, end) {
+function measureSpectralLocation(/** @type {Float32Array} */ samples, sampleRate, /** @type {number} */ start, /** @type {number} */ end) {
 const hiRes = isDesktopHiRes(), maxFft = hiRes ? 8192 : 4096, maxPos = hiRes ? 15 : 7;
 const span = Math.max(1, end - start), frameSize = Math.min(maxFft, Math.max(512, 2 ** Math.floor(Math.log2(Math.min(span, maxFft)))));
 const energy = [];
@@ -132,7 +132,7 @@ a += pole * (pcm[i] - a);
 b += pole * (a - b);
 filtered[i] = b;
 }
-const pitchAt = (position) => {
+const pitchAt = (/** @type {number} */ position) => {
 const p = clamp(position / sampleRate / Math.max(1e-6, body.frameHopSec), 0, body.frames.length - 1), i = Math.floor(p);
 const a = body.frames[i].f0Hz || model.referenceHz, b = body.frames[Math.min(i + 1, body.frames.length - 1)].f0Hz || a;
 return clamp(a * (b / a) ** (p - i), 35, sampleRate * .12);

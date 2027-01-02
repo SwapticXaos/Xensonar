@@ -507,7 +507,7 @@ function vie(/** @type {Xen.Props<'nParamsUI' | 'updateNParams'>} */ {
       droneEditorOpen: workbenchOpen,
       setDroneEditorOpen: setWorkbenchOpen
     });
-  const slider = (label, value, change) =>
+  const slider = (/** @type {string} */ label, /** @type {number} */ value, change) =>
     u.jsxs("label", {
       className: "block text-xs text-neutral-300",
       children: [
@@ -934,13 +934,13 @@ function __XenMasterTakeTimeline({
     : null;
 
   const snapApi = globalThis.__XenMaskSnap;
-  const clampView = (s, e) => {
+  const clampView = (/** @type {number} */ s, /** @type {number} */ e) => {
     const minSpan = Math.min(totalSec, 0.4);
     let span = Math.max(minSpan, Math.min(totalSec, e - s));
     let ns = Math.max(0, Math.min(totalSec - span, s));
     return { start: ns, end: ns + span };
   };
-  const zoomBy = (factor, centerRatio = 0.5) => {
+  const zoomBy = (/** @type {number} */ factor, centerRatio = 0.5) => {
     setView((cur) => {
       const span = Math.max(0.1, cur.end - cur.start);
       const center = cur.start + span * centerRatio;
@@ -1020,7 +1020,7 @@ function __XenMasterTakeTimeline({
   };
 
   // Helper: draw a stereo L/R waveform into a canvas rectangle
-  const drawStereoWave = (/** @type {CanvasRenderingContext2D} */ ctx, w, h, vStart, vEnd, /** @type {AudioBuffer} */ buf, stPeaks, monoPeaks, isOverview) => {
+  const drawStereoWave = (/** @type {CanvasRenderingContext2D} */ ctx, /** @type {number} */ w, /** @type {number} */ h, /** @type {number} */ vStart, /** @type {number} */ vEnd, /** @type {AudioBuffer} */ buf, stPeaks, monoPeaks, /** @type {boolean} */ isOverview) => {
     const laneH = h / 2,
       midL = laneH * 0.5,
       midR = laneH * 1.5,
@@ -1164,15 +1164,15 @@ function __XenMasterTakeTimeline({
   const blitStereoWave = (
     /** @type {Xen.Ref<any>} */ cacheRef,
     /** @type {CanvasRenderingContext2D} */ ctx,
-    w,
-    h,
-    dpr,
-    vStart,
-    vEnd,
+    /** @type {number} */ w,
+    /** @type {number} */ h,
+    /** @type {number} */ dpr,
+    /** @type {number} */ vStart,
+    /** @type {number} */ vEnd,
     buf,
     stPeaks,
     monoPeaks,
-    isOverview
+    /** @type {boolean} */ isOverview
   ) => {
     const cache = cacheRef.current;
     const key = `${w}|${h}|${dpr}|${vStart.toFixed(4)}|${vEnd.toFixed(4)}|${totalSec.toFixed(4)}|${isOverview ? 1 : 0}`;
@@ -1228,7 +1228,7 @@ function __XenMasterTakeTimeline({
     ctx.fillStyle = "#030817";
     ctx.fillRect(0, 0, w, h);
     const buf = typeof getRecordedBuffer === "function" ? getRecordedBuffer() : null;
-    const t2x = (t) => (t / totalSec) * w;
+    const t2x = (/** @type {number} */ t) => (t / totalSec) * w;
     // Analyzed song part subtle tinting on overview
     for (const part of analyzedParts) {
       const x0 = t2x(part.startSec),
@@ -1320,7 +1320,7 @@ function __XenMasterTakeTimeline({
     const vStart = view.start,
       vEnd = Math.max(vStart + 0.05, view.end),
       vSpan = vEnd - vStart;
-    const t2x = (t) => ((t - vStart) / vSpan) * w;
+    const t2x = (/** @type {number} */ t) => ((t - vStart) / vSpan) * w;
 
     // Analyzed Song Parts subtle background bands
     for (const part of analyzedParts) {
@@ -1579,7 +1579,7 @@ function __XenMasterTakeTimeline({
     return () => window.removeEventListener("keydown", onKey);
   }, [setCropDraft]);
 
-  const clientXToSec = (clientX, /** @type {HTMLElement} */ el, vStart, vEnd) => {
+  const clientXToSec = (/** @type {number} */ clientX, /** @type {HTMLElement} */ el, /** @type {number} */ vStart, /** @type {number} */ vEnd) => {
     const rect = el.getBoundingClientRect();
     const ratio = Math.max(0, Math.min(1, (clientX - rect.left) / Math.max(1, rect.width)));
     return {
@@ -1668,7 +1668,7 @@ function __XenMasterTakeTimeline({
     setCropDraft?.(nextDraft);
   };
 
-  const finishDetailDrag = (ev, cancelled) => {
+  const finishDetailDrag = (/** @type {import('../../ts/runtime/react').UiPointerEvent<HTMLCanvasElement>} */ ev, /** @type {boolean} */ cancelled) => {
     const drag = dragRef.current;
     if (!drag) return;
     dragRef.current = null;
@@ -1699,7 +1699,7 @@ function __XenMasterTakeTimeline({
     zoomBy(ev.deltaY > 0 ? 1.25 : 0.8, ratio);
   };
 
-  const panOverviewTo = (clientX) => {
+  const panOverviewTo = (/** @type {number} */ clientX) => {
     const el = overviewRef.current;
     if (!el) return;
     const rect = el.getBoundingClientRect();

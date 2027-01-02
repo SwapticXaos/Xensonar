@@ -195,7 +195,7 @@ function ov() {
 }
 ov();
 /* xen-lazy:canonical */
-function A$(e) {
+function A$(/** @type {string} */ e) {
   ov();
   const t = dS.get(e) ?? dS.get($E);
   if (!t) throw new Error(`Forge material adapter registry is missing default adapter "${$E}".`);
@@ -204,10 +204,10 @@ function A$(e) {
 /* xen-lazy:canonical */
 
 /* xen-lazy:canonical */
-function Ly(e, t, n = QWe) {
+function Ly(e, /** @type {Blob} */ t, n = QWe) {
   return { meta: e, blob: t, producer: n };
 }
-function $M(e, t) {
+function $M(/** @type {string} */ e, t) {
   return A$(e).buildPackage(t);
 }
 /* xen-lazy:canonical */
@@ -370,13 +370,13 @@ function M$(/** @type {Xen.LoopComposer} */ e) {
 /* xen-lazy:canonical */
 
 /* xen-lazy:canonical */
-function vu(e) {
+function vu(/** @type {number} */ e) {
   return Math.max(0, Math.min(1, e));
 }
 /* xen-lazy:canonical */
 
 /* xen-lazy:canonical */
-function vx(/** @type {Xen.LoopComposer} */ e, t, n) {
+function vx(/** @type {Xen.LoopComposer} */ e, /** @type {number} */ t, /** @type {number} */ n) {
   const r = __XenTs_melodicTimelineAndPitchMath.computeComposerZoomAndScroll(Xa(e), t, n);
   ((e.zoom = r.zoom), (e.scrollX = r.scrollX));
 }
@@ -385,10 +385,10 @@ function vx(/** @type {Xen.LoopComposer} */ e, t, n) {
 /* xen-lazy:canonical */
 
 /* xen-lazy:canonical */
-function HR(e) {
+function HR(/** @type {number} */ e) {
   return __XenTs_melodicTimelineAndPitchMath.computeMinDrumViewportSpan(e);
 }
-function ii(e, t) {
+function ii(e, /** @type {number} */ t) {
   return __XenTs_melodicTimelineAndPitchMath.clampDrumViewportRange(e, t);
 }
 /* xen-lazy:canonical */
@@ -610,7 +610,7 @@ const lP = ["#22d3ee", "#a3e635", "#f59e0b", "#8b5cf6", "#14b8a6", "#ef4444"];
 function iD(e) { return __XenTs_melodicTimelineAndPitchMath.computeCompositionTotalUnits(e); }
 /** Units in a beat. @param {Xen.LoopComposer} e */
 function I$(e) { return __XenTs_melodicTimelineAndPitchMath.computeUnitsPerBeat(e); }
-function l9e(e) { return __XenTs_melodicTimelineAndPitchMath.computeRepetitionFactor(e); }
+function l9e(/** @type {string} */ e) { return __XenTs_melodicTimelineAndPitchMath.computeRepetitionFactor(e); }
 /** Seconds in a bar. @param {Pick<Xen.RenderRequest, 'composer' | 'bpm'>} e */
 function sD(e) { return __XenTs_melodicTimelineAndPitchMath.computeBarDurationSec(e.composer.beatsPerBar, e.bpm); }
 /** Length of the melody in seconds. @param {Pick<Xen.RenderRequest, 'composer' | 'bpm'>} e */
@@ -628,8 +628,8 @@ function uD(/** @type {Xen.LoopComposer} */ e, /** @type {Xen.ComposerNote} */ t
 function Ax(e, t) { return __XenTs_melodicTimelineAndPitchMath.resolveNoteStartUnits(I$(e), t); }
 /** Length of a note in units. @param {Xen.LoopComposer} e @param {Xen.ComposerNote} t */
 function F$(e, t) { return __XenTs_melodicTimelineAndPitchMath.resolveNoteDurationUnits(I$(e), t); }
-function d9e(e) { return __XenTs_melodicTimelineAndPitchMath.resolveNoteFadeInUnits(e); }
-function T$(e) { return __XenTs_melodicTimelineAndPitchMath.resolveNoteFadeOutUnits(e); }
+function d9e(/** @type {Xen.ComposerNote} */ e) { return __XenTs_melodicTimelineAndPitchMath.resolveNoteFadeInUnits(e); }
+function T$(/** @type {Xen.ComposerNote} */ e) { return __XenTs_melodicTimelineAndPitchMath.resolveNoteFadeOutUnits(e); }
 /** Pitch of a note in Hz. @param {Xen.LoopComposer} e @param {Xen.ComposerNote} t @param {import('../ts/melodic/melodicRender').LoadedInstrument} n */
 function m9e(e, t, n) { return __XenTs_melodicTimelineAndPitchMath.computeNoteFrequencyHz(e, t, n.kind === "synth" ? (n.voice.octaveBias ?? 0) : 0, om()); }
 // F3.24 Melodic Loop: transport is not an audio modification. Persistent within this browser session.

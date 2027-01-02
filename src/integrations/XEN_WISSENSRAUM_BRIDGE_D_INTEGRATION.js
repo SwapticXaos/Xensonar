@@ -16,7 +16,7 @@
     falloff:.185, returnT:.21, bend:.71, amplitude:39, widthWave:.42,
     alpha:.59, sigma:.45, glow:.15, noise:.125,
     fadeInMs:370, fadeOutMs:270});
-  const clamp=(x,a,b)=>Math.max(a,Math.min(b,x));
+  /** @param {number} x @param {number} a @param {number} b */ const clamp=(x,a,b)=>Math.max(a,Math.min(b,x));
   const widthCount=(conf.segments+1)*2*7;
   const mesh = new Float32Array(widthCount);
   let canvas=null,/** @type {WebGLRenderingContext | null} */ gl=null,/** @type {WebGLProgram | null} */ program=null,/** @type {WebGLBuffer | null} */ buffer=null,loc={},/** @type {CanvasRenderingContext2D | null} */ fallback=null;
@@ -72,7 +72,7 @@
         vec3 col=mix(u_a,u_b,smoothstep(0.0,1.0,v_t));col*=.91+.09*sin(v_t*9.0-u_time*.16);
         gl_FragColor=vec4(col,clamp(aa,0.0,.96));}`;
       const context=/** @type {WebGLRenderingContext} */ (gl);
-      function compile(type,source){const gl=context,shader=/** @type {WebGLShader} */ (gl.createShader(type));gl.shaderSource(shader,source);gl.compileShader(shader);if(!gl.getShaderParameter(shader,gl.COMPILE_STATUS))throw new Error(gl.getShaderInfoLog(shader)??'Shader');return shader}
+      function compile(/** @type {number} */ type,/** @type {string} */ source){const gl=context,shader=/** @type {WebGLShader} */ (gl.createShader(type));gl.shaderSource(shader,source);gl.compileShader(shader);if(!gl.getShaderParameter(shader,gl.COMPILE_STATUS))throw new Error(gl.getShaderInfoLog(shader)??'Shader');return shader}
       program=/** @type {WebGLProgram} */ (gl.createProgram());gl.attachShader(program,compile(gl.VERTEX_SHADER,vs));gl.attachShader(program,compile(gl.FRAGMENT_SHADER,fs));gl.linkProgram(program);
       if(!gl.getProgramParameter(program,gl.LINK_STATUS))throw new Error(gl.getProgramInfoLog(program)??'Program');
       gl.useProgram(program);buffer=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,buffer);gl.bufferData(gl.ARRAY_BUFFER,mesh.byteLength,gl.DYNAMIC_DRAW);
@@ -101,7 +101,7 @@
     // Restrict GPU surface to the connection's bounding region, no fullscreen render target.
     canvas.width=w;canvas.height=h;if(gl)gl.viewport(0,0,w,h);
   }
-  const pnt=(t,theta,a)=>{
+  const pnt=(/** @type {number} */ t,/** @type {number} */ theta,a)=>{
     const x0=a.meta.left+a.meta.width*.5-bounds.left,y0=a.meta.bottom-bounds.top;
     const x1=a.disk.left-bounds.left,y1=a.disk.top+a.disk.height*.5-bounds.top;
     const dis=Math.hypot(x1-x0,y1-y0),bend=dis*conf.bend;
@@ -124,7 +124,7 @@
     const width=Math.max(1.4,(conf.waist+(shoulder-conf.waist)*root+(ending-conf.waist)*tip)*ripple);
     return {x,y,width};
   };
-  function geometry(theta,a){
+  function geometry(/** @type {number} */ theta,a){
     const samples=[];for(let i=0;i<=conf.segments;i++)samples.push(pnt(i/conf.segments,theta,a));
     for(let i=0;i<=conf.segments;i++){
       const v=samples[i],prev=samples[Math.max(0,i-1)],next=samples[Math.min(conf.segments,i+1)];
@@ -139,7 +139,7 @@
     }
     return samples;
   }
-  function render(theta){
+  function render(/** @type {number} */ theta){
     if(!canvas || !visible)return;
     const a=getAnchors();if(!a){setActive(false);return}
     anchor=a;resizeCanvas(a);const samples=geometry(theta,a);
@@ -147,7 +147,7 @@
       gl.viewport(0,0,canvas.width,canvas.height);gl.clearColor(0,0,0,0);gl.clear(gl.COLOR_BUFFER_BIT);gl.useProgram(program);
       gl.bindBuffer(gl.ARRAY_BUFFER,buffer);gl.bufferSubData(gl.ARRAY_BUFFER,0,mesh);
       gl.uniform2f(loc.u_resolution,bounds.w,bounds.h);gl.uniform1f(loc.u_time,theta);gl.uniform1f(loc.u_noise,conf.noise);
-      const context=gl,pass=(spread,alpha,sigma,aColor,bColor)=>{
+      const context=gl,pass=(/** @type {number} */ spread,/** @type {number} */ alpha,/** @type {number} */ sigma,/** @type {number[]} */ aColor,/** @type {number[]} */ bColor)=>{
         const gl=context;
         gl.uniform1f(loc.u_spread,spread);gl.uniform1f(loc.u_alpha,alpha);gl.uniform1f(loc.u_sigma,sigma);
         gl.uniform3fv(loc.u_a,aColor);gl.uniform3fv(loc.u_b,bColor);gl.drawArrays(gl.TRIANGLE_STRIP,0,(conf.segments+1)*2);
@@ -165,7 +165,7 @@
         const target=conf.alpha*Math.exp(-.5*(radius/conf.sigma)**2)*edge;
         const opacity=clamp((target-accumulated)/(1-accumulated),0,1);accumulated=target;
         if(opacity<.00005)continue;fallback.globalAlpha=opacity;fallback.beginPath();
-        const pt=(i,mult)=>{const j=i*14;return [samples[i].x+mesh[j+2]*samples[i].width*.5*radius*mult,samples[i].y+mesh[j+3]*samples[i].width*.5*radius*mult]};
+        const pt=(/** @type {number} */ i,/** @type {number} */ mult)=>{const j=i*14;return [samples[i].x+mesh[j+2]*samples[i].width*.5*radius*mult,samples[i].y+mesh[j+3]*samples[i].width*.5*radius*mult]};
         for(let i=0;i<=conf.segments;i++){const [x,y]=pt(i,1);i?fallback.lineTo(x,y):fallback.moveTo(x,y)}
         for(let i=conf.segments;i>=0;i--){const [x,y]=pt(i,-1);fallback.lineTo(x,y)}
         fallback.closePath();fallback.fill();
@@ -173,14 +173,14 @@
       fallback.globalAlpha=1;
     }
   }
-  function animate(ts){
+  function animate(/** @type {number} */ ts){
     scheduled=false;frame=0;
     if(!visible||!canvas||document.hidden)return;
     if(!last||ts-last>=1000/conf.fps){last=ts;time=ts*.001;render(time)}
     if(visible&&!RM.matches)schedule();
   }
   function schedule(){if(scheduled||RM.matches||!visible||document.hidden)return;scheduled=true;frame=requestAnimationFrame(animate)}
-  function setActive(want){
+  function setActive(/** @type {boolean} */ want){
     if(want){const a=getAnchors();if(!a)return;initRenderer();anchor=a;
       if(!visible){visible=true;last=0;render(time); // Draw before the CSS opacity transition starts.
         requestAnimationFrame(()=>{if(visible)ROOT.classList.add('xen-wissensraum-d-active')});}
@@ -191,7 +191,7 @@
     }
   }
   const sync=()=>setActive(hovered||focused);
-  function maybeDisk(event){const e=event.target;return e instanceof Element?e.closest('.xen-quick-save-trigger'):null}
+  function maybeDisk(/** @type {PointerEvent | FocusEvent | MouseEvent} */ event){const e=event.target;return e instanceof Element?e.closest('.xen-quick-save-trigger'):null}
   document.addEventListener('pointerover',event=>{const b=maybeDisk(event);if(!b||b.contains(/** @type {Node | null} */ (event.relatedTarget)))return;hovered=true;sync()},true);
   document.addEventListener('pointerout',event=>{const b=maybeDisk(event);if(!b||b.contains(/** @type {Node | null} */ (event.relatedTarget)))return;hovered=false;sync()},true);
   document.addEventListener('focusin',event=>{if(maybeDisk(event)){focused=true;sync()}},true);

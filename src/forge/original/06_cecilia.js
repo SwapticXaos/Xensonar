@@ -1,7 +1,7 @@
 
 
 function __f347OriginalCeciliaDSPFactory(){
- const clamp=(x,a,b)=>Math.min(b,Math.max(a,x));
+ /** @param {number} x @param {number} a @param {number} b */ const clamp=(x,a,b)=>Math.min(b,Math.max(a,x));
  const yieldTask=()=>new Promise(r=>setTimeout(r,0));
  const check=o=>{if(o?.isCancelled?.())throw new DOMException('Sound calculation cancelled.','AbortError');};
  function fft(/** @type {Float64Array} */ re,/** @type {Float64Array} */ im,inverse=false){return globalThis.__XenFFT.fft(re,im,inverse);}

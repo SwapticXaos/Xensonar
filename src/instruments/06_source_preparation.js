@@ -1,11 +1,11 @@
 /* P4C1: one control-side handoff, engine-specific preparation and cost units.
    No clock, voice queue, AudioContext, DSP, or persistent PCM is owned here. */
-function assertInstrumentPreparationActive(signal) {
+function assertInstrumentPreparationActive(/** @type {AbortSignal | undefined} */ signal) {
   if (signal?.aborted) throw Object.assign(new Error('Instrument preparation cancelled'), {name: 'AbortError'});
 }
 /* Yield only on the control thread while assembling a large offline graph.
    This does not change musical timestamps or render-thread scheduling. */
-async function yieldMelodicPreparation(signal) {
+async function yieldMelodicPreparation(/** @type {AbortSignal | undefined} */ signal) {
   assertInstrumentPreparationActive(signal);
   await new Promise(resolve => setTimeout(resolve, 0));
   assertInstrumentPreparationActive(signal);
@@ -25,7 +25,7 @@ function instrumentPreparationSelection(request) {
   // its complete composition, bar geometry, per-note tuning and loop lengths.
   return {...request, composer: {...composer, tracks: composer.tracks.filter(track => usedTracks.has(track.id)), notes}};
 }
-function nodalPreparationResources(plan, sampleRate) {
+function nodalPreparationResources(plan, /** @type {number} */ sampleRate) {
   const nodes = plan.nodes?.length ?? 0;
   const liveCost=nodalLivePlanCosts(plan,sampleRate);
   return Object.freeze({engine: 'nodal', context: 'melodic-preparation', representation: 'compiled-plan',
@@ -50,9 +50,9 @@ function entrophonPreparationResources(source, sampleRate) {
 const __XenInstrumentSourceAdapters = Object.freeze([
   Object.freeze({engine: 'nodal', prefix: 'nodal:', representation: 'compiled-plan',
     prepare: (request, sources) => nodalLoadMelodicSources(request, sources),
-    resources: (source, rate) => nodalPreparationResources(source.plan, rate)}),
+    resources: (source, /** @type {number} */ rate) => nodalPreparationResources(source.plan, rate)}),
   Object.freeze({engine: 'entrophon', prefix: 'entrophon:', representation: 'prepared-pcm',
-    prepare: (request, sources, ctx) => prepareEntrophonMelodicSources(request, sources, ctx),
+    prepare: (request, sources, /** @type {AudioContext} */ ctx) => prepareEntrophonMelodicSources(request, sources, ctx),
     resources: entrophonPreparationResources})
 ]);
 function releasePreparedInstrumentSources(sources) {

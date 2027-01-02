@@ -3,8 +3,8 @@
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.minimumCostAssignment = minimumCostAssignment;
 exports.buildProjectionCarrierPlan = buildProjectionCarrierPlan;
-const clamp01 = (value) => Math.max(0, Math.min(1, Number.isFinite(value) ? value : 0));
-function minimumCostAssignment(costs, laneCount) {
+const clamp01 = (/** @type {number} */ value) => Math.max(0, Math.min(1, Number.isFinite(value) ? value : 0));
+function minimumCostAssignment(/** @type {number[][]} */ costs, /** @type {number} */ laneCount) {
 const rows = costs.length;
 if (!rows)
 return [];

@@ -6,15 +6,15 @@ const donorHybridModel_1 = require("./donorHybridModel");
 const donorMaterialPlan_1 = require("./donorMaterialPlan");
 const granularCadence_1 = require("./granularCadence");
 const renderContinuousDonor_1 = require("./renderContinuousDonor");
-const clamp = (x, a, b) => Math.max(a, Math.min(b, Number.isFinite(x) ? x : 0));
-const interpolate = (curve, p) => {
+/** @param {number} x @param {number} a @param {number} b */ const clamp = (x, a, b) => Math.max(a, Math.min(b, Number.isFinite(x) ? x : 0));
+const interpolate = (curve, /** @type {number} */ p) => {
 const x = p * Math.max(0, curve.length - 1), i = Math.floor(x), a = curve[i] ?? 0, b = curve[Math.min(i + 1, curve.length - 1)] ?? a;
 return a + (b - a) * (x - i);
 };
-const optionalInterpolate = (curve, p, fallback) => curve?.length ? interpolate(curve, p) : fallback;
-const deterministicBipolar = (index, voice, salt = 0) => .64 * Math.sin((index + 1) * 2.399963229728653 + voice * 1.61803398875 + salt) +
+const optionalInterpolate = (curve, /** @type {number} */ p, /** @type {number} */ fallback) => curve?.length ? interpolate(curve, p) : fallback;
+const deterministicBipolar = (index, /** @type {number} */ voice, salt = 0) => .64 * Math.sin((index + 1) * 2.399963229728653 + voice * 1.61803398875 + salt) +
 .36 * Math.sin((index + 1) * 1.4142135623730951 + voice * .7548776662 + salt * .37);
-function nearestMark(marks, p) {
+function nearestMark(marks, /** @type {number} */ p) {
 let a = 0, b = marks.length - 1;
 while (a + 1 < b) {
 const c = (a + b) >>> 1;
@@ -25,7 +25,7 @@ b = c;
 }
 return Math.abs(marks[a] - p) <= Math.abs(marks[b] - p) ? a : b;
 }
-function nearestMarkInRange(marks, p, lo, hi) {
+function nearestMarkInRange(marks, /** @type {number} */ p, lo, /** @type {number} */ hi) {
 if (!(hi >= lo) || !marks.length)
 return -1;
 let a = 0, b = marks.length;
@@ -52,10 +52,10 @@ return -1;
 const nearest = nearestMark(marks, p);
 return Math.max(first, Math.min(last, nearest));
 }
-function resamplerSupportMargin(cutoff, maximumRadius = 48) {
+function resamplerSupportMargin(/** @type {number} */ cutoff, maximumRadius = 48) {
 return cutoff >= .999 ? 1 : Math.min(maximumRadius, Math.ceil(8 / Math.max(1e-6, cutoff)));
 }
-function readSample(samples, p, cutoff, maximumRadius = 48) {
+function readSample(samples, p, /** @type {number} */ cutoff, maximumRadius = 48) {
 if (cutoff >= .999) {
 const i = Math.floor(p), f = p - i;
 return (samples[i] ?? 0) * (1 - f) + (samples[i + 1] ?? 0) * f;
@@ -115,10 +115,10 @@ const { material, byCell } = (0, donorMaterialPlan_1.planDonorMaterial)(plan, mo
 let generated = 0, peak = 0;
 const smoothing = 1 - Math.exp(-1 / (sampleRate * .0025));
 const resamplerRadius = options.carrierPitchOwned ? 512 : 48;
-const sourceRatio = (frequency, localHz, spectral, partials) => options.carrierPitchOwned && model.kind !== 'texture'
+const sourceRatio = (/** @type {number} */ frequency, /** @type {number} */ localHz, /** @type {boolean} */ spectral, /** @type {boolean} */ partials) => options.carrierPitchOwned && model.kind !== 'texture'
 ? clamp(frequency / localHz, 1 / 128, 1024)
 : spectral || partials ? clamp(frequency / localHz, .125, 8) : 1;
-const controlAt = (band, sample) => {
+const controlAt = (band, /** @type {number} */ sample) => {
 const p = clamp(sample / Math.max(1, length - 1), 0, 1), x = p * Math.max(0, band.gainCurve.length - 1), cell = Math.round(x);
 if (!(band.gainCurve[cell] > 0))
 return { active: false, hz: 0, bandwidthHz: 0, ridgeness: 0, continuity: 0, transient: 0,
@@ -135,7 +135,7 @@ const regime = band.regimeCurve?.[cell] ?? 'tonal';
 const clusterId = band.clusterIdCurve?.[cell] ?? null;
 return { active: Number.isFinite(hz) && hz >= 18 && hz < sampleRate * .46, hz, bandwidthHz, ridgeness, continuity, transient, regime, clusterId, p, x, cell };
 };
-const grainTargetFrequency = (control, grainIndex, voiceIndex) => {
+const grainTargetFrequency = (control, grainIndex, /** @type {number} */ voiceIndex) => {
 if (!control.active)
 return control.hz;
 const halfBandwidth = Math.max(0, control.bandwidthHz * .5);
@@ -147,7 +147,7 @@ const regimeStrength = control.regime === 'noise' ? 1 : control.regime === 'clus
 const offset = deterministicBipolar(grainIndex, voiceIndex, 9.17) * halfOctaves * regimeStrength;
 return clamp(control.hz * 2 ** offset, lo, hi);
 };
-const aperiodicGeometry = (voiceIndex, cell, frequency, regime = 'tonal') => {
+const aperiodicGeometry = (/** @type {number} */ voiceIndex, /** @type {number} */ cell, /** @type {number} */ frequency, regime = 'tonal') => {
 const selection = byCell[voiceIndex][cell];
 if (!selection)
 return null;
@@ -163,7 +163,7 @@ const sourceBudget = Math.max(2 * step, span / 4 - margin);
 const half = Math.min(sampleRate * .04, Math.max(2, sourceBudget / step));
 return { selection, span, localHz, ratio, step, cutoff, margin, half };
 };
-function addGrain(voiceIndex, center, control, age, blockStart, grainIndex) {
+function addGrain(/** @type {number} */ voiceIndex, /** @type {number} */ center, control, /** @type {number} */ age, /** @type {number} */ blockStart, grainIndex) {
 const frequency = grainTargetFrequency(control, grainIndex, voiceIndex);
 const voice = voices[voiceIndex], time = center / sampleRate;
 const cell = Math.round(clamp(center / Math.max(1, length - 1), 0, 1) * Math.max(0, plan.bands[voiceIndex].gainCurve.length - 1));

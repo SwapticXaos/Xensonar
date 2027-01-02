@@ -2,16 +2,16 @@
    Phase state belongs to an event, never to a gain run or a shared atlas. */
 async function renderFractaliaMaterialJob(job,{check=()=>{},onProgress=/** @type {(...progress: any[]) => void} */ (()=>{})}={}) {
  const {complexFFT:fft,phase,resample,sourceAt}=__forgeMaterialToolsFactory();
- const engine=createFractaliaMaterialEngine(),clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
+ const engine=createFractaliaMaterialEngine(),clamp=(/** @type {number} */ v,/** @type {number} */ a,/** @type {number} */ b)=>Math.max(a,Math.min(b,v));
  const {model,mapping,recipe,sampleRate:sr,durationSec,events}=job;
  if(!Number.isFinite(sr)||sr<8000||sr>192000||!Number.isFinite(durationSec)||durationSec<=0)throw Error('Material render needs a positive duration and a sample rate between 8 and 192 kHz.');
  const length=Math.ceil(sr*durationSec);
  if(!Number.isSafeInteger(length)||length<1||length>0xffffffff)throw Error('This output cannot fit in one browser audio buffer. Split the Carrier into shorter sections.');
  if(!Array.isArray(events))throw Error('Material render needs Carrier events.');
  for(const event of events)if(!Number.isFinite(event.startSec)||!Number.isFinite(event.endSec)||event.endSec<=event.startSec||!event.pitch?.length||!event.gain?.length||!event.pitch.every(v=>Number.isFinite(v)&&v>0)||!event.gain.every(Number.isFinite))throw Error('Invalid Carrier event: '+String(event.id??'unnamed'));
- check();let out;try{out=new Float32Array(length)}catch{throw Error('The browser could not allocate '+Math.ceil(length*4/1048576)+' MiB for the material output. Split the Carrier into shorter sections or release other audio buffers.');}
+ check();let /** @type {Float32Array} */ out;try{out=new Float32Array(length)}catch{throw Error('The browser could not allocate '+Math.ceil(length*4/1048576)+' MiB for the material output. Split the Carrier into shorter sections or release other audio buffers.');}
  const size=Math.min(4096,2**Math.round(Math.log2(sr*.085))),hop=size/8,bins=size/2+1,binHz=sr/size;
- const sample=(values,u,log=false)=>{const x=clamp(u,0,1)*(values.length-1),a=Math.floor(x),b=Math.min(a+1,values.length-1),f=x-a;return log?Math.exp(Math.log(Math.max(1e-12,values[a]))*(1-f)+Math.log(Math.max(1e-12,values[b]))*f):values[a]*(1-f)+values[b]*f};
+ const sample=(values,/** @type {number} */ u,log=false)=>{const x=clamp(u,0,1)*(values.length-1),a=Math.floor(x),b=Math.min(a+1,values.length-1),f=x-a;return log?Math.exp(Math.log(Math.max(1e-12,values[a]))*(1-f)+Math.log(Math.max(1e-12,values[b]))*f):values[a]*(1-f)+values[b]*f};
  const anchor=recipe.donor.pitchReference==='neutral'?220:mapping.donor.referenceHz;
  if(!(anchor>0))throw Error('No material pitch anchor is available.');
  const gain=.22/Math.max(.04,mapping.donor.rms),analysisWindow=Float64Array.from({length:size},(_,j)=>Math.sin(Math.PI*(j+.5)/size));
@@ -25,7 +25,7 @@ async function renderFractaliaMaterialJob(job,{check=()=>{},onProgress=/** @type
  onProgress(0);
  for(const event of events){
   check();const {start,end}=eventBounds(event),count=end-start;if(count<1)continue;
-  const control=i=>{
+  const control=(/** @type {number} */ i)=>{
    const seconds=i/sr-event.startSec,u=clamp(seconds/(event.endSec-event.startSec),0,1),g=sample(event.gain,u)*Math.min(1,event.fadeInSec>0?seconds/event.fadeInSec:1,event.fadeOutSec>0?(event.endSec-i/sr)/event.fadeOutSec:1),hz=sample(event.pitch,u,true);
    return {gain:clamp(g,0,1),hz:clamp(hz,20,sr*.43)};
   };
@@ -35,7 +35,7 @@ async function renderFractaliaMaterialJob(job,{check=()=>{},onProgress=/** @type
   const run={sourceStart:selected.startSample,sourceEnd:selected.endSample,sourceSpeed:(selected.endSample-selected.startSample)/Math.max(1,count-1),sourceOffset:0,timeMode:'stretch'};
   const re=new Float64Array(size),im=new Float64Array(size),yr=new Float64Array(size),yi=new Float64Array(size),mag=new Float64Array(bins),angles=new Float64Array(bins),priorAngles=new Float64Array(bins);
   const signal=new Float64Array(size),weights=new Float64Array(size);let priorPeaks=[],previousSource=NaN,frames=0,phaseStarts=0,emitted=0;
-  const emit=until=>{for(;emitted<until;emitted++){const slot=emitted&(size-1),c=control(start+emitted),edge=Math.min(1,emitted/(sr*.002),(count-1-emitted)/(sr*.002));out[start+emitted]+=signal[slot]/Math.max(1e-12,weights[slot])*c.gain*gain*Math.max(0,edge);signal[slot]=0;weights[slot]=0}};
+  const emit=(/** @type {number} */ until)=>{for(;emitted<until;emitted++){const slot=emitted&(size-1),c=control(start+emitted),edge=Math.min(1,emitted/(sr*.002),(count-1-emitted)/(sr*.002));out[start+emitted]+=signal[slot]/Math.max(1e-12,weights[slot])*c.gain*gain*Math.max(0,edge);signal[slot]=0;weights[slot]=0}};
   for(let center=0;center<count+size/2;center+=hop){
    check();const age=clamp(center,0,count-1),c=control(start+age),source=sourceAt(run,age),step=model.sampleRate/sr,delta=(source-previousSource)/step;
    const sourcePhaseReliable=Number.isFinite(previousSource)&&Math.abs(delta)<size/2;
@@ -65,7 +65,7 @@ async function renderFractaliaMaterialJob(job,{check=()=>{},onProgress=/** @type
    for(let k=1,index=0;peaks.length&&k<bins-1;k++){
     while(index+1<peaks.length&&Math.abs(peaks[index+1].bin-k)<Math.abs(peaks[index].bin-k))index++;
     const q=peaks[index],relative=phase(angles[k]-angles[q.bin]),amplitude=mag[k]*transform.gains[k];
-    const deposit=(target,angle,weight)=>{if(!(weight>0))return;const dest=target/binHz+(k-q.bin);if(dest<1||dest>=bins-2){report.limitedBins++;return}const a=Math.floor(dest),f=dest-a,v=amplitude*weight,theta=phase(angle+relative);yr[a]+=v*Math.cos(theta)*(1-f);yi[a]+=v*Math.sin(theta)*(1-f);yr[a+1]+=v*Math.cos(theta)*f;yi[a+1]+=v*Math.sin(theta)*f;};
+    const deposit=(/** @type {number} */ target,angle,/** @type {number} */ weight)=>{if(!(weight>0))return;const dest=target/binHz+(k-q.bin);if(dest<1||dest>=bins-2){report.limitedBins++;return}const a=Math.floor(dest),f=dest-a,v=amplitude*weight,theta=phase(angle+relative);yr[a]+=v*Math.cos(theta)*(1-f);yi[a]+=v*Math.sin(theta)*(1-f);yr[a+1]+=v*Math.cos(theta)*f;yi[a+1]+=v*Math.sin(theta)*f;};
     deposit(q.target,q.angle,q.parentWeight);for(const child of q.children)deposit(child.target,child.angle,child.weight);
    }
    if(peaks.some(p=>p.children.some(c=>c.weight>.01)))report.recombinedFrames++;

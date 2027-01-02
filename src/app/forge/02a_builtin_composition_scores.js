@@ -34,10 +34,10 @@ function __xenFindLineIndexByCents(/** @type {import('../../ts/runtime/melodicLo
   }
   return best;
 }
-function __xenHasBuiltinCompositionScore(presetId) {
+function __xenHasBuiltinCompositionScore(/** @type {string} */ presetId) {
   return presetId === "jazz31" || presetId === "jazz12" || presetId === "baroqueJi";
 }
-function __xenScoreEventsToNotes(/** @type {Xen.LoopComposer} */ composer, trackId, events, centsOf, cycleBars, fadeProfile) {
+function __xenScoreEventsToNotes(/** @type {Xen.LoopComposer} */ composer, trackId, events, centsOf, /** @type {number} */ cycleBars, fadeProfile) {
   const totalUnits = Xa(composer),
     spb = Math.max(1, composer.stepsPerBar || 16),
     scale = spb / 16,
@@ -918,7 +918,7 @@ const __XEN_BAROQUE_JI_SCORES = (() => {
   // 0:D(1/1), 1:E(9/8), 2:F(6/5), 3:F#(5/4), 4:G(4/3), 6:A(3/2), 7:Bb(8/5), 9:B(5/3), 11:C#(15/8)
   // Voices: texture = Soprano (bell_tone), aux = Alto (reedTone), companion = Tenor (clean_pluck), bass = Bass (haloStrings)
   // Subject in D minor (2 bars, shifted to octave `o`):
-  const subj = (b0, o, v) => [
+  const subj = (/** @type {number} */ b0, /** @type {number} */ o, /** @type {number} */ v) => [
     [b0, 0, 3.8, [o, 0], v],
     [b0, 4, 3.8, [o, 6], v + 0.04],
     [b0, 8, 2.85, [o, 2], v],
@@ -937,7 +937,7 @@ const __XEN_BAROQUE_JI_SCORES = (() => {
     [b0 + 1, 14, 1.9, [o, 4], v - 0.02]
   ];
   // Tonal Answer at the Dominant A (pure 5-limit A-D-C#-B-A hexachord, shifted to octave `o` where root A is [o-1,6]):
-  const answ = (b0, o, v) => [
+  const answ = (/** @type {number} */ b0, /** @type {number} */ o, /** @type {number} */ v) => [
     [b0, 0, 3.8, [o - 1, 6], v],
     [b0, 4, 3.8, [o, 0], v + 0.04],
     [b0, 8, 2.85, [o - 1, 11], v],
@@ -1395,7 +1395,7 @@ const __XEN_BAROQUE_JI_SCORES = (() => {
     texture: { patternA: sopA, patternB: sopB, patternC: sopC }
   };
 })();
-function __xenBuildBuiltinCompositionNotes(presetId, trackId, /** @type {import('../../ts/runtime/melodicWorkspaceArchive').PatternPresetId} */ patternId, /** @type {Xen.LoopComposer} */ composer) {
+function __xenBuildBuiltinCompositionNotes(/** @type {string} */ presetId, /** @type {string} */ trackId, /** @type {import('../../ts/runtime/melodicWorkspaceArchive').PatternPresetId} */ patternId, /** @type {Xen.LoopComposer} */ composer) {
   const pat = patternId === "patternB" || patternId === "patternC" ? patternId : "patternA";
   if (presetId === "jazz31") {
     const evs = __XEN_JAZZ31_SCORES[trackId]?.[pat] ?? [];

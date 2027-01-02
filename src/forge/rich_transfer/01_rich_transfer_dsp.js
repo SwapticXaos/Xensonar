@@ -13,7 +13,7 @@ const MIN_HZ=20;
 const MAX_HZ=20000;
 const LOG_RANGE=Math.log(MAX_HZ/MIN_HZ);
 
-const clamp=(v,lo,hi)=>Math.max(lo,Math.min(hi,Number.isFinite(v)?v:lo));
+/** @param {number} v @param {number} lo @param {number} hi */ const clamp=(v,lo,hi)=>Math.max(lo,Math.min(hi,Number.isFinite(v)?v:lo));
 
 /* ---------- Canonical FFT & Hann Window (delegated to __XenFFT) ---------- */
 function fftApi(){
@@ -21,7 +21,7 @@ function fftApi(){
  if(!f||typeof f.fft!=='function')throw new Error('FFT engine (__XenFFT) is not available.');
  return f;
 }
-function makeFFT(size){
+function makeFFT(/** @type {number} */ size){
  const api=fftApi();
  api.plan(size);
  return {
@@ -30,12 +30,12 @@ function makeFFT(size){
   inverse:(/** @type {Float64Array} */ re,/** @type {Float64Array} */ im)=>api.fft(re,im,true,true)
  };
 }
-function makeHann(n){
+function makeHann(/** @type {number} */ n){
  return fftApi().hann(n,'periodic0');
 }
 
 /* ---------- Frequency / Grid / Chord Math ---------- */
-function rowToHz(row,height){
+function rowToHz(/** @type {number} */ row,/** @type {number} */ height){
  const h=Math.max(2,Number(height)||128);
  const norm=1-(clamp(row,0,h-1)+0.5)/h;
  return MIN_HZ*Math.exp(norm*LOG_RANGE);
@@ -63,7 +63,7 @@ function buildGridMapper(gridSpec){
  const nSteps=steps.length;
  const period=g.period;
  const rootHz=g.rootHz;
- const snapPitch=hz=>{
+ const snapPitch=(/** @type {number} */ hz)=>{
   const totalCents=1200*Math.log2(Math.max(MIN_HZ,hz)/rootHz);
   const octIdx=Math.floor(totalCents/period);
   const rem=((totalCents%period)+period)%period;
@@ -82,7 +82,7 @@ function buildGridMapper(gridSpec){
   const baseCents=(octIdx+bestOctShift)*period+steps[bestIdx];
   return {stepIdx:bestIdx,octIdx:octIdx+bestOctShift,hz:rootHz*Math.pow(2,baseCents/1200)};
  };
- const stepAt=(octIdx,stepIdx,deltaSteps)=>{
+ const stepAt=(/** @type {number} */ octIdx,/** @type {number} */ stepIdx,/** @type {number} */ deltaSteps)=>{
   const raw=stepIdx+deltaSteps;
   const shift=Math.floor(raw/nSteps);
   const mod=((raw%nSteps)+nSteps)%nSteps;
@@ -249,7 +249,7 @@ function extractCarrierSkeleton(grid,pitchRatio=1,maxVoices=8){
 /* ---------- Continuous-Phase Multi-Voice Carrier Excitation Synthesizer ---------- */
 /** Renders a silky-smooth, 100% phase-coherent stereo harmonic excitation signal following
     every Carrier note, glissando, chord, and silent gap with sub-cent pitch precision. */
-function synthesizeCarrierExcitation(colCache,totalFrames,sampleRate,harmonics,bloom){
+function synthesizeCarrierExcitation(colCache,/** @type {number} */ totalFrames,/** @type {number} */ sampleRate,/** @type {number} */ harmonics,/** @type {number} */ bloom){
  const excL=new Float32Array(totalFrames);
  const excR=new Float32Array(totalFrames);
  const nCols=colCache.length;
@@ -412,7 +412,7 @@ function synthesizeCarrierExcitation(colCache,totalFrames,sampleRate,harmonics,b
 }
 
 /* ---------- Passage Time-Mapping (Flow Modes, including Forward-Attack Reply) ---------- */
-function buildReplyPassage(srcLeft,srcRight,sampleRate){
+function buildReplyPassage(srcLeft,srcRight,/** @type {number} */ sampleRate){
  const n=srcLeft.length;
  if(n<Math.max(256,Math.round(sampleRate*0.18)))return {left:srcLeft,right:srcRight,segments:1};
  const hop=Math.max(32,Math.round(sampleRate*0.008));
@@ -474,7 +474,7 @@ function buildReplyPassage(srcLeft,srcRight,sampleRate){
  return {left:outL,right:outR,segments:segments.length};
 }
 
-function readPassageWindow(src,srcLen,sampleRate,outTimeSec,durationSec,flow,winLen,/** @type {Float32Array} */ dest){
+function readPassageWindow(src,srcLen,/** @type {number} */ sampleRate,/** @type {number} */ outTimeSec,/** @type {number} */ durationSec,flow,/** @type {number} */ winLen,/** @type {Float32Array} */ dest){
  const passageDur=srcLen/sampleRate;
  if(srcLen<2||passageDur<=1e-4){
   dest.fill(0);
@@ -505,7 +505,7 @@ function readPassageWindow(src,srcLen,sampleRate,outTimeSec,durationSec,flow,win
  }
 }
 
-function readLinearWindow(/** @type {Float32Array} */ src,totalFrames,frameStart,winLen,tailWrap,/** @type {Float32Array} */ dest){
+function readLinearWindow(/** @type {Float32Array} */ src,/** @type {number} */ totalFrames,/** @type {number} */ frameStart,/** @type {number} */ winLen,/** @type {boolean} */ tailWrap,/** @type {Float32Array} */ dest){
  for(let i=0;i<winLen;i++){
   let idx=frameStart+i;
   if(idx<0||idx>=totalFrames){
@@ -634,7 +634,7 @@ async function render(job,{check=()=>{},onProgress=/** @type {(...progress: any[
  const ownership=new Float32Array(halfBins);
  const relative=new Float32Array(harmonics+1);
  const width=Math.round(16-13*focus);
- const band=(center,radius)=>{
+ const band=(/** @type {number} */ center,/** @type {number} */ radius)=>{
   const lo=Math.max(1,Math.round(center-radius));
   const hi=Math.min(halfBins,Math.round(center+radius)+1);
   return hi>lo?Math.sqrt(Math.max(0,prefixSum[hi]-prefixSum[lo])):0;

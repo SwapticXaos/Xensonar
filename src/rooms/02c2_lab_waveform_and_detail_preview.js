@@ -480,7 +480,7 @@ function xGe({
         note: "starting RAF/timer convergence for material-intake gateway entry"
       }),
         w());
-      const E = (F) => {
+      const E = (/** @type {number} */ F) => {
         const L = window.requestAnimationFrame(() => {
           ((p.current = p.current.filter((B) => B !== L)), !R("auto") && F > 0 && E(F - 1));
         });
@@ -625,7 +625,7 @@ function MGe(/** @type {Float32Array} */ e, /** @type {number} */ t, /** @type {
 /** A reading of the Taktometer analysis, drawn before it is applied. `r` = visible window, `a` = mask, `i` = playhead in seconds. */
 function __xenDrawTaktPreview(/** @type {CanvasRenderingContext2D} */ e, /** @type {number} */ t, /** @type {number} */ n, /** @type {import('../ts/wave/editorAndPaint').SecondsRange} */ r, /** @type {import('../ts/wave/editorAndPaint').SecondsRange} */ a, /** @type {number | null} */ i, /** @type {import('../ts/wave/songParts').TaktPreview} */ pv) {
   const l = Math.max(1e-4, r.durationSec),
-    X = (s) => ((s - r.startSec) / l) * t,
+    X = (/** @type {number} */ s) => ((s - r.startSec) / l) * t,
     N = Math.max(1, Math.round(pv.segments)),
     S = Math.max(1, Math.round(pv.segmentsPerBar)),
     seg = a.durationSec / N,
@@ -1606,7 +1606,7 @@ function CGe(props) {
       ? window.__XenBoot.hold("forge-audio-restore", 8500)
       : null;
     let holdDone = false,
-      holdTimer = null,
+      /** @type {number | null} */ holdTimer = null,
       holdRaf1 = 0,
       holdRaf2 = 0;
     const finishHold = (waitFrames = false) => {

@@ -1,14 +1,14 @@
 /* Saved Entrophon recipes use the production C11 kernel in a disposable worker.
    This prepares material for the existing Melodic clock; it owns no transport. */
-function entrophonMelodicNoteOptions(composer,note,track,source,stepSec) {
+function entrophonMelodicNoteOptions(composer,note,track,source,/** @type {number} */ stepSec) {
   const carrierGeometry=Number.isFinite(note.carrierRelativeSemitones),durationSec=Math.max(carrierGeometry?.001:.04,Math.min(30,F$(composer,note)*stepSec));
   const fields=resolveNodalArticulationFields({},note.localField??null,false,note.instrumentFields??[]);
   return {carrierGeometry,frequency:m9e(composer,note,source),velocity:Math.max(0,Math.min(1,note.velocity??.8)),durationSec,
     attackSec:Number.isFinite(note.edgeFadeInMs)?Math.max(.001,Math.min(2,note.edgeFadeInMs/1000)):Math.max(source.instrument.config.attack,d9e(note)*stepSec),
     releaseSec:Number.isFinite(note.edgeFadeOutMs)?Math.max(.001,Math.min(3,note.edgeFadeOutMs/1000)):Math.max(source.instrument.config.release,T$(note)*stepSec),...fields};
 }
-function __entrophonMelodicRecord(instrument,options,sampleRate) {
-  const clamp=(x,a,b)=>Math.max(a,Math.min(b,x)), frames=s=>Math.max(1,Math.round(s*sampleRate));
+function __entrophonMelodicRecord(instrument,options,/** @type {number} */ sampleRate) {
+  const /** @param {number} x @param {number} a @param {number} b */ clamp=(x,a,b)=>Math.max(a,Math.min(b,x)), frames=(/** @type {number} */ s)=>Math.max(1,Math.round(s*sampleRate));
   const frequency=options.frequency??220,velocity=clamp(options.velocity??.8,0,1),duration=clamp(options.durationSec??.8,options.carrierGeometry===true?.001:.04,30);
   if(!Number.isFinite(frequency)||frequency<10||frequency>24000||!Number.isFinite(velocity)||!Number.isFinite(duration))throw Error('Invalid Entrophon note');
   const k=resolveEntrophonInstrument(instrument,{freq:frequency,velocity});
@@ -31,7 +31,7 @@ function __entrophonMelodicRecord(instrument,options,sampleRate) {
   return {record:new Uint32Array(record),frameCount:frames(stop),durationSec:stop,gateFrames:frames(duration),releaseStartFrames:frames(releaseStart),releaseFrames:frames(release),silent:velocity===0};
 }
 function __entrophonRenderWorkerMain() {
-  let module=null,holdInit=null;
+  let /** @type {WebAssembly.Module | null} */ module=null,holdInit=null;
   onmessage=async({data})=>{let processor=null,/** @type {any} */ result=null;try {
     if(data.type==='init'){holdInit=data.holdInit;module=await WebAssembly.compile(data.wasm);postMessage({ready:true});return;}
     if(data.type==='hold-program'){
@@ -60,7 +60,7 @@ function __entrophonRenderWorkerMain() {
     await processor.onMessage({type:'HOT_TONE_PLAN',buffer:record.buffer});
     const left=new Float32Array(frameCount),right=new Float32Array(frameCount);
     const output=Array.from({length:9},()=>[new Float32Array(128),new Float32Array(128)]);
-    const curve=(values,t,fallback)=>{if(!values?.length)return fallback;const at=Math.min(1,t)*(values.length-1),i=Math.floor(at);return values[i]+((values[i+1]??values[i])-values[i])*(at-i);};
+    const curve=(values,/** @type {number} */ t,/** @type {number} */ fallback)=>{if(!values?.length)return fallback;const at=Math.min(1,t)*(values.length-1),i=Math.floor(at);return values[i]+((values[i+1]??values[i])-values[i])*(at-i);};
     let nextControl=0,released=false;
     for(let offset=0;offset<frameCount;offset+=128){
       if(!released&&(offset>=nextControl||offset>=releaseStartFrames)&&(volumeCurve||pitchCurve)){
@@ -175,7 +175,7 @@ async function previewEntrophonSavedSound(entry,options={}) {
   const assertActive=()=>{if(signal?.aborted)throw Object.assign(Error('Entrophon preview cancelled'),{name:'AbortError'});};
   assertActive();
   if(!runtime?.ensureAudio)throw Error('Audio runtime unavailable');
-  const /** @type {AudioContext} */ ctx=await runtime.ensureAudio();let player=null,gain=null,ended=false,stopping=false,cleanupTimer=null;
+  const /** @type {AudioContext} */ ctx=await runtime.ensureAudio();let /** @type {AudioBufferSourceNode | null} */ player=null,/** @type {GainNode | null} */ gain=null,ended=false,stopping=false,/** @type {number | null} */ cleanupTimer=null;
   const cleanup=()=>{if(ended)return;ended=true;if(cleanupTimer!==null)clearTimeout(cleanupTimer);cleanupTimer=null;
     signal?.removeEventListener('abort',noteOff);if(player)player.onended=null;
     try{player?.disconnect();}catch{}try{gain?.disconnect();}catch{}

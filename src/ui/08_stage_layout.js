@@ -15,7 +15,7 @@
 const __XenStageLayout = (() => {
   const KEY = 'xensonar.stageLayout.v1';
   const DESK_DEFAULT = 0.62;
-  const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+  const clamp = (/** @type {number} */ v, /** @type {number} */ a, /** @type {number} */ b) => Math.max(a, Math.min(b, v));
   const listeners = new Set();
   let state = { dock: 'top', deskFrac: DESK_DEFAULT, playH: { top: 0, side: 0 }, spacing: 'abs', sideTop: true, instrDown: false };
   try {
@@ -44,18 +44,18 @@ const __XenStageLayout = (() => {
     DESK_DEFAULT,
     snapshot: () => state,
     subscribe: fn => (listeners.add(fn), () => listeners.delete(fn)),
-    setDock: d => set({ dock: d === 'side' ? 'side' : 'top' }),
+    setDock: (/** @type {string} */ d) => set({ dock: d === 'side' ? 'side' : 'top' }),
     // UI-SWAP-01: side mode row (desk | playfield) on top between the side rails, or below them at full width
-    setSideTop: v => set({ sideTop: !!v }),
+    setSideTop: (/** @type {boolean} */ v) => set({ sideTop: !!v }),
     // ... and, by choice, the Instruments rail goes down with the Quick Rack (more room on top)
-    setInstrDown: v => set({ instrDown: !!v }),
-    setDeskFrac: (f, save = true) => set({ deskFrac: clamp(Number(f) || DESK_DEFAULT, 0.28, 0.8) }, save),
-    setPlayHeight: (dock, px, save = true) => {
+    setInstrDown: (/** @type {boolean} */ v) => set({ instrDown: !!v }),
+    setDeskFrac: (/** @type {number} */ f, save = true) => set({ deskFrac: clamp(Number(f) || DESK_DEFAULT, 0.28, 0.8) }, save),
+    setPlayHeight: (/** @type {string} */ dock, /** @type {number} */ px, save = true) => {
       const v = Number(px) > 0 ? clamp(Math.round(px), 140, 1600) : 0;
       set({ playH: { ...state.playH, [dock === 'side' ? 'side' : 'top']: v } }, save);
     },
     commit: persist,
-    setSpacing: s => set({ spacing: s === 'log' || s === 'fret' ? s : 'abs' }),
+    setSpacing: (/** @type {string} */ s) => set({ spacing: s === 'log' || s === 'fret' ? s : 'abs' }),
     spacingMode: () => state.spacing,
     isLogSpacing: () => state.spacing === 'log'
   });
@@ -63,13 +63,13 @@ const __XenStageLayout = (() => {
 /* Read by Qa / Zs (y ↔ Hz of the Live Room grid). Cheap: one property read per call. */
 function __xenGridSpacingMode() { return __XenStageLayout.spacingMode(); }
 /* r = 0 (bottom, min) … 1 (top, max) → Hz, and back. abs: linear Hz · log: equal octaves · fret: linear period */
-function __xenGridSpacingHz(r, min, max) {
+function __xenGridSpacingHz(/** @type {number} */ r, /** @type {number} */ min, /** @type {number} */ max) {
   const m = __xenGridSpacingMode();
   if (m === 'log') return min * Math.pow(max / min, r);
   if (m === 'fret') return 1 / (1 / min - r * (1 / min - 1 / max));
   return min + r * (max - min);
 }
-function __xenGridSpacingR(hz, min, max) {
+function __xenGridSpacingR(hz, /** @type {number} */ min, /** @type {number} */ max) {
   const m = __xenGridSpacingMode();
   if (m === 'log') return hz > 0 ? Math.log(hz / min) / Math.log(max / min) : 0;
   if (m === 'fret') return hz > 0 ? (1 / min - 1 / hz) / (1 / min - 1 / max) : 0;
@@ -87,7 +87,7 @@ function __xenDragPointer(/** @type {Xen.PointerInput} */ ev, onMove, onEnd) {
   try { el.setPointerCapture?.(ev.pointerId); } catch {}
   el.classList.add('is-dragging');
   document.documentElement.classList.add('xen-split-dragging');
-  const move = e => onMove(e);
+  const move = (/** @type {PointerEvent} */ e) => onMove(e);
   const up = () => {
     el.removeEventListener('pointermove', move);
     el.removeEventListener('pointerup', up);
@@ -214,7 +214,7 @@ function __XenStageSplit({ stage, desk }) {
     const schedule = () => { if (!raf) raf = requestAnimationFrame(measure); };
     measure();
     schedule();
-    let ro = null;
+    let /** @type {ResizeObserver | null} */ ro = null;
     try {
       ro = new ResizeObserver(schedule);
       for (const el of document.querySelectorAll('.xen-performance,.xen-quick-dock')) if (el instanceof Element) ro.observe(el);

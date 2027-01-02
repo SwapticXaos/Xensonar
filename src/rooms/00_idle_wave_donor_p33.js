@@ -7,18 +7,18 @@
 const __XenIdleWaveDonorP33 = (()=>{
 // *** rand.ts (direct TypeScript transpilation, no reimplementation) ***
 /** Deterministic hash based pseudo randomness — stable per (x, seed). */
-function hash(x, seed = 0) {
+function hash(/** @type {number} */ x, seed = 0) {
     let h = Math.imul(x ^ 0x9e3779b9, 0x85ebca6b) ^ Math.imul(seed + 0x165667b1, 0xc2b2ae35);
     h = Math.imul(h ^ (h >>> 13), 0x27d4eb2d);
     h ^= h >>> 15;
     return (h >>> 0) / 4294967295;
 }
 /** Signed hash noise in [-1, 1]. */
-function snoise(x, seed = 0) {
+function snoise(/** @type {number} */ x, seed = 0) {
     return hash(x | 0, seed) * 2 - 1;
 }
 /** Smooth 1D value noise in [-1, 1]. */
-function valueNoise(x, seed = 0) {
+function valueNoise(/** @type {number} */ x, seed = 0) {
     const i = Math.floor(x);
     const f = x - i;
     const u = f * f * (3 - 2 * f);
@@ -27,7 +27,7 @@ function valueNoise(x, seed = 0) {
     return a + (b - a) * u;
 }
 /** Layered value noise. */
-function fbm(x, seed = 0, octaves = 3) {
+function fbm(/** @type {number} */ x, seed = 0, octaves = 3) {
     let amp = 0.6;
     let freq = 1;
     let sum = 0;
@@ -40,13 +40,13 @@ function fbm(x, seed = 0, octaves = 3) {
     }
     return sum / norm;
 }
-const clamp = (v, lo = 0, hi = 1) => (v < lo ? lo : v > hi ? hi : v);
-const smoothstep = (edge0, edge1, x) => {
+const clamp = (/** @type {number} */ v, lo = 0, hi = 1) => (v < lo ? lo : v > hi ? hi : v);
+const smoothstep = (/** @type {number} */ edge0, /** @type {number} */ edge1, /** @type {number} */ x) => {
     const t = clamp((x - edge0) / (edge1 - edge0 || 1e-6));
     return t * t * (3 - 2 * t);
 };
 /** Ease with a little overshoot — makes the letters "pop" out of the line. */
-function easeOutBack(t, k = 1.45) {
+function easeOutBack(/** @type {number} */ t, k = 1.45) {
     const x = clamp(t);
     const c3 = k + 1;
     return 1 + c3 * Math.pow(x - 1, 3) + k * Math.pow(x - 1, 2);
@@ -54,7 +54,7 @@ function easeOutBack(t, k = 1.45) {
 
 // *** textMask.ts (direct TypeScript transpilation, no reimplementation) ***
 const EMPTY_RUN = new Float32Array(0);
-function emptyMask(width, height) {
+function emptyMask(/** @type {number} */ width, /** @type {number} */ height) {
     const w = Math.max(1, width | 0);
     return {
         width: w,
@@ -80,7 +80,7 @@ function buildTextMask(text, width, height, options = {}) {
     if (!ctx)
         return emptyMask(w, h);
     const chars = [...text];
-    const measure = (size) => {
+    const measure = (/** @type {number} */ size) => {
         ctx.font = `${fontWeight} ${size}px ${fontFamily}`;
         const space = size * tracking;
         let total = 0;
@@ -154,7 +154,7 @@ function buildTextMask(text, width, height, options = {}) {
     return mask;
 }
 /** Box blur via prefix sums — turns the blocky ink coverage into a soft envelope. */
-function smooth(src, radius) {
+function smooth(/** @type {Float32Array} */ src, /** @type {number} */ radius) {
     const n = src.length;
     const out = new Float32Array(n);
     const sums = new Float32Array(n + 1);
@@ -177,7 +177,7 @@ const IDLE = {
 };
 const IDLE_CYCLE = IDLE.sweep + IDLE.hold + IDLE.collapse + IDLE.rest;
 const IDLE_DURATION = IDLE.sweep;
-function wipeRightToLeft(cp, u, soft = 0.22) {
+function wipeRightToLeft(/** @type {number} */ cp, /** @type {number} */ u, soft = 0.22) {
     const boundary = 1 - cp * (1 + soft);
     return clamp((u - boundary) / soft);
 }
@@ -191,7 +191,7 @@ function __xenIdleScratch(w) {
     }
     return { topY: __xenIdleTopY, botY: __xenIdleBotY };
 }
-function __xenIdleGrads(ctx, h) {
+/** @param {CanvasRenderingContext2D} ctx */ function __xenIdleGrads(ctx, h) {
     let c = __xenIdleGradCache.get(ctx);
     if (!c) {
         c = { h: -1, bg: null, sh: null, sweep: null, comet: null, bodyKey: "", body: null };
@@ -284,7 +284,7 @@ function drawTrack(/** @type {{ ctx: CanvasRenderingContext2D; [own: string]: an
 /* ------------------------------------------------------------------ */
 /*  BASELINE — a subtle horizontal right-to-left sweep (first 15s)     */
 /* ------------------------------------------------------------------ */
-function drawBaseline(/** @type {{ ctx: CanvasRenderingContext2D; [own: string]: any }} */ p, mid, gc) {
+function drawBaseline(/** @type {{ ctx: CanvasRenderingContext2D; [own: string]: any }} */ p, /** @type {number} */ mid, gc) {
     const { ctx, width: w, time, colors } = p;
     const sweep = 1 - ((Math.max(0, time) % 3.8) / 3.8);
     const x = sweep * w;
@@ -309,7 +309,7 @@ function drawBaseline(/** @type {{ ctx: CanvasRenderingContext2D; [own: string]:
 /* ------------------------------------------------------------------ */
 /*  IDLE — the letters grow out of the flat line                       */
 /* ------------------------------------------------------------------ */
-function drawIdle(/** @type {{ ctx: CanvasRenderingContext2D; [own: string]: any }} */ p, mid, halfH, gain, gc) {
+function drawIdle(/** @type {{ ctx: CanvasRenderingContext2D; [own: string]: any }} */ p, /** @type {number} */ mid, /** @type {number} */ halfH, gain, gc) {
     const { ctx, width: w, mask, colors, seed, time, cycleT, head } = p;
     const collapseStart = IDLE.sweep + IDLE.hold;
     const cp = clamp((cycleT - collapseStart) / IDLE.collapse);
@@ -419,7 +419,7 @@ function drawIdle(/** @type {{ ctx: CanvasRenderingContext2D; [own: string]: any
 /* ------------------------------------------------------------------ */
 /*  AUDIO — real peaks                                                 */
 /* ------------------------------------------------------------------ */
-function drawAudio(/** @type {{ ctx: CanvasRenderingContext2D; [own: string]: any }} */ p, mid, halfH, gain, gc) {
+function drawAudio(/** @type {{ ctx: CanvasRenderingContext2D; [own: string]: any }} */ p, /** @type {number} */ mid, /** @type {number} */ halfH, gain, gc) {
     const { ctx, width: w, peaks, colors } = p;
     if (!peaks)
         return;
@@ -463,7 +463,7 @@ function drawAudio(/** @type {{ ctx: CanvasRenderingContext2D; [own: string]: an
         ctx.restore();
     }
 }
-function paintBody(ctx, topY, botY, w, mid, colors, gc) {
+function paintBody(/** @type {CanvasRenderingContext2D} */ ctx, /** @type {Float32Array} */ topY, /** @type {Float32Array} */ botY, w, /** @type {number} */ mid, colors, gc) {
     const path = new Path2D();
     path.moveTo(0.5, topY[0]);
     for (let x = 1; x < w; x++)

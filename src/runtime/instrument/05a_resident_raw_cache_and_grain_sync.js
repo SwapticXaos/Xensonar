@@ -308,7 +308,7 @@ class a6 {
       }
       if (this.fragment) {
         const r = URL.createObjectURL(new Blob([dne], { type: "text/javascript" }));
-        let a;
+        let /** @type {Worker} */ a;
         try {
           a = new Worker(r);
         } finally {
@@ -430,7 +430,7 @@ class a6 {
       this.node && ((this.node.port.onmessage = null), this.node.port.close(), (this.node = null)),
       WP.delete(this));
   }
-  arm(t, n, r) {
+  arm(/** @type {import('../../ts/live/residentVoices').LoopGrainProgram} */ t, /** @type {number} */ n, /** @type {AudioNode} */ r) {
     return this.state !== "ready" || !this.current()
       ? !1
       : ((this.lastProgram = t),

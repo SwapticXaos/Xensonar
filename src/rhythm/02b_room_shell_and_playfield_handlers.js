@@ -251,7 +251,7 @@ function cH(e) {
     n = iue();
   (CT(n ?? "legacy"), t === "microto" && lH("host"), e("L3LAB"));
 }
-function sue(e) {
+function sue(/** @type {string} */ e) {
   return e === "L3LAB" && iH() === "external" && sH() === "microto";
 }
 function Jy(e) {
@@ -1700,7 +1700,7 @@ function ade(e, t, n, r, a, o, i) {
     c = (a - i.left) * s,
     d = (o - i.top) * l,
     p = e.current.nodes;
-  let f = null;
+  let /** @type {number | null} */ f = null;
   for (let g = p.length - 1; g >= 0; g -= 1) {
     const y = p[g],
       x = 10 + y.energy * 28;

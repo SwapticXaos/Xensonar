@@ -17,16 +17,16 @@ function __f347GestaltFactory(){
     edgeFadeSec: 0.002,
     resamplingPhases: 2048,
   });
-  const clamp = (v, a, b) => Math.max(a, Math.min(b, Number.isFinite(v) ? v : a));
+  const clamp = (/** @type {number} */ v, /** @type {number} */ a, /** @type {number} */ b) => Math.max(a, Math.min(b, Number.isFinite(v) ? v : a));
 const {assertMaterialContract,fft,curve,nodeAt,read,makeSincKernel,resample,envelope}=__forgeGestaltToolsFactory(TAU,TUNING,clamp);
 
-  const wrap = (v) => v - TAU * Math.round(v / TAU);
+  const wrap = (/** @type {number} */ v) => v - TAU * Math.round(v / TAU);
   const tick = () => new Promise((resolve) => setTimeout(resolve, 0));
   const check = (o) => {
     if (o.isCancelled?.())
       throw new DOMException("Klanggestalt rendering cancelled.", "AbortError");
   };
-  function control(carrier, voice, sample, length) {
+  function control(carrier, voice, /** @type {number} */ sample, /** @type {number} */ length) {
     const c = __F356Material.control(carrier, voice, sample, length);
     if (!c) return null;
     const b = carrier.bands[voice],
@@ -81,7 +81,7 @@ const {assertMaterialContract,fft,curve,nodeAt,read,makeSincKernel,resample,enve
     return attacks.map(a => a.at);
   }
 
-  function phrasePlan(material, carrier, model, sr, length, params) {
+  function phrasePlan(material, carrier, model, sr, /** @type {number} */ length, params) {
     const path = params.phrasePath ?? "lock";
     const entries = material.runs.map(r => r.startSample);
     for (const at of carrier.phraseEntries ?? []) {
@@ -144,7 +144,7 @@ const {assertMaterialContract,fft,curve,nodeAt,read,makeSincKernel,resample,enve
       }
     }
     knots.push({x:length, y:span});
-    function map(value, from, to) {
+    function map(/** @type {number} */ value, /** @type {string} */ from, /** @type {string} */ to) {
       if (value <= knots[0][from]) return knots[0][to];
       let lo = 0, hi = knots.length - 1;
       while (hi - lo > 1) {
@@ -208,7 +208,7 @@ const {assertMaterialContract,fft,curve,nodeAt,read,makeSincKernel,resample,enve
 
   // Restore a single attack per chord at original speed. A short high-pass
   // favours consonants and stick noise. Carrier rests gate this layer too.
-  function restoreAttacks(/** @type {Float32Array} */ out, carrier, model, events, sr, kernel, gain, amount) {
+  function restoreAttacks(/** @type {Float32Array} */ out, carrier, model, events, sr, kernel, /** @type {number} */ gain, /** @type {number} */ amount) {
     if (!amount) return;
     const step = model.sampleRate / sr;
     const pole = Math.exp(-2 * Math.PI * 1100 / sr);

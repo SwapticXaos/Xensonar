@@ -18,7 +18,7 @@
  *    committing immediately once in-range or clamping cleanly on blur/Enter.
  */
 const __XenDigitMath = (() => {
-  function clampInt(value, min, max) {
+  function clampInt(/** @type {number} */ value, /** @type {number} */ min, /** @type {number} */ max) {
     const lo = Math.ceil(Number.isFinite(min) ? min : 0);
     const hi = Math.floor(Number.isFinite(max) ? max : 999);
     const n = Math.round(Number(value));
@@ -26,13 +26,13 @@ const __XenDigitMath = (() => {
     return Math.max(lo, Math.min(hi, n));
   }
 
-  function resolveDigits(max, explicitDigits) {
+  function resolveDigits(/** @type {number} */ max, explicitDigits) {
     if (Number.isInteger(explicitDigits) && explicitDigits >= 1) return explicitDigits;
     const absMax = Math.max(1, Math.floor(Math.abs(Number(max) || 99)));
     return Math.max(2, String(absMax).length);
   }
 
-  function formatPadded(value, digits) {
+  function formatPadded(/** @type {number} */ value, /** @type {number} */ digits) {
     const n = Math.max(0, Math.round(Number(value) || 0));
     return String(n).padStart(digits, '0').slice(-digits);
   }
@@ -51,7 +51,7 @@ const __XenDigitMath = (() => {
    * Replace a single digit slot with `digitChar` ('0'..'9').
    * Returns `{ nextText, nextValue, inRange, nextSlot }`.
    */
-  function replaceSlot(paddedText, slotIndex, digitChar, min, max) {
+  function replaceSlot(paddedText, /** @type {number} */ slotIndex, /** @type {string} */ digitChar, /** @type {number} */ min, /** @type {number} */ max) {
     const digits = paddedText.length;
     const pos = Math.max(0, Math.min(digits - 1, slotIndex));
     const chars = paddedText.split('');
@@ -74,17 +74,17 @@ const __XenDigitMath = (() => {
    * Step the current integer value by `direction * placeValue`.
    * Shift multiplies step by 10; Alt forces step of 1.
    */
-  function stepAtSlot(currentValue, digits, slotIndex, direction, min, max, mods = {}) {
+  function stepAtSlot(/** @type {number} */ currentValue, digits, /** @type {number} */ slotIndex, /** @type {number} */ direction, /** @type {number} */ min, /** @type {number} */ max, mods = {}) {
     const baseStep = mods.altKey ? 1 : placePower(digits, slotIndex);
     const step = mods.shiftKey ? Math.max(10, baseStep * 10) : baseStep;
     return clampInt((Number(currentValue) || 0) + direction * step, min, max);
   }
 
-  function normalizeDecimals(decimals) {
+  function normalizeDecimals(/** @type {number} */ decimals) {
     return Math.max(0, Math.min(4, Math.floor(Number(decimals) || 0)));
   }
 
-  function clampValue(value, min, max, decimals = 0) {
+  function clampValue(/** @type {number} */ value, /** @type {number} */ min, /** @type {number} */ max, decimals = 0) {
     const d = normalizeDecimals(decimals);
     if (d === 0) return clampInt(value, min, max);
     const scale = Math.pow(10, d);
@@ -96,7 +96,7 @@ const __XenDigitMath = (() => {
     return Math.round(clamped * scale) / scale;
   }
 
-  function formatFixedDigits(value, intDigits, decimals = 0) {
+  function formatFixedDigits(/** @type {number} */ value, intDigits, decimals = 0) {
     const d = normalizeDecimals(decimals);
     const iCount = Math.max(1, Math.floor(Number(intDigits) || 1));
     if (d === 0) return formatPadded(value, iCount);
@@ -116,7 +116,7 @@ const __XenDigitMath = (() => {
     return Number(intPart + '.' + fracPart);
   }
 
-  function replaceFixedSlot(digitStr, slotIndex, digitChar, min, max, decimals = 0) {
+  function replaceFixedSlot(digitStr, /** @type {number} */ slotIndex, /** @type {string} */ digitChar, /** @type {number} */ min, /** @type {number} */ max, decimals = 0) {
     const d = normalizeDecimals(decimals);
     if (d === 0) return replaceSlot(digitStr, slotIndex, digitChar, min, max);
     const total = digitStr.length;
@@ -137,7 +137,7 @@ const __XenDigitMath = (() => {
     };
   }
 
-  function stepFixedAtSlot(currentValue, intDigits, decimals, slotIndex, direction, min, max, mods = {}) {
+  function stepFixedAtSlot(/** @type {number} */ currentValue, intDigits, /** @type {number} */ decimals, /** @type {number} */ slotIndex, /** @type {number} */ direction, /** @type {number} */ min, /** @type {number} */ max, mods = {}) {
     const d = normalizeDecimals(decimals);
     if (d === 0) return stepAtSlot(currentValue, intDigits, slotIndex, direction, min, max, mods);
     const scale = Math.pow(10, d);
@@ -227,7 +227,7 @@ function __XenDigitInput({
     }
   };
 
-  const applyDigitChar = (digitChar, /** @type {number | null} */ overrideSlot = null, advance = true) => {
+  const applyDigitChar = (/** @type {string} */ digitChar, /** @type {number | null} */ overrideSlot = null, advance = true) => {
     const slot = overrideSlot != null ? overrideSlot : activeSlot;
     const res = __XenDigitMath.replaceFixedSlot(displayText, slot, digitChar, min, max, decCount);
     if (commitOnBlurOrEnter) {
@@ -241,7 +241,7 @@ function __XenDigitInput({
     if (advance) setActiveSlot(res.nextSlot);
   };
 
-  const applyStep = (direction, mods = {}) => {
+  const applyStep = (/** @type {number} */ direction, mods = {}) => {
     const baseValue = draftText !== null
       ? __XenDigitMath.parseFixedDigits(draftText, decCount)
       : committed;

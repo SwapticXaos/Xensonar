@@ -49,10 +49,10 @@ const __XenStampFigureAudition=(()=>{
   __f333Route(state),__Emilia.snapshot(),__Fractalia.snapshot()];}
  const equal=(a,b)=>a.length===b.length&&a.every((value,i)=>Object.is(value,b[i]));
  function create({onState=/** @type {(...args: any[]) => any} */ (()=>{})}={}){
-  let disposed=false,controller=null,source=null,gain=null,/** @type {Promise<any>} */ tail=Promise.resolve(),epoch=0;
+  let disposed=false,/** @type {AbortController | null} */ controller=null,source=null,gain=null,/** @type {Promise<any>} */ tail=Promise.resolve(),epoch=0;
   let inputs=null,capturedDonor=null,cacheBytes=0;
   const cache=new Map(),rawRenderer=__PureDieter.create();
-  const notify=(phase,text='')=>{if(!disposed)onState({phase,text});};
+  const notify=(/** @type {string} */ phase,text='')=>{if(!disposed)onState({phase,text});};
   function stop(){epoch++;inputs=null;capturedDonor=null;controller?.abort();controller=null;rawRenderer.cancel();
    if(source){source.onended=null;try{source.stop()}catch{}source.disconnect();source=null;}
    gain?.disconnect();gain=null;notify('idle');}
@@ -69,13 +69,13 @@ const __XenStampFigureAudition=(()=>{
    __F341Workbench.fingerprint(__F341Workbench.getConfig()),Ti(__F352Session.export())];
   const donorChanged=()=>{if(capturedDonor&&!equal(capturedDonor,donorInputs()))stop();};
   release.push(Vt.subscribe(donorChanged),__F341Workbench.subscribe(donorChanged),__F352Session.subscribe(donorChanged));
-  function remember(key,/** @type {AudioBuffer} */ buffer){
+  function remember(/** @type {string} */ key,/** @type {AudioBuffer} */ buffer){
    const bytes=buffer.length*buffer.numberOfChannels*4;if(bytes>4*1024*1024)return;
    if(cache.has(key))cacheBytes-=cache.get(key).length*cache.get(key).numberOfChannels*4;
    cache.delete(key);cache.set(key,buffer);cacheBytes+=bytes;
    while(cache.size>6||cacheBytes>4*1024*1024){const first=cache.keys().next().value,b=cache.get(first);cacheBytes-=b.length*b.numberOfChannels*4;cache.delete(first);}
   }
-  async function renderDonor(/** @type {Xen.ForgeWorkspace} */ state,grid,request,route,check){
+  async function renderDonor(/** @type {Xen.ForgeWorkspace} */ state,/** @type {ph} */ grid,request,/** @type {import('../../ts/forge/hearing').HearingRoute} */ route,check){
    const duration=request.renderDurationSec;
    if(route==='donor'){
     const donor=Vt.getSnapshot();
@@ -110,7 +110,7 @@ const __XenStampFigureAudition=(()=>{
     const state=pe.getState(),{grid,request}=requestFor(preset,state);
     let route=__f333Route(state);
     request.onRenderProgress=()=>check();
-    let context=IB(request),preparedDonorKey;
+    let context=IB(request),/** @type {string | undefined} */ preparedDonorKey;
     if(request.machineId==='fractalia-self-carrier'&&request.snapshot.fractaliaInstrument.donor){
      await __f3562EnsureDonor();check();preparedDonorKey=fractaliaDonorSnapshot().key;capturedDonor=donorInputs();
     }

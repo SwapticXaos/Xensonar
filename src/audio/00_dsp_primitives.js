@@ -15,7 +15,7 @@
   function __xenCreateFFT() {
     const plans = new Map();
     const hanns = new Map();
-    function plan(n) {
+    /** @param {number} n */ function plan(n) {
       if (!Number.isInteger(n) || n < 2 || (n & (n - 1)) !== 0)
         throw new Error("FFT requires a power of two.");
       let p = plans.get(n);
@@ -58,7 +58,7 @@
       plans.set(n, p);
       return p;
     }
-    function fft(re, im, inverse = false, normalize = true) {
+    function fft(/** @type {Float64Array | Float32Array} */ re, /** @type {Float64Array | Float32Array} */ im, inverse = false, normalize = true) {
       const n = re.length;
       if (n !== im.length || n < 2 || (n & (n - 1)) !== 0)
         throw new Error("FFT requires a power of two.");
@@ -75,7 +75,7 @@
       }
       const sinT = inverse ? sin : sinNeg;
       const sgn = inverse ? 1 : -1;
-      let size;
+      let /** @type {number} */ size;
       if (n >= 4 && (bits & 1) === 0) {
         for (let i = 0; i < n; i += 4) {
           const r0 = re[i],
@@ -206,7 +206,7 @@
         }
       }
     }
-    function nextPowerOfTwo(value) {
+    function nextPowerOfTwo(/** @type {number} */ value) {
       let n = 1;
       while (n < value) n <<= 1;
       return n;
@@ -267,7 +267,7 @@
    * globalThis.__XEN_FFT_ENGINE): the JS FFT stays the reference. */
   const __xenFftWasmBase64 =
     /*XEN-FFT-WASM-BEGIN sha256:d0a5a92f06956e972a53c65600e9a099207a6714f63db8118439b5acfb31dd27 bytes:3437*/ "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aiIqKgIAIAKUOAIAIAlBhIiAgABqIClBBGoqAgAgApQ4AgAgCUGEiJCAAGogKkEEaioCACAClDgCACAGQQhqIQYgBUEIaiEFICZBCGohJiAoQX5qIigNAAsLC4gMCRl/AnwBewF8AXsBfwR7CH8DfEGAgAQgAG0hAwJAAkAgAEEBdSIEQQFODQBBgIjQgAAhBUGAiLCAACEGDAELQYCI0IEAIQdBgIiwgQAhCEGAiNCAACEJQYCIsIAAIQpBASELA0AgBEEBIARBAUsbIQwgC0EEdCENIAtB/v///wFxIQ4gC0EBcSIPIAtrIRAgCCIGIAtBA3QiEWohEiAHIgUgEWohEyAKIgggBCALbEEDdCIKaiEUIAkiByAKaiEVQQAhFiALQQJIIRcgCCEYIAchGSAGIRogBSEbA0AgFiALbCADbEEDdCIJQYCIgIEAaisDACIcmiAcIAEbIh39FCEeIAlBgIjwgABqKwMAIh/9FCEgQQAhIQJAIBcNAEEAIQlBACEKA0AgFCAJav0AAAAhIiAbIAlqIBkgCWr9AAAAIiMgFSAJav0AAAAiJP3wAf0LAAAgGiAJaiAiIBggCWr9AAAAIiX98AH9CwAAIBMgCWogHiAlICL98QEiIv3yASAgICMgJP3xASIj/fIB/fAB/QsAACASIAlqICAgIv3yASAeICP98gH98QH9CwAAIAlBEGohCSAKQQRqISYgCkECaiIhIQogJiALTA0ACwsCQCALICFMDQACQCALICFrIgpBAkkNACAORQ0AICFBA3QhCSAQICFqIScgISAKIA9raiEhIBMhCiASISYgGyEoIBohKSAVISogFCErIBkhLCAYIS0DQCArIAlq/QADACEiICggCWogLCAJav0AAwAiIyAqIAlq/QADACIk/fAB/QsDACApIAlqICIgLSAJav0AAwAiJf3wAf0LAwAgCiAJaiAlICL98QEiIiAe/fIBICAgIyAk/fEBIiP98gH98AH9CwMAICYgCWogIiAg/fIBIB4gI/3yAf3xAf0LAwAgCkEQaiEKICZBEGohJiAoQRBqISggKUEQaiEpICpBEGohKiArQRBqISsgLEEQaiEsIC1BEGohLSAnQQJqIicNAAsgD0UNAQsgIUEDdCEJIAsgIWshISAYIQogGSEmIBQhKCAVISkgGiEqIBshKyASISwgEyEtA0AgKCAJaisDACEcICsgCWogJiAJaisDACIuICkgCWorAwAiL6A5AwAgKiAJaiAcIAogCWorAwAiMKA5AwAgLSAJaiAwIByhIhwgHaIgHyAuIC+hIi6ioDkDACAsIAlqIBwgH6IgHSAuoqE5AwAgCkEIaiEKICZBCGohJiAoQQhqISggKUEIaiEpICpBCGohKiArQQhqISsgLEEIaiEsIC1BCGohLSAhQX9qIiENAAsLIBggEWohGCAZIBFqIRkgFCARaiEUIBUgEWohFSAaIA1qIRogGyANaiEbIBIgDWohEiATIA1qIRMgFkEBaiIWIAxHDQALIAtBAXQhCyAEQQJJISYgBiEKIAUhCSAEQQF2IQQgJkUNAAsLAkAgAEEBSA0AIAJEAAAAAAAA8D9iIAZBgIiwgABHckUNAEEAISYCQCAAQQpJDQBBgIjQgAAgBmtBEEkNACAFQYCIsIAAa0EQSQ0AQYCI0IAAQYCIsIAAa0EQSQ0AQYCIsIAAIAZrQRBJDQBBgIjQgAAgBWtBEEkNACAC/RQhHkEAIQkgAEF+cSImIQoDQCAJQYCIsIAAaiAGIAlq/QADACAe/fIB/QsEACAJQYCI0IAAaiAFIAlq/QADACAe/fIB/QsEACAJQRBqIQkgCkF+aiIKDQALICYgAEYNAQsgJiEJAkAgAEEBcUUNACAmQQN0IglBgIiwgABqIAYgCWorAwAgAqI5AwAgCUGAiNCAAGogBSAJaisDACACojkDACAmQQFyIQkLICYgAEF/akYNACAJQQN0IQogACAJayEoQQAhJgNAIAogJmoiCUGAiLCAAGogBiAKaiIpKwMAIAKiOQMAIAlBgIjQgABqIAUgCmoiKisDACACojkDACAJQYiIsIAAaiApQQhqKwMAIAKiOQMAIAlBiIjQgABqICpBCGorAwAgAqI5AwAgBkEQaiEGIAVBEGohBSAmQRBqISYgKEF+aiIoDQALCws="; /*XEN-FFT-WASM-END*/
-  function __xenCreateWasmFFT(b64, fallback) {
+  function __xenCreateWasmFFT(/** @type {string} */ b64, fallback) {
     try {
       if (typeof WebAssembly === "undefined" || !b64 || typeof atob !== "function") return null;
       const bin = atob(b64),
@@ -298,7 +298,7 @@
         wr32[k] = wr64[k] = c;
         wi32[k] = wi64[k] = s;
       }
-      const wasmFft = function fft(re, im, inverse = false, normalize = true) {
+      const wasmFft = function fft(/** @type {Float64Array} */ re, /** @type {Float64Array} */ im, inverse = false, normalize = true) {
         const n = re.length;
         const K =
           re instanceof Float64Array && im instanceof Float64Array
@@ -347,7 +347,7 @@
     return root.__XEN_FFT_ENGINE === "wasm" ? "wasm" : "js";
   }
 
-  let cachedWorkerSource = null;
+  let /** @type {string | null} */ cachedWorkerSource = null;
   const fftApi = __xenCreateFFT();
   const wasmFft =
     __xenFftEngineWanted() === "wasm" ? __xenCreateWasmFFT(__xenFftWasmBase64, fftApi.fft) : null;
@@ -392,11 +392,11 @@
     }
   });
 
-  function writeAscii(view, offset, str) {
+  function writeAscii(/** @type {DataView} */ view, /** @type {number} */ offset, /** @type {string} */ str) {
     for (let i = 0; i < str.length; i++) view.setUint8(offset + i, str.charCodeAt(i));
   }
   function writeHeader(
-    view,
+    /** @type {DataView} */ view,
     {
       sampleRate,
       channels,
@@ -490,18 +490,18 @@
       trackedUrls.clear();
     });
   }
-  function trackUrl(url) {
+  function trackUrl(/** @type {string} */ url) {
     if (typeof url === "string" && url) trackedUrls.add(url);
     return url;
   }
-  function revokeUrl(url) {
+  function revokeUrl(/** @type {string} */ url) {
     if (!url) return;
     trackedUrls.delete(url);
     try {
       URL.revokeObjectURL(url);
     } catch {}
   }
-  function spawnWorker(code, options) {
+  function spawnWorker(/** @type {string} */ code, options) {
     if (
       typeof Worker !== "function" ||
       typeof Blob !== "function" ||
@@ -509,7 +509,7 @@
     )
       throw new Error("Web Worker unavailable");
     const url = trackUrl(URL.createObjectURL(new Blob([code], { type: "text/javascript" })));
-    let worker;
+    let /** @type {Worker} */ worker;
     try {
       worker = options ? new Worker(url, options) : new Worker(url);
     } catch (error) {
@@ -585,9 +585,9 @@
         return;
       }
       let settled = false,
-        timer = null,
+        /** @type {number | null} */ timer = null,
         req = null;
-      const done = (err, db) => {
+      const done = (/** @type {Error | null} */ err, db) => {
         if (settled) return;
         settled = true;
         if (timer !== null) {
@@ -724,7 +724,7 @@
     "2_1": [0, 8, 16, 24, 32, 40, 48, 56, 64, 80, 96, 112, 128, 144, 160, 0] // MPEG2/2.5 L3
   };
 
-  function parseMpegFrameHeader(bytes, offset) {
+  function parseMpegFrameHeader(/** @type {Uint8Array} */ bytes, /** @type {number} */ offset) {
     if (offset < 0 || offset + 4 > bytes.length) return null;
     const b0 = bytes[offset],
       b1 = bytes[offset + 1],
@@ -753,7 +753,7 @@
     return { offset, frameLength, version, layer, bitrate, sampleRate, samplesPerFrame, channels };
   }
 
-  function hasXingOrVbriTag(bytes, frame) {
+  function hasXingOrVbriTag(/** @type {Uint8Array} */ bytes, frame) {
     const end = Math.min(bytes.length, frame.offset + frame.frameLength);
     for (let i = frame.offset + 4; i + 4 <= end; i++) {
       const c0 = bytes[i],
@@ -772,7 +772,7 @@
     return false;
   }
 
-  function stripMp3Metadata(bytes) {
+  function stripMp3Metadata(/** @type {Uint8Array} */ bytes) {
     if (!(bytes instanceof Uint8Array)) bytes = new Uint8Array(bytes);
     let start = 0;
     let end = bytes.length;
@@ -854,7 +854,7 @@
     };
   }
 
-  function parseMpegFrames(bytes, start, end) {
+  function parseMpegFrames(/** @type {Uint8Array} */ bytes, start, end) {
     const frames = [];
     let pos = start;
     const limit = Math.min(end, bytes.length);
@@ -870,7 +870,7 @@
     return frames;
   }
 
-  function looksLikeMp3(bytes, name, type) {
+  function looksLikeMp3(/** @type {Uint8Array} */ bytes, name, type) {
     if (/\.mp3$/i.test(name || "") || /mpeg|mp3/i.test(type || "")) return true;
     if (bytes.length >= 3 && bytes[0] === 0x49 && bytes[1] === 0x44 && bytes[2] === 0x33)
       return true;
@@ -878,7 +878,7 @@
     return false;
   }
 
-  async function decodeViaWebCodecsMp3(bytes, meta, targetCtx) {
+  async function decodeViaWebCodecsMp3(/** @type {Uint8Array} */ bytes, meta, targetCtx) {
     const AudioDecoderCtor = globalThis.AudioDecoder;
     const EncodedAudioChunkCtor = globalThis.EncodedAudioChunk;
     if (typeof AudioDecoderCtor !== "function" || typeof EncodedAudioChunkCtor !== "function")
@@ -982,7 +982,7 @@
     return buffer;
   }
 
-  async function tryDecodeBuffer(arrayBuffer, preferredCtx, useOffline) {
+  async function tryDecodeBuffer(/** @type {ArrayBufferLike} */ arrayBuffer, preferredCtx, /** @type {boolean} */ useOffline) {
     if (preferredCtx && !useOffline && typeof preferredCtx.decodeAudioData === "function") {
       return await preferredCtx.decodeAudioData(arrayBuffer);
     }
@@ -1017,9 +1017,9 @@
     const gb = Number(globalThis.navigator?.deviceMemory);
     return Math.max(128, (Number.isFinite(gb) && gb > 0 ? Math.min(8, gb) : 8) * 40) * 1024 * 1024;
   }
-  function tooLong(seconds, channels, bytes) {
+  function tooLong(/** @type {number} */ seconds, /** @type {number} */ channels, /** @type {number} */ bytes) {
     const budget = decodeBudgetBytes(),
-      mb = (x) => Math.round(x / 1048576);
+      mb = (/** @type {number} */ x) => Math.round(x / 1048576);
     const maxStereo = budget / (48000 * 2 * 4) / 60,
       maxMono = budget / (48000 * 4) / 60;
     const e = new Error(
@@ -1046,7 +1046,7 @@
        excluding leading ID3v2 tags / embedded cover art).
      - Any other container (e.g. M4A/ALAC, CAF, Wave64, WebM, unknown) returns null and is checked after decoding by
        checkDecoded() so lossless or artwork-heavy files are never falsely refused by a lossy bitrate guess. */
-  function readId3v2Offset(head, totalBytes) {
+  function readId3v2Offset(/** @type {Uint8Array} */ head, /** @type {number} */ totalBytes) {
     let at = 0;
     while (
       at + 10 <= head.length &&
@@ -1068,7 +1068,7 @@
     }
     return at;
   }
-  function parseFlacStreaminfo(head, offset) {
+  function parseFlacStreaminfo(/** @type {Uint8Array} */ head, /** @type {number} */ offset) {
     if (offset < 0 || offset + 42 > head.length) return null;
     if (
       head[offset] !== 0x66 ||
@@ -1092,9 +1092,9 @@
     const seconds = frames / rate;
     return { seconds, channels, bytes: seconds * 44100 * Math.min(2, channels) * 4 };
   }
-  function preflightBytes(bytesLength, head, name, type) {
+  function preflightBytes(/** @type {number} */ bytesLength, /** @type {Uint8Array} */ head, name, type) {
     if (!head || !head.length || !Number.isFinite(bytesLength) || bytesLength <= 0) return null;
-    const ascii = (a, n) => String.fromCharCode(...head.subarray(a, a + n));
+    const ascii = (/** @type {number} */ a, /** @type {number} */ n) => String.fromCharCode(...head.subarray(a, a + n));
     const v = new DataView(head.buffer, head.byteOffset, head.byteLength);
 
     // 1. WAV (RIFF/WAVE) and RF64 (RF64/WAVE)
@@ -1299,7 +1299,7 @@
     );
     if (!prefersNativeDecode && desk && desk.isDesktop && typeof desk.decodeAudio === "function") {
       try {
-        let m4 = null;
+        let /** @type {Uint8Array | null} */ m4 = null;
         if (isBlob && input.size >= 4) m4 = new Uint8Array(await input.slice(0, 4).arrayBuffer());
         else if (input instanceof Uint8Array && input.byteLength >= 4) m4 = input.subarray(0, 4);
         else if (ArrayBuffer.isView(input) && input.byteLength >= 4)
@@ -1359,10 +1359,10 @@
     }
 
     let firstError = null;
-    let backupBytes = null;
+    let /** @type {Uint8Array | null} */ backupBytes = null;
     // Stage 1: zero-copy happy path (no extra buffer copy when Blob can be re-read on error).
     try {
-      let ab;
+      let /** @type {ArrayBuffer | ArrayBufferLike} */ ab;
       if (isBlob) {
         ab = await input.arrayBuffer();
       } else {

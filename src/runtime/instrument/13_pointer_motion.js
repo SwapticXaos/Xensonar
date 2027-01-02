@@ -1,13 +1,13 @@
 /* Raw focus is owned by input events. Only downstream ball/controller work is
    coalesced; an actual click or keyboard commit always takes the direct path. */
 const __resonancePointerMotionOwners=new WeakMap();
-function __flushResonancePointerMotion(ref){__resonancePointerMotionOwners.get(ref)?.flush();}
+function __flushResonancePointerMotion(/** @type {import('../../ts/live/liveState').LiveGraphRef | import('../../ts/runtime/react').Ref<Xen.LiveGraph>} */ ref){__resonancePointerMotionOwners.get(ref)?.flush();}
 function __cancelResonancePointerMotion(/** @type {Xen.Ref<Xen.LiveGraph>} */ ref){__resonancePointerMotionOwners.get(ref)?.cancel();}
 function __resonancePointerMotionFor(/** @type {Xen.Props<'nexusRefs'>} */ config){
   const ref=config.nexusRefs;
   let owner=__resonancePointerMotionOwners.get(ref);
   if(owner){owner.configure(config);return owner;}
-  let current=config,pending=null,frame=null;
+  let current=config,pending=null,/** @type {number | null} */ frame=null;
   function cancel(){if(frame!==null)cancelAnimationFrame(frame);frame=null;pending=null;}
   function flush(){
     if(frame!==null)cancelAnimationFrame(frame);frame=null;

@@ -9,7 +9,7 @@
 // carrierWindowPlans.ts (Bert's and Cecilia's windows).
 const { projectCarrierToNotes: yK } = __XenTs_carrierNoteProjection;
 // The donor of the built-in listening modes never changes, so its atlas is built once.
-let __neutralDonorAtlas = null;
+let /** @type {import('../../ts/forge/donorTimbreAtlas').DonorTimbreAtlas | null} */ __neutralDonorAtlas = null;
 function DR(/** @type {Xen.Props<'spectralData'>} */ { request, context, spectralData }) {
   const skeleton = IR(spectralData, context.durationSec);
   __neutralDonorAtlas ??= lK(qBe().tensor);
@@ -172,7 +172,7 @@ async function zOe(/** @type {Xen.Props<'spectralData'>} */ e) {
       paramsHash: i ? jM(a) : N0(n),
       lineageParamsHash: i ? "spektral-synthese-local-x-v1" : N0(n)
     }),
-    c = (b, g, y) => {
+    c = (/** @type {Xen.SpectralGrid} */ b, g, y) => {
       const x = {
         spectralData: b,
         synthLab: o,
@@ -228,7 +228,7 @@ async function vK(/** @type {Xen.Props<'spectralData'>} */ e) {
   const duration = context.loopPreview ? context.durationSec : context.previewDurationSec,
     sampleRate = 48000,
     descriptor = LB(grid);
-  const render = async (data, seconds) =>
+  const render = async (/** @type {Xen.SpectralGrid} */ data, seconds) =>
     (
       await __forgePolytraceCooperative(
         {
@@ -314,10 +314,10 @@ async function vK(/** @type {Xen.Props<'spectralData'>} */ e) {
     buffer: result.buffer
   };
 }
-function AK(e) {
+function AK(/** @type {number} */ e) {
   return Number.isFinite(e) && e > 0 ? e : 110;
 }
-function xK(e) {
+function xK(/** @type {string} */ e) {
   return e === "branch-a-line-traffic"
     ? {
         timbre: "fm",
@@ -556,7 +556,7 @@ function PK(e) {
       return g_e(a);
   }
 }
-async function IK(e) {
+async function IK(/** @type {import('../../ts/forge/hearing').HearingRequest} */ e) {
   const t = IB(e),
     n = EB({
       projectName: e.projectName,
@@ -650,13 +650,13 @@ function n0(e) {
     createdAt: e.createdAt ?? Date.now()
   };
 }
-function w_e(e) {
+function w_e(/** @type {string} */ e) {
   return e === "spectral" || e === "basis-hearing";
 }
-function R_e(e) {
+function R_e(/** @type {string} */ e) {
   return e === "spectral" || e === "basis-hearing";
 }
-function C_e(e, t) {
+function C_e(/** @type {string} */ e, /** @type {boolean} */ t) {
   return e === "basis-hearing"
     ? t
       ? "Listening mode waiting for control release"
@@ -869,7 +869,7 @@ function FK(e) {
           ? j_e(t.materialRoute)
           : G_e(t.id, t.materialRoute);
 }
-function H_e(e) {
+function H_e(/** @type {string} */ e) {
   return ["materialspur", "root-follow-loop", "loop-track-direct", "melodic-pink-lane"]
     .map((t) => FK({ machineId: e, destination: t }))
     .filter((t) => t !== null);

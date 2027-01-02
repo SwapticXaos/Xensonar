@@ -14,9 +14,9 @@ const MIN_INCREMENTAL_FRAMES=48;      // below ~0.5 s full render is already < 2
 const MAX_INCREMENTAL_RATIO=0.72;     // use incremental patch when >= 28% of the session is unchanged
 const NON_PORTABLE_FX_TYPES=new Set(['liveRoomEQ','vstPlugin']);
 
-const clamp=(x,a,b)=>x<a?a:x>b?b:x;
+/** @param {number} x @param {number} a @param {number} b */ const clamp=(x,a,b)=>x<a?a:x>b?b:x;
 
-function fnv1a32(str){
+function fnv1a32(/** @type {string} */ str){
  let h=0x811c9dc5;
  const s=String(str||'');
  for(let i=0;i<s.length;i++){
@@ -81,7 +81,7 @@ function computeRenderParamsKey(params={}){
  }).join('&');
 }
 
-function computeRenderKey(sourceFp,compositeKey,renderParamsKey){
+function computeRenderKey(sourceFp,/** @type {string} */ compositeKey,/** @type {string} */ renderParamsKey){
  return `${sourceFp}##${compositeKey}##${renderParamsKey}`;
 }
 
@@ -339,7 +339,7 @@ function deserializeFxChain(fxData,{frames=0,selection=/** @type {any} */ (null)
     for(const pt of lane.points){
      const val=Number(pt?.value);
      if(!Number.isFinite(val))continue;
-     let frame;
+     let /** @type {number} */ frame;
      if(Number.isFinite(pt?.t)){
       frame=Math.round(stStart+clamp(Number(pt.t),0,1)*Math.max(0,span-1));
      }else if(Number.isFinite(pt?.frame)){
@@ -390,7 +390,7 @@ function setFxSignature(graph,fxSig,fxCount=0,fxBypassed=false){
  return {invalidatedRender:false,fxChanged:changed};
 }
 
-function getCachedResult(graph,cacheKey){
+function getCachedResult(graph,/** @type {string} */ cacheKey){
  if(!graph||!cacheKey||!graph.cache.has(cacheKey))return null;
  const entry=graph.cache.get(cacheKey);
  // Refresh LRU recency
@@ -654,7 +654,7 @@ function spliceIncrementalAudio(baseChannels,patchChannels,sampleOffset,fadeSamp
 
 /** Encode a layer's non-default cells into ultra-compact JSON-safe sparse triplets:
     { fieldName: [ [col, [ [row, val], ... ] per ch], ... ] } */
-function encodeLayerSparseJson(layer,frames,C,rows,fieldDefs){
+function encodeLayerSparseJson(layer,/** @type {number} */ frames,/** @type {number} */ C,/** @type {number} */ rows,fieldDefs){
  const sparseFields={};
  for(const [name,arr] of Object.entries(layer.fields||{})){
   const def=fieldDefs&&Object.prototype.hasOwnProperty.call(fieldDefs,name)?fieldDefs[name]:(name==='gain'?1:name==='grain'?0.5:0);

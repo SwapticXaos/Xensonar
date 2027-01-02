@@ -4,7 +4,8 @@
  *   node tools/typecheck_app.cjs                 check
  *   node tools/typecheck_app.cjs --list [text]   also print the known findings (only lines that contain text)
  *   node tools/typecheck_app.cjs --write-bridge  write src/ts/tsBridge.d.ts from source-manifest.json
- *   node tools/typecheck_app.cjs --write-baseline  accept the current findings (only when they went down)
+ *   node tools/typecheck_app.cjs --unknown       also print the files with the most unknown reads
+ *   node tools/typecheck_app.cjs --write-baseline  accept the current numbers (only when they went down)
  *
  * Why: the small tsconfig.*.json projects cover single files. Most JavaScript was never checked, and nobody saw calls from
  * JavaScript into the TypeScript modules: a missing function only failed at run time. The files of the main bundle share one
@@ -14,6 +15,8 @@
  *  1. Seam: a call from JavaScript into a TypeScript module must fit (name, number and type of arguments). No exceptions.
  *  2. Unknown names: none.
  *  3. Everything else is counted per file in tools/app_types/baseline.json. A count may fall, never rise.
+ *  4. Unknown reads: `value.name`, `value[i]` or `value()` where the type of `value` is `any`. The check is blind there. Their
+ *     share of all reads is in tools/app_types/unknown_reads.json and may fall, never rise.
  */
 const fs = require('node:fs');
 const path = require('node:path');
@@ -23,6 +26,7 @@ const bridgeFile = path.join(root, 'src/ts/tsBridge.d.ts');
 const vocabularyFile = path.join(root, 'src/ts/xen.d.ts');
 const globalsFile = path.join(root, 'tools/app_types/globals.d.ts');
 const baselineFile = path.join(root, 'tools/app_types/baseline.json');
+const unknownFile = path.join(root, 'tools/app_types/unknown_reads.json');
 const appFile = path.join(root, 'src/__app.js'); // virtual, never written
 
 const loadTypeScript = () => {
@@ -75,8 +79,23 @@ const typeReact = (code) => {
   return code;
 };
 
+/** Value of a lazy chunk or room: its last expression, as direct eval gives it. Returns the position of that expression. */
+const lastExpression = (ts, code) => {
+  const source = ts.createSourceFile('chunk.js', code, ts.ScriptTarget.ES2020, true, ts.ScriptKind.JS);
+  const last = source.statements[source.statements.length - 1];
+  return last && ts.isExpressionStatement(last) ? last.getStart(source, true) : -1; // with its JSDoc type
+};
+/** `__xenLazyObject('forge-engines', '__ForgeF33')` and `__xenLoadChunk('forge-engines')` have the type of what the chunk gives. */
+const typeLazyAccess = (code, chunks) =>
+  code.replace(/\b(__xenLazyObject|__xenLoadChunk)\(\s*'([\w-]+)'\s*(?:,\s*'(\w+)'\s*)?\)/g, (all, call, key, part) =>
+    chunks.has(key) ? `(/** @type {typeof ${chunkName(key)}${part ? '.' + part : ''}} */ (${all}))` : all
+  );
+const chunkName = (key) => '__xenChunk_' + key.replace(/-/g, '_');
+const chunkKey = (section) => /-xen-chunk-(.+)$/.exec(section.id)?.[1] ?? null;
+
 /** Main bundle first, then every lazy chunk and room in a function of its own: that is what direct eval sees. */
-function joinApp(manifest) {
+function joinApp(ts, manifest) {
+  const chunks = new Set(manifest.sources.map(chunkKey).filter(Boolean));
   const parts = [];
   let text = '';
   const isScriptSection = (id) => /^js-/.test(id);
@@ -90,14 +109,17 @@ function joinApp(manifest) {
     for (const file of section.files) {
       if (!file.endsWith('.js')) continue;
       starts.push([body.length, file]);
-      const code = rebaseImports(fs.readFileSync(path.join(root, file), 'utf8'), file);
+      const code = typeLazyAccess(rebaseImports(fs.readFileSync(path.join(root, file), 'utf8'), file), chunks);
       body += (file === 'src/vendor/01_react_dom.js' ? typeReact(code) : code) + '\n';
     }
-    if (!main) text += '(() => {\n';
+    const key = chunkKey(section);
+    if (!main) text += (key ? `const ${chunkName(key)} = ` : '') + '(() => {\n';
+    const value = key ? lastExpression(ts, body) : -1;
+    if (value >= 0) body = body.slice(0, value) + 'return ' + body.slice(value);
     for (const [start, file] of starts) parts.push([text.length + start, file]);
     text += body + (main ? '' : '})();\n');
   }
-  const locate = (position) => {
+  const partAt = (position) => {
     let low = 0;
     let high = parts.length - 1;
     while (low < high) {
@@ -105,18 +127,21 @@ function joinApp(manifest) {
       if (parts[middle][0] <= position) low = middle;
       else high = middle - 1;
     }
-    const [start, file] = parts[low];
+    return parts[low];
+  };
+  const locate = (position) => {
+    const [start, file] = partAt(position);
     let line = 1;
     for (let i = start; i < position; i++) if (text.charCodeAt(i) === 10) line++;
     return { file, line };
   };
-  return { text, locate };
+  return { text, locate, fileAt: (position) => partAt(position)[1] };
 }
 
 /** `/** @type {T} *\/ this.field = …` in a method, e.g. in `build()`: a named type means the field is there when it is read,
  * like `field!: T` in TypeScript. TypeScript itself adds `| undefined` to every field that the constructor does not mention,
  * so the program that is checked mentions it there. The app does not contain these lines. */
-function declareNamedFields(ts, { text, locate }) {
+function declareNamedFields(ts, { text, locate, fileAt }) {
   const source = ts.createSourceFile(appFile, text, ts.ScriptTarget.ES2020, true, ts.ScriptKind.JS);
   const inserts = [];
   const thisField = (node) =>
@@ -171,7 +196,11 @@ function declareNamedFields(ts, { text, locate }) {
     }
     return position - shift;
   };
-  return { text: joined + text.slice(from), locate: (position) => locate(original(position)) };
+  return {
+    text: joined + text.slice(from),
+    locate: (position) => locate(original(position)),
+    fileAt: (position) => fileAt(original(position)),
+  };
 }
 
 /** esbuild output (tools/port_variante.cjs): the type annotations of tools/variante/ are gone here, so a parameter with
@@ -180,7 +209,7 @@ const GENERATED = new Set(['src/post-oct/035-xen-room-xenpolar.js']);
 
 function checkApp() {
   const ts = loadTypeScript();
-  const { text, locate } = declareNamedFields(ts, joinApp(readManifest()));
+  const { text, locate, fileAt } = declareNamedFields(ts, joinApp(ts, readManifest()));
   const options = {
     target: ts.ScriptTarget.ES2020,
     module: ts.ModuleKind.ESNext,
@@ -214,8 +243,20 @@ function checkApp() {
   const isCallIntoTs = (node) =>
     (ts.isCallExpression(node) || ts.isNewExpression(node)) && inTypeScript(checker.getResolvedSignature(node)?.declaration);
   let calls = 0;
+  const reads = { all: 0, unknown: 0, files: {} };
   const count = (node) => {
     if (isCallIntoTs(node)) calls++;
+    if (ts.isPropertyAccessExpression(node) || ts.isElementAccessExpression(node) || ts.isCallExpression(node)) {
+      const unknown = (checker.getTypeAtLocation(node.expression).flags & ts.TypeFlags.Any) !== 0;
+      const file = fileAt(node.pos);
+      if (!file.startsWith('src/vendor/')) {
+        reads.all++;
+        if (unknown) {
+          reads.unknown++;
+          reads.files[file] = (reads.files[file] ?? 0) + 1;
+        }
+      }
+    }
     ts.forEachChild(node, count);
   };
   if (!syntax.length) count(source);
@@ -252,7 +293,7 @@ function checkApp() {
     if (syntax.length || d.code === 2304 || d.code === 2552 || isSeam(d)) hard.push(entry);
     else if (!GENERATED.has(file)) known.push(entry);
   }
-  return { hard, known, calls, bytes: text.length };
+  return { hard, known, calls, reads, bytes: text.length };
 }
 
 function countByFile(known) {
@@ -271,7 +312,7 @@ function main(args) {
     console.error('src/ts/tsBridge.d.ts is not current: run node tools/typecheck_app.cjs --write-bridge');
     return 1;
   }
-  const { hard, known, calls, bytes } = checkApp();
+  const { hard, known, calls, reads, bytes } = checkApp();
   const counts = countByFile(known);
   if (args.includes('--list')) {
     const next = args[args.indexOf('--list') + 1] ?? '';
@@ -286,20 +327,31 @@ function main(args) {
     for (const entry of known) if (entry.file === file) console.log('  ' + entry.text);
   }
   const allowed = Object.values(baseline).reduce((a, b) => a + b, 0);
-  const failed = hard.length > 0 || risen.length > 0;
+  const unknownShare = Math.ceil((1000 * reads.unknown) / Math.max(1, reads.all)) / 10;
+  const unknownAllowed = fs.existsSync(unknownFile) ? JSON.parse(fs.readFileSync(unknownFile, 'utf8')).percent : 100;
+  const blinder = unknownShare > unknownAllowed;
+  if (args.includes('--unknown')) {
+    const most = Object.entries(reads.files).sort((a, b) => b[1] - a[1]);
+    for (const [file, n] of most.slice(0, 40)) console.log(`${String(n).padStart(6)}  ${file}`);
+  }
+  if (blinder) {
+    console.log(`The type of ${unknownShare} % of all reads is unknown, allowed are ${unknownAllowed} %: name what the new code passes around (--unknown lists files)`);
+  }
+  const failed = hard.length > 0 || risen.length > 0 || blinder;
   if (args.includes('--write-baseline')) {
     if (failed) {
       console.error('Baseline kept: resolve the errors and new findings before updating it.');
-    } else if (known.length < allowed) {
-      fs.writeFileSync(baselineFile, JSON.stringify(counts, null, 1) + '\n');
-      console.log('wrote tools/app_types/baseline.json');
+    } else {
+      if (known.length < allowed) fs.writeFileSync(baselineFile, JSON.stringify(counts, null, 1) + '\n');
+      if (unknownShare < unknownAllowed) fs.writeFileSync(unknownFile, JSON.stringify({ percent: unknownShare }) + '\n');
+      console.log('wrote the lower numbers to tools/app_types/');
     }
   } else if (!failed && known.length < allowed) {
     console.log(`${allowed - known.length} fewer findings than allowed: --write-baseline keeps the gain`);
   }
   console.log(
     `app: ${(bytes / 1048576).toFixed(1)} MB, ${calls} calls into TypeScript, ${hard.length} errors at the seam, ` +
-      `${known.length} known findings (allowed ${allowed})`
+      `${known.length} known findings (allowed ${allowed}), ${unknownShare} % unknown reads (allowed ${unknownAllowed} %)`
   );
   return failed ? 1 : 0;
 }

@@ -32,7 +32,7 @@ let Mte = (e = {}) => __XenTs_voiceAdmission.createVoiceAdmissionController(e, (
    (reference: origin/reference/ts-400.2:src/components/systemMemory/PackageActionRow.tsx) */
 const Fte = !1;
 const Tte = 'fixed left-[-10000px] top-0 h-px w-px opacity-0';
-function Lte(e) {
+function Lte(/** @type {HTMLInputElement | null} */ e) {
   return e ? (e.click(), !0) : !1;
 }
 function p2(...e) {
@@ -41,7 +41,7 @@ function p2(...e) {
 function Hj({ open: e, onClose: t, onChoose: n }) {
   P.useEffect(() => {
     if (!e) return;
-    const r = a => { a.key === 'Escape' && t(); };
+    const r = (/** @type {KeyboardEvent} */ a) => { a.key === 'Escape' && t(); };
     window.addEventListener('keydown', r);
     return () => window.removeEventListener('keydown', r);
   }, [e, t]);
@@ -134,7 +134,7 @@ function Vj({
   const [p, f] = P.useState(!1);
   P.useEffect(() => {
     if (!p) return;
-    const x = A => { A.key === 'Escape' && f(!1); };
+    const x = (/** @type {KeyboardEvent} */ A) => { A.key === 'Escape' && f(!1); };
     window.addEventListener('keydown', x);
     return () => window.removeEventListener('keydown', x);
   }, [p]);
@@ -191,11 +191,11 @@ const jte = (function () {
   const t = typeof document < 'u' && document.createElement('link').relList;
   return t && t.supports && t.supports('modulepreload') ? 'modulepreload' : 'preload';
 })();
-const Gte = function (e, t) {
+const Gte = function (e, /** @type {string} */ t) {
   return new URL(e, t).href;
 };
 const t4 = {};
-const yy = function (t, n, r) {
+const yy = function (t, n, /** @type {string} */ r) {
   /** @type {Promise<any>} */
   let a = Promise.resolve();
   if (n && n.length > 0) {

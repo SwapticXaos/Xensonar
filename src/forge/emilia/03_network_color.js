@@ -6,7 +6,7 @@
 // formant shifts and eigenmodes are ALWAYS recomputed. Bounded to avoid
 // retaining an unbounded history of drag positions.
 const __emiliaLocalSpectrumCache=new Map();
-function __emiliaLocalSpectrum(x,y,role,strength){
+function __emiliaLocalSpectrum(/** @type {number} */ x,/** @type {number} */ y,/** @type {import('../../ts/nodal/instrument').NodalRole} */ role,/** @type {number} */ strength){
   const key=JSON.stringify([x,y,role,strength]);
   if(__emiliaLocalSpectrumCache.has(key)){
     const found=__emiliaLocalSpectrumCache.get(key);
@@ -31,7 +31,7 @@ function __emiliaLocalSpectrum(x,y,role,strength){
 function compileEmiliaNetworkColor(/** @type {Xen.NodalInstrument} */ model,/** @type {any} */ character=null){
   const base=__XenNodalModel.compile(model),n=base.nodes.length;
   if(!n)return base;
-  const clamp=(x,a=0,b=1)=>Math.max(a,Math.min(b,x));
+  const clamp=(/** @type {number} */ x,a=0,b=1)=>Math.max(a,Math.min(b,x));
   const points=base.nodes.map(node=>/** @type {Xen.NodalNode} */ (model.nodes.find(p=>p.id===node.id)));
   const degree=Array(n).fill(0),dx=Array(n).fill(0),dy=Array(n).fill(0),/** @type {{ node: number; weight: number }[][]} */ links=Array.from({length:n},()=>[]);
   for(const e of base.edges){

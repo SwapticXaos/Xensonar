@@ -90,7 +90,7 @@ function ensureMaterialIntakeState(key, /** @type {import('../../ts/runtime/job'
 }
 const pending = new Map();
 let browserHooksAttached = false;
-let lastError = null;
+let /** @type {string | null} */ lastError = null;
 let lastSavedAt = 0;
 let lastLoadedAt = 0;
 const finite = __f35612Finite;
@@ -363,7 +363,7 @@ window.addEventListener('pagehide', flush);
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden')
 flush(); });
 }
-let preloadOperation = null;
+let /** @type {Promise<void> | null} */ preloadOperation = null;
 function preloadAllMaterialIntakeStates() {
   if (preloadOperation) return preloadOperation;
   preloadOperation = refreshAllMaterialIntakeStates().finally(() => { preloadOperation = null; });

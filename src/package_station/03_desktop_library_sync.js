@@ -224,7 +224,7 @@ const __XenDesktopLibrarySync = (() => {
       for (let i = 0; i < parts; i++) {
         const partKey = String(row.itemId || row.key) + '-' + String(i).padStart(7, '0');
         const chunkVal = await readDatabaseValue(LONG_MASTER_DB, 'pcm', partKey);
-        let bytes;
+        let /** @type {Uint8Array} */ bytes;
         if (chunkVal instanceof Blob) bytes = new Uint8Array(await chunkVal.arrayBuffer());
         else if (chunkVal instanceof ArrayBuffer) bytes = new Uint8Array(chunkVal);
         else if (ArrayBuffer.isView(chunkVal)) bytes = new Uint8Array(chunkVal.buffer, chunkVal.byteOffset, chunkVal.byteLength);

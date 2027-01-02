@@ -216,7 +216,7 @@ async function __mlGetStem(e, trackId) {
   else if (pending) return pending;
   /** @type {Promise<AudioBuffer> & { preparationSignal?: AbortSignal }} */
   const promise = (async () => {
-    let buffer;
+    let /** @type {AudioBuffer} */ buffer;
     if (trackId !== "__drums__" && !e.composer.notes.some((note) => note.trackId === trackId))
       buffer = new AudioBuffer({
         numberOfChannels: 1,
@@ -670,7 +670,7 @@ function __xenAuditionScheduleIdle() {
       __xenAuditionInUse
     )
       return;
-    let job = null;
+    let /** @type {Promise<void> | null} */ job = null;
     try {
       job = ctx.suspend();
       __xenAuditionSuspendJob = job;
@@ -705,7 +705,7 @@ function __xenAuditionScheduleIdle() {
 function Mx(e) {
   pS.push(e);
 }
-function h9e(e) {
+function h9e(/** @type {AudioBufferSourceNode | GainNode | undefined} */ e) {
   pS = pS.filter((t) => t !== e);
 }
 function f9e() {
@@ -754,7 +754,7 @@ function b9e() {
 function y9e(/** @type {Xen.LoopPlayback} */ e) {
   iv = e;
 }
-function yA(e) {
+function yA(/** @type {number} */ e) {
   xx = e;
 }
 /* xen-lazy:canonical */
@@ -785,7 +785,7 @@ const A9e = {
   clap: "clap",
   perc: "perc"
 };
-function ew(/** @type {ArrayLike<number>} */ e, t) {
+function ew(/** @type {ArrayLike<number>} */ e, /** @type {number} */ t) {
   const n = e.length;
   if (!n) return 0;
   const a = clampNumLo(t, 0, 1) * Math.max(0, n - 1),
@@ -1364,7 +1364,7 @@ function O$(/** @type {BaseAudioContext} */ e, /** @type {GainNode} */ t, /** @t
       ratch = Math.max(1, Math.min(4, Math.round(l.ratchet ?? 1))),
       flamAmt = Math.max(0, Math.min(1, l.flam ?? 0)),
       spanSec = Math.max(0.02, (l.stepSpanRatio ?? 1 / Math.max(1, s.stepCount)) * a);
-    const fireAt = (at, velMul, decMul) => {
+    const fireAt = (/** @type {number} */ at, /** @type {number} */ velMul, /** @type {number} */ decMul) => {
       (l.layers.length
         ? l.layers
         : [{ id: "primary", active: !0, levelScale: 1, decayScale: 1, panOffset: 0, gradient: 0 }]
@@ -2315,7 +2315,7 @@ function S7e(e, t, n, r) {
     c = 18,
     d = o.padX,
     p = e.width - o.padX,
-    f = (A) => o.padY + ((1 - Math.max(-1, Math.min(1, A))) / 2) * o.usableH,
+    f = (/** @type {number | import('../ts/core/units').BipolarUnit} */ A) => o.padY + ((1 - Math.max(-1, Math.min(1, A))) / 2) * o.usableH,
     b = f(t.edgeHandles.left),
     g = f(t.edgeHandles.right),
     y = Math.abs(i - d) <= l && Math.abs(s - b) <= c,
@@ -2442,7 +2442,7 @@ function G$({
       (w(null), k({ ratio: 0.5, value: 0 }));
     }, [t]));
   const L = P.useCallback(
-      (G, j) => {
+      (G, /** @type {string=} */ j) => {
         const N = Zr(G(I));
         if (o) {
           i(Yf(N, o), j);

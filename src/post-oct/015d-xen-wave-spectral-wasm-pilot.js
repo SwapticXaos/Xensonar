@@ -15,7 +15,7 @@
       : Date.now();
   }
 
-  function isPowerOfTwo(n){
+  function isPowerOfTwo(/** @type {number} */ n){
     return Number.isInteger(n) && n > 0 && (n & (n - 1)) === 0;
   }
 
@@ -105,7 +105,7 @@
     const maxHz = Math.min(20000.0, sr * 0.5 * 0.98);
     const binHz = sr / fftSize;
     const ratio = Math.max(1.0001, maxHz / MIN_HZ);
-    const freqAt = (y) => MIN_HZ * Math.pow(ratio, vlo + (vhi - vlo) * (1.0 - y / laneH));
+    const freqAt = (/** @type {number} */ y) => MIN_HZ * Math.pow(ratio, vlo + (vhi - vlo) * (1.0 - y / laneH));
 
     for (let y = 0; y < laneH; y++){
       const fTop = freqAt(y);
@@ -129,7 +129,7 @@
     return { lo, hi, frac, mode };
   }
 
-  function fillLaneColumn(/** @type {Uint8Array} */ levels, width, laneH, rmap, topRow, x, /** @type {Float32Array} */ pw){
+  function fillLaneColumn(/** @type {Uint8Array} */ levels, width, laneH, rmap, /** @type {number} */ topRow, /** @type {number} */ x, /** @type {Float32Array} */ pw){
     const { lo, hi, frac, mode } = rmap;
     for (let y = 0; y < laneH; y++){
       let p = 0;
@@ -184,7 +184,7 @@
 
     const t0 = nowMs();
     let wasmFn = null;
-    let fallbackReason = null;
+    let /** @type {string | null} */ fallbackReason = null;
     if (opts && typeof opts.createWasmFFT === 'function'){
       try { wasmFn = opts.createWasmFFT(); } catch (_) { wasmFn = null; fallbackReason = 'wasm-init-error'; }
     } else if (typeof WebAssembly === 'undefined'){

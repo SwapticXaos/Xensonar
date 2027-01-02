@@ -10,8 +10,8 @@ function __XenBassGridEditor({tuningId,draft=null,onDraftChange=null,profile=nul
  const picked=Math.min(selected,Math.max(0,steps.length-1)),muteField=d.linked?'linkedMutedDegrees':'mutedDegrees',muted=new Set(cfg[muteField]);
  const offset=Number(cfg.offsetsCents[picked]||0);
  const targets=api.availableTargets();const selectable=targets.library.filter(item=>item.id!==id);
- const toggle=idx=>{api.set(id,{[muteField]:muted.has(idx)?cfg[muteField].filter(n=>n!==idx):[...cfg[muteField],idx]});api.auditionDegree(id,idx)};
- const label=idx=>__XenBassGridInterval(api.effectiveCents(id,idx));
+ const toggle=(/** @type {number} */ idx)=>{api.set(id,{[muteField]:muted.has(idx)?cfg[muteField].filter(n=>n!==idx):[...cfg[muteField],idx]});api.auditionDegree(id,idx)};
+ const label=(/** @type {number} */ idx)=>__XenBassGridInterval(api.effectiveCents(id,idx));
  const uses=snap.source==='bass'||cfg.droneEnabled||cfg.rflEnabled;
  return u.jsxs(forceOpen?'section':'details',{'data-xen-bass-grid-editor':id,onToggle:e=>{if(/** @type {HTMLDetailsElement} */ (e.currentTarget).open){api.refreshLibrary();refreshLibraryOptions(n=>n+1)}},className:'relative w-48 rounded-md border border-cyan-900/70 bg-neutral-950 text-xs text-cyan-100',children:[
   !forceOpen&&u.jsx('summary',{className:'cursor-pointer px-2 py-1.5 font-semibold text-cyan-200 whitespace-nowrap',children:`Bass Grid · ${d.linked?'Linked': 'Derived'}${uses?' ◉':''} ▾`}),

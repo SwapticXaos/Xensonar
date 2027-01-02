@@ -128,7 +128,7 @@
     );
 
     // Resolve XenSonar Time Truth for any material ID (combining library entry + live session bar edit + timeMode)
-    const metricFor = (id) => {
+    const metricFor = (/** @type {string} */ id) => {
       const row = /** @type {{bars?: number, guideSegments?: number, beatsPerBar?: number, bpm?: number} | undefined} */ (libMap.get(id));
       const liveEdit = typeof __XenRackLiveBarEdits !== 'undefined' ? __XenRackLiveBarEdits.get(id) : null;
       const rawBars = liveEdit?.bars ?? row?.bars ?? 1;
@@ -138,7 +138,7 @@
     };
 
     // MIX-DESK-02: Resolve authentic loop-cycle bar length & subdivision for RFL, Bass, and Drums
-    const busMetricFor = (kind) => {
+    const busMetricFor = (/** @type {string} */ kind) => {
       const adapter = __XenQuick.adapters.get(kind);
       const selId = adapter?.selected ?? quickState.selectedByKind?.[kind]
         ?? (kind === 'rootFollow' ? params?.rootFollowLoopId : kind === 'bass' ? params?.bassClipId : params?.drumConfigId);
@@ -223,7 +223,7 @@
        * while still missing, at most every 500 ms. Styles are written only when they change. */
       const domCache = new Map();
       const LOOKUP_RETRY_MS = 500;
-      const lookup = (/** @type {HTMLElement} */ root, domKey, now) => {
+      const lookup = (/** @type {HTMLElement} */ root, /** @type {string} */ domKey, /** @type {number} */ now) => {
         let entry = domCache.get(domKey);
         const stale = entry && (entry.root !== root
           || entry.els.some(el => el && !el.isConnected)
@@ -262,11 +262,11 @@
       };
       const invalidateWidths = () => { for (const entry of domCache.values()) entry.measuredAt = 0; };
       window.addEventListener('resize', invalidateWidths, { passive: true });
-      const snapPx = (px) => {
+      const snapPx = (/** @type {number} */ px) => {
         const vc = typeof globalThis !== 'undefined' ? globalThis.__XenVisualClock : null;
         return vc && typeof vc.snapPx === 'function' ? vc.snapPx(px) : px;
       };
-      const paintDom = (root, domKey, snap, now) => {
+      const paintDom = (/** @type {HTMLElement} */ root, /** @type {string} */ domKey, snap, /** @type {number} */ now) => {
         const entry = lookup(root, domKey, now);
         const [ruler, fill, needle, railCursor, railFill] = entry.els;
         const playing = snap.state === 'playing';
@@ -292,7 +292,7 @@
           railCursor.style.opacity = playing ? '1' : '0';
         }
       };
-      const applyPhaseDom = (rafTs) => {
+      const applyPhaseDom = (/** @type {number} */ rafTs) => {
         const root = rootRef.current;
         const meta = phaseMetaRef.current;
         if (root) {
@@ -320,12 +320,12 @@
 
     if (!dj.expanded) return null;
 
-    const labelFor = (id) => _djd.resolveDeckLabel(
+    const labelFor = (/** @type {string} */ id) => _djd.resolveDeckLabel(
       id, adapterEntries, rackItems, libMap.get(id)?.name ?? null,
       typeof __xenMaterialDisplayName === 'function' ? __xenMaterialDisplayName : undefined
     );
 
-    const slotNumber = (id) => _djd.findRackSlotNumber(id, rackItems);
+    const slotNumber = (/** @type {string} */ id) => _djd.findRackSlotNumber(id, rackItems);
 
     const assignBus = (id, bus) => {
       state = { ...state, buses: { ...state.buses, [id]: bus }, activeScene: -1 };
@@ -333,7 +333,7 @@
       emit();
     };
 
-    const handleDeckVolume = (id, val) => {
+    const handleDeckVolume = (/** @type {string} */ id, /** @type {number} */ val) => {
       const maxVol = id === primaryId ? 1 : 1.5;
       const v = __XenDjMixMath.clamp(val, 0, maxVol);
       state = { ...state, baseVolumes: { ...state.baseVolumes, [id]: v }, activeScene: -1 };
@@ -341,19 +341,19 @@
       scheduleLiveMix(() => latestCtx.current);
     };
 
-    const toggleMute = (id) => {
+    const toggleMute = (/** @type {string} */ id) => {
       state = { ...state, muted: { ...state.muted, [id]: !state.muted[id] }, activeScene: -1 };
       applyLiveMix(deckIds, primaryId, params, update);
       emit();
     };
 
-    const toggleSolo = (id) => {
+    const toggleSolo = (/** @type {string} */ id) => {
       state = { ...state, soloId: state.soloId === id ? null : id, activeScene: -1 };
       applyLiveMix(deckIds, primaryId, params, update);
       emit();
     };
 
-    const applyBandPreset = (id, preset) => {
+    const applyBandPreset = (/** @type {string} */ id, /** @type {string} */ preset) => {
       const next = __XenDjMixMath.bandPresetValues(preset);
       const key = __XenEQ.keyFor('material', id);
       __XenEQ.set(key, { a: __XenDjMixMath.synthesize3BandCurve(next), morph: 0, enabled: true });
@@ -382,7 +382,7 @@
       flashStatus('All visible 24-band EQs flat (0 dB)');
     };
 
-    const ejectDeck = (id) => {
+    const ejectDeck = (/** @type {string} */ id) => {
       const entry = rackItems.find(r => r.id === id) || { kind: 'material', id, name: labelFor(id) };
       if (id === primaryId) {
         __XenMaterialPrimarySwitch.setMuted(true);
@@ -395,7 +395,7 @@
       }
     };
 
-    const handleCrossfadeChange = (nextPos) => {
+    const handleCrossfadeChange = (/** @type {number} */ nextPos) => {
       stopAutoFade();
       stopSceneMorph();
       state = { ...state, crossfade: __XenDjMixMath.clamp(nextPos, 0, 1), activeScene: -1 };
@@ -480,7 +480,7 @@
       step();
     });
 
-    const launchMaterialNow = async (item, targetBus, { forceLayer = false, replacePrimary = false } = {}) => {
+    const launchMaterialNow = async (item, /** @type {string | null} */ targetBus, { forceLayer = false, replacePrimary = false } = {}) => {
       const entry = { kind: 'material', id: item.id, name: item.name || item.id };
       const ready = await waitForAdapterEntry(item.id, 4500);
       if (!ready) {
@@ -526,7 +526,7 @@
       return true;
     };
 
-    const launchMaterialToDeck = (item, targetBus, opts = {}) => {
+    const launchMaterialToDeck = (item, /** @type {string | null} */ targetBus, opts = {}) => {
       const next = launchQueueRef.current
         .catch(() => {})
         .then(() => launchMaterialNow(item, targetBus, opts));
@@ -570,7 +570,7 @@
     const cycleA = busADeck?.effectiveBars || 4;
     const cycleB = busBDeck?.effectiveBars || 4;
 
-    const fadeSpec = (targetBus, idx) => _djd.computeAutoFadeSpec(
+    const fadeSpec = (/** @type {string} */ targetBus, /** @type {number} */ idx) => _djd.computeAutoFadeSpec(
       dj.fadeUnit, targetBus, idx, cycleA, cycleB, busADeck?.segmentsPerBar, busBDeck?.segmentsPerBar,
       liveBpmExact, __XenDjMixMath.barsToMs, (bars, segmentsPerBar) => __XenDjMixMath.formatMetricSpec({ bars, segmentsPerBar }).barText
     );
@@ -580,7 +580,7 @@
       : allLibraryMaterials.map(r => ({ id: r.id, name: r.name || r.id }));
     const filteredCrate = _djd.filterCrateItems(crateSource, dj.crateQuery);
 
-    const busSelectedTitle = (kind) => {
+    const busSelectedTitle = (/** @type {string} */ kind) => {
       const bassClipName = kind === 'bass' && params?.bassPatternMode === 'clip' && params?.bassClipId
         ? ((typeof __f48BassLibrary !== 'undefined' && __f48BassLibrary?.byId?.get(params.bassClipId))
           || (typeof sc === 'function' ? sc()?.clips?.find(c => c.id === params.bassClipId) : null))?.name ?? null
@@ -627,7 +627,7 @@
     };
 
     /* ── Vertical Studio Channel Strip Renderer (Paintable Morph-EQ First, Zero 3-Band Knobs) ── */
-    const renderStrip = (id, idx) => {
+    const renderStrip = (/** @type {string} */ id, /** @type {number} */ idx) => {
       const isPrimary = id === primaryId;
       const data = __XenMaterialVoiceMix.get(id, voiceState);
       const fullName = labelFor(id);
@@ -869,13 +869,13 @@
     };
 
     /* ── MIX-DESK-02: Composable Bus Strip Renderer (RFL, Bass, Drums) with authentic loop-cycle ruler ── */
-    const hideBusStrip = (kind) => {
+    const hideBusStrip = (/** @type {string} */ kind) => {
       const next = { ...(state.showBuses || DEFAULT_SHOW_BUSES), [kind]: false };
       const eqKey = __XenEQ.keyFor(kind, null);
       setState({ showBuses: next, openEqKey: state.openEqKey === eqKey ? null : state.openEqKey });
     };
 
-    const renderBusStrip = (kind) => {
+    const renderBusStrip = (/** @type {string} */ kind) => {
       const meta = BUS_META[kind];
       const title = meta.short;
       const fullTitle = meta.full;

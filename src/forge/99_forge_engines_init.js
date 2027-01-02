@@ -49,7 +49,7 @@ __F341Workbench.attach({
     }
   }
 });
-let __F341LastSource = null;
+let /** @type {import('../ts/forge/forgeState').ForgeSource | null} */ __F341LastSource = null;
 Vt.subscribe(() => {
   const source = Vt.getSnapshot().source;
   if (source && source !== __F341LastSource) {

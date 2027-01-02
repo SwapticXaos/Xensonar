@@ -9,14 +9,14 @@
  const KEY='xensonar-melodic-loop-projects-v1',DB='xensonar-xmem-melodic-stage-v1';
  const CONTENT='projects',CONTROL='control',ID='current';
  let busy=false;
- const fail=m=>{throw Error('XMEM-02A: '+m)};
+ const fail=(/** @type {string} */ m)=>{throw Error('XMEM-02A: '+m)};
  async function digest(text){
   if(!crypto?.subtle)fail('SHA-256 unavailable; no staging permitted');
   const sha=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(text));
   return Array.from(new Uint8Array(sha),b=>b.toString(16).padStart(2,'0')).join('');
  }
  function readSource(){
-  let raw;try{raw=localStorage.getItem(KEY)}catch(e){fail('Legacy Melodic storage unreadable: '+e.message)}
+  let /** @type {string | undefined | null} */ raw;try{raw=localStorage.getItem(KEY)}catch(e){fail('Legacy Melodic storage unreadable: '+e.message)}
   if(typeof raw!=='string')fail('No existing legacy Melodic library; stage refuses to invent an empty source');
   let list;try{list=JSON.parse(/** @type {string} */ (raw))}catch{fail('Legacy Melodic JSON malformed')}
   if(!Array.isArray(list))fail('Legacy Melodic root must be an array');
@@ -39,9 +39,9 @@
    blockedMessage:'IndexedDB upgrade blocked by another tab'
   });
  }
- function txCommit(db,records,manifest){
+ function txCommit(/** @type {IDBDatabase} */ db,records,manifest){
   return new Promise((resolve,reject)=>{
-   let tx;try{tx=db.transaction([CONTENT,CONTROL],'readwrite');
+   let /** @type {IDBTransaction | undefined} */ tx;try{tx=db.transaction([CONTENT,CONTROL],'readwrite');
     const table=tx.objectStore(CONTENT);table.clear();
     for(const row of records)table.put(row);
     tx.objectStore(CONTROL).put(manifest);
@@ -51,12 +51,12 @@
    tx.onabort=()=>reject(tx.error??Error('Stage transaction aborted'));
   });
  }
- async function readVerified(db, {details=false}={}){
+ async function readVerified(/** @type {IDBDatabase} */ db, {details=false}={}){
   return await new Promise((resolve,reject)=>{
    const tx=db.transaction([CONTENT,CONTROL],'readonly');
    const manifestReq=tx.objectStore(CONTROL).get(ID);
    const cursorReq=tx.objectStore(CONTENT).openCursor();
-   let manifest=null,error=null,count=0,rows=[],bytes=0,lastOrdinal=-1;
+   let manifest=null,/** @type {string | null} */ error=null,count=0,rows=[],bytes=0,lastOrdinal=-1;
    manifestReq.onsuccess=()=>{manifest=manifestReq.result??null};
    cursorReq.onsuccess=()=>{
     const cursor=cursorReq.result;if(!cursor)return;
@@ -100,7 +100,7 @@
   if(typeof indexedDB==='undefined'||typeof indexedDB.databases!=='function')
    return {present:null,valid:false,status:'UNVERIFIABLE_NO_SAFE_DATABASE_ENUMERATION',
     note:'Browser has no safe database-listing API; use stage() explicitly in a test profile.'};
-  let existing;try{existing=await indexedDB.databases()}catch(e){
+  let /** @type {IDBDatabaseInfo[]} */ existing;try{existing=await indexedDB.databases()}catch(e){
    return {present:null,valid:false,status:'UNVERIFIABLE_DATABASE_ENUMERATION_ERROR',error:e.message};
   }
   if(!existing.some(x=>x?.name===DB))return {present:false,valid:false,status:'NO_STAGE'};

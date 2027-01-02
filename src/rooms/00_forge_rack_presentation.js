@@ -14,7 +14,7 @@ globalThis.__xenSymForgeLines=function(overtones,print){
 };
 /* SYMBOL-01: shared symbol (global, other modules call globalThis.__xenSymMelodic). Melodic Loop = the stepped note blocks (as on its tile), used wherever something leads to the Melodic Loop. */
 globalThis.__xenSymMelodic=function(size,key){
- const h=P.createElement,id='xsm-'+(key||'a'),r=(x,y,w)=>h('rect',{key:x+'_'+y,x,y,width:w,height:4.4,rx:1.6,fill:'url(#'+id+')'});
+ const h=P.createElement,id='xsm-'+(key||'a'),r=(/** @type {number} */ x,/** @type {number} */ y,/** @type {number} */ w)=>h('rect',{key:x+'_'+y,x,y,width:w,height:4.4,rx:1.6,fill:'url(#'+id+')'});
  return h('svg',{viewBox:'0 0 28 28',width:size,height:size,focusable:'false','aria-hidden':'true',style:{display:'block',flex:'0 0 auto'}},
   h('defs',null,h('linearGradient',{id,x1:0,y1:0,x2:0,y2:1},h('stop',{offset:0,stopColor:'#e9d5ff'}),h('stop',{offset:1,stopColor:'#7e22ce'}))),
   r(2,17,8),r(9,11,9),r(17,5,9),h('rect',{x:5,y:23,width:12,height:3,rx:1.3,fill:'#c4b5fd',fillOpacity:.6}));
@@ -29,7 +29,7 @@ globalThis.__xenSymMultitrack=function(w,hgt){
    replacing mixed emoji. PLAY keeps its own face; Pink Track keeps the Melodic Loop symbol; Carrier shows the Forge symbol. */
 globalThis.__xenForgeTileIcon=function(kind){
  const h=P.createElement,W='#f8fafc',sv=(children,vb='0 0 28 28')=>h('svg',{viewBox:vb,width:28,height:28,fill:'none',stroke:'currentColor',strokeWidth:1.8,strokeLinecap:'round',strokeLinejoin:'round','aria-hidden':'true',focusable:'false',className:'xen-tile-svg'},...children);
- const wave=(x0,ys,sw=1.6)=>ys.map((hh,i)=>h('line',{key:'w'+i,x1:x0+i*3,x2:x0+i*3,y1:14-hh,y2:14+hh,stroke:W,strokeWidth:sw,opacity:.9}));
+ const wave=(/** @type {number} */ x0,/** @type {number[]} */ ys,sw=1.6)=>ys.map((hh,i)=>h('line',{key:'w'+i,x1:x0+i*3,x2:x0+i*3,y1:14-hh,y2:14+hh,stroke:W,strokeWidth:sw,opacity:.9}));
  switch(kind){
   case 'load':return sv([h('path',{key:'a',d:'M7 5H4v18h3M21 5h3v18h-3'}),...wave(8.5,[2,5,8,4,6,2])]);
   case 'repair':return sv([h('path',{key:'a',d:'M22 11a8.5 8.5 0 1 0 .6 5.5'}),h('path',{key:'b',d:'M23.5 5.5V11h-5.5'}),
@@ -73,7 +73,7 @@ const __ForgeRackLayout=Object.freeze({
  secondary:Object.freeze(['pink','saveGroup']),
  saveGroup:Object.freeze(['root','sample','donor','carrier'])
 });
-function __ForgeRackOrder(row,slots){
+function __ForgeRackOrder(/** @type {string} */ row,slots){
  const keys=__ForgeRackLayout[row];
  if(!keys)throw Error('Unknown Forge rack row: '+row);
  return keys.flatMap(key=>{
@@ -81,7 +81,7 @@ function __ForgeRackOrder(row,slots){
   return Array.isArray(slots[key])?slots[key]:[slots[key]];
  });
 }
-function __ForgeExportTileLabel(icon,first,second,sub){
+function __ForgeExportTileLabel(icon,first,second,/** @type {boolean} */ sub){
  const h=P.createElement;
  return h('span',{className:'xen-forge-export-tile'},
   h('span',{className:'xen-forge-export-icon','aria-hidden':true},icon),
@@ -89,12 +89,12 @@ function __ForgeExportTileLabel(icon,first,second,sub){
    h('span',null,first),
    h('span',sub?{className:'xen-forge-export-sub'}:null,second)));
 }
-function __ForgeRackClass(kind,extra=''){
+function __ForgeRackClass(/** @type {string} */ kind,extra=''){
  const spec=__ForgeRackCopy[kind];
  if(!spec?.className)throw Error('Unknown Forge action style '+kind);
  return spec.className+(extra?' '+extra:'');
 }
-function __ForgeRackCaption(kind,firstOverride,secondOverride){
+function __ForgeRackCaption(/** @type {string} */ kind,/** @type {(string | undefined)=} */ firstOverride,/** @type {(string | undefined)=} */ secondOverride){
  const spec=__ForgeRackCopy[kind];
  if(!spec)throw Error('Unknown Forge action '+kind);
  const first=firstOverride===undefined?(spec.first??spec.label):firstOverride;
@@ -106,13 +106,13 @@ function __ForgeRackCaption(kind,firstOverride,secondOverride){
 /* VG01: TWO independent controls behind ONE triangle. Volume is audition-only;
  * editor Gain is committed into the existing Wave PCM document, never exported twice. */
 const __XenForgeRawGain=(()=>{
- let sourceKey=null,asset=null,volume=1,gain=1,committed=1,mode='volume',editor=null,busy=false;
+ let /** @type {string | null} */ sourceKey=null,asset=null,volume=1,gain=1,committed=1,mode='volume',editor=null,busy=false;
  const listeners=new Set();
- const keyOf=source=>source?.id!=null?String(source.id):null;
- const bound=value=>Number.isFinite(value)?Math.max(0,Math.min(4,value)):1;
- const same=source=>sourceKey!==null&&keyOf(source)===sourceKey&&source?.sourceAsset===asset;
+ const keyOf=(/** @type {import('../ts/forge/materialIntake').IntakeSource} */ source)=>source?.id!=null?String(source.id):null;
+ const bound=(/** @type {number} */ value)=>Number.isFinite(value)?Math.max(0,Math.min(4,value)):1;
+ const same=(/** @type {import('../ts/forge/materialIntake').IntakeSource} */ source)=>sourceKey!==null&&keyOf(source)===sourceKey&&source?.sourceAsset===asset;
  const emit=()=>{for(const fn of listeners){try{fn()}catch(error){console.warn('[Forge Vol/Gain] subscriber removed',error);listeners.delete(fn)}}};
- function bind(source){
+ function bind(/** @type {import('../ts/forge/materialIntake').IntakeSource} */ source){
   const key=keyOf(source),nextAsset=source?.sourceAsset??null;
   if(key!==sourceKey||asset!==nextAsset){sourceKey=key;asset=nextAsset;volume=1;gain=1;committed=1;emit()}
   return get(source);
@@ -127,7 +127,7 @@ const __XenForgeRawGain=(()=>{
   if(next==='gain'&&!owner)return false;
   mode=next;editor=next==='gain'?owner:null;gain=1;committed=1;busy=false;emit();return true;
  }
- function setRange(source,range){return same(source)&&!!range&&Number.isFinite(range.startSec)&&Number.isFinite(range.durationSec)};
+ function setRange(/** @type {import('../ts/forge/materialIntake').IntakeSource} */ source,/** @type {import('../ts/wave/editorAndPaint').SecondsRange} */ range){return same(source)&&!!range&&Number.isFinite(range.startSec)&&Number.isFinite(range.durationSec)};
  function get(source){return same(source)?(mode==='gain'?gain:volume):1}
  function effective(source){
   if(!same(source))return 1;
@@ -137,7 +137,7 @@ const __XenForgeRawGain=(()=>{
   if(mode==='volume')return volume;
   return committed>0?gain/committed:gain;
  }
- function set(source,value){
+ function set(/** @type {import('../ts/forge/materialIntake').IntakeSource} */ source,/** @type {number} */ value){
   if(!same(source)||busy)return false;
   const next=bound(value),old=mode==='gain'?gain:volume;
   if(next!==old){if(mode==='gain')gain=next;else volume=next;emit()}
@@ -171,12 +171,12 @@ const __XenForgeRawGain=(()=>{
 })();
 globalThis.__XenForgeRawGain=__XenForgeRawGain;
 __XenForgeRawGain.subscribe(()=>Id.setRawGainLive());
-function __XenForgeRawVolumeReach(gain,maxReach){
+function __XenForgeRawVolumeReach(/** @type {number} */ gain,/** @type {number} */ maxReach){
  const rest=Math.min(80,Math.max(24,maxReach*.64));
  if(gain<=1)return 8+(rest-8)*Math.pow(Math.max(0,gain),.58);
  return rest+(maxReach-rest)*Math.log(Math.min(4,gain))/Math.log(4);
 }
-function __XenForgeRawVolumeGain(reach,maxReach){
+function __XenForgeRawVolumeGain(/** @type {number} */ reach,/** @type {number} */ maxReach){
  const rest=Math.min(80,Math.max(24,maxReach*.64));
  if(reach<=rest)return Math.pow(Math.max(0,(reach-8)/(rest-8)),1/.58);
  if(maxReach<=rest)return 1;
@@ -216,11 +216,11 @@ function __XenForgeRawVolumeTriangle({source,disabled=false}){
   return()=>{observer?.disconnect();row?.removeEventListener('scroll',measure);removeEventListener('resize',measure)};
  },[]);
  const width=__XenForgeRawVolumeReach(gain,maxReach);
- const update=value=>{
+ const update=(/** @type {number} */ value)=>{
   const next=Math.max(0,Math.min(4,value));
   if(__XenForgeRawGain.set(sourceRef.current,next))setGain(next);
  };
- const track=event=>{
+ const track=(/** @type {import('../ts/runtime/react').UiPointerEvent<SVGGElement>} */ event)=>{
   const box=ref.current?.getBoundingClientRect();if(!box)return;
   const target=Math.max(8,Math.min(maxReach,event.clientX-box.left-dragOffset.current));
   update(__XenForgeRawVolumeGain(target,maxReach));

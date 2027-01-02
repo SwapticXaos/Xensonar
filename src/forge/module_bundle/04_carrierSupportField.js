@@ -9,7 +9,7 @@ exports.supportAmplitude = supportAmplitude;
 const carrierContinuity_1 = require("./carrierContinuity");
 const supportBinHz = (bin, height) => 20 * 1000 ** (1 - bin / height);
 exports.supportBinHz = supportBinHz;
-const finiteAmplitude = (v) => Number.isFinite(v) ? Math.max(0, Math.min(1, v)) : 0;
+const finiteAmplitude = (/** @type {number} */ v) => Number.isFinite(v) ? Math.max(0, Math.min(1, v)) : 0;
 function buildCarrierSupportPlan(/** @type {Xen.SpectralGrid} */ grid, durationSec) {
 const { width, height } = grid;
 if (!Number.isInteger(width) || !Number.isInteger(height) || width < 1 || height < 2 || !(durationSec > 0))
@@ -95,7 +95,7 @@ if (!(hz > 0))
 return 0;
 const y = field.height * (1 - Math.log(hz / 20) / Math.log(1000));
 const a = Math.floor(y), f = y - a;
-const at = (bin) => bin < 0 || bin >= field.height || region && (bin < region.firstBin || bin > region.lastBin) ? 0 : field.values[bin * field.width + x];
+const at = (/** @type {number} */ bin) => bin < 0 || bin >= field.height || region && (bin < region.firstBin || bin > region.lastBin) ? 0 : field.values[bin * field.width + x];
 return at(a) * (1 - f) + at(a + 1) * f;
 }
 },

@@ -1,7 +1,7 @@
 // Deterministic donor-state analysis and planning; one membership pass per iteration.
 function __f347DonorFieldFactory(){
-  const clamp=(x,a,b)=>Math.max(a,Math.min(b,Number.isFinite(x)?x:a));
-  const smooth=x=>{x=clamp(x,0,1);return x*x*(3-2*x);};
+  /** @param {number} x @param {number} a @param {number} b */ const clamp=(x,a,b)=>Math.max(a,Math.min(b,Number.isFinite(x)?x:a));
+  const smooth=(/** @type {number} */ x)=>{x=clamp(x,0,1);return x*x*(3-2*x);};
   const reflect=x=>{const p=((x%2)+2)%2;return p<=1?p:2-p;};
   function feature(n,sr) {
     const env=n.formantEnvelope??[], total=env.reduce((s,x)=>s+Math.max(0,x),0)||1;
@@ -12,7 +12,7 @@ function __f347DonorFieldFactory(){
   }
   const featureWeights=Object.freeze([1.5,1,1,.8,.8,.8,.35]);
   const distance=(a,b)=>a.reduce((s,v,i)=>s+(v-b[i])**2*featureWeights[i],0);
-  function membersByAssignment(entries,assignments,count){
+  function membersByAssignment(entries,assignments,/** @type {number} */ count){
     /** @type {any[][]} */
     const groups=Array.from({length:count},()=>[]);
     for(let i=0;i<entries.length;i++)groups[assignments[i]].push(entries[i]);

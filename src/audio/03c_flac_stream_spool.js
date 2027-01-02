@@ -43,7 +43,7 @@ async function __xenMRUFlacOutput(key,prefixBytes,{forceIdb=false}={}){
   let index=0,buffer=new Uint8Array(MAX),used=0,expectPlaceholder=true,headerMode=false,closed=false,removed=false;
   /** @param {IDBTransactionMode} mode @param {(store: IDBObjectStore) => IDBRequest | void} action @returns {Promise<any>} */
   const transaction=(mode,action)=>new Promise((resolve,reject)=>{
-    let tx,req;try{tx=db.transaction('chunks',mode);req=action(tx.objectStore('chunks'));}
+    let /** @type {IDBTransaction} */ tx,req;try{tx=db.transaction('chunks',mode);req=action(tx.objectStore('chunks'));}
     catch(e){reject(e);return;}
     /** @type {any} */ let value;
     if(req){req.onsuccess=()=>{value=req.result};req.onerror=()=>reject(req.error||Error('FLAC temp transaction failed.'));}
@@ -79,7 +79,7 @@ async function __xenMRUFlacOutput(key,prefixBytes,{forceIdb=false}={}){
     if(!closed||!header)fail('FLAC output not finalized.');
     /** @type {BlobPart[]} */ const blobs=[header];
     await new Promise((resolve,reject)=>{
-      let tx;try{tx=db.transaction('chunks','readonly');}catch(e){reject(e);return;}
+      let /** @type {IDBTransaction} */ tx;try{tx=db.transaction('chunks','readonly');}catch(e){reject(e);return;}
       const store=tx.objectStore('chunks');
       const req=store.openCursor(IDBKeyRange.bound([key,0],[key,Number.MAX_SAFE_INTEGER]));
       req.onsuccess=()=>{const cursor=req.result;if(cursor){blobs.push(cursor.value.blob);cursor.continue();}};

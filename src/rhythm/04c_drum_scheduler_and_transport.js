@@ -731,7 +731,7 @@ async function VIe(recipe, options) {
 function tEe() {
   const [metronomePulse, setMetronomePulse] = P.useState(0),
     metronomeTimeoutsRef = P.useRef([]),
-    scheduleStableRhythmMetronomePulse = P.useCallback((event, nowSec) => {
+    scheduleStableRhythmMetronomePulse = P.useCallback((/** @type {import('../ts/live/rhythmScheduler').StepPlan} */ event, /** @type {number} */ nowSec) => {
       /* LIVEPATH-02: metronomePulse is passed on but read by no component; each pulse re-rendered the whole app once per beat with no visible change (verified by DOM mutation diff). Kept as API, no timer, no state. */ return;
       if (event.step16 % 4 !== 0) return;
       const delayMs = Math.max(0, (event.timeSec - nowSec) * 1e3),
@@ -907,22 +907,22 @@ function iEe(/** @type {Xen.Props<'nexusParamsRef' | 'updateNParams'>} */ { nexu
     }
   };
 }
-function sEe(step, currentMutes) {
+function sEe(/** @type {number} */ step, currentMutes) {
   return __XenTs_drumBodyCompiler.toggleGridMutedStep(step, currentMutes);
 }
 function __xenGridOffsetValue(value) {
   return __XenTs_drumBodyCompiler.clampGridOffsetValue(value);
 }
-function __xenGridShiftCents(tuning, offsets) {
+function __xenGridShiftCents(/** @type {string} */ tuning, /** @type {number[]} */ offsets) {
   return __XenTs_drumBodyCompiler.computeGridShiftCents(Zd(tuning), offsets);
 }
-function __xenShiftGridOffsets(tuning, offsets, targetCents) {
+function __xenShiftGridOffsets(/** @type {string} */ tuning, /** @type {number[]} */ offsets, /** @type {number} */ targetCents) {
   return __XenTs_drumBodyCompiler.shiftGridOffsetsToTargetCents(Zd(tuning), offsets, targetCents);
 }
-function lEe(stepCount, offsets, stepIndex, offsetValue) {
+function lEe(/** @type {number} */ stepCount, offsets, /** @type {number} */ stepIndex, offsetValue) {
   return __XenTs_drumBodyCompiler.updateGridStepOffset(stepCount, offsets, stepIndex, offsetValue);
 }
-function cEe(gridTuning, mutedSteps, updateNParams) {
+function cEe(gridTuning, /** @type {number[]} */ mutedSteps, updateNParams) {
   updateNParams({ manualGridMutedSteps: WSe(gridTuning, mutedSteps) });
 }
 function uEe(/** @type {Xen.Props<'updateNParams'>} */ options) {
@@ -1010,7 +1010,7 @@ function hEe(/** @type {Xen.Props<'nexusParamsRef' | 'nexusRefs' | 'updateNParam
   setKeyboardWindowStamp
 }) {
   return {
-    shiftGridOffsets: (cents) => {
+    shiftGridOffsets: (/** @type {number} */ cents) => {
       const params = nexusParamsRef.current;
       updateNParams({
         manualGridStepOffsets: __xenShiftGridOffsets(params.gridTuning, params.manualGridStepOffsets, cents)
@@ -1019,7 +1019,7 @@ function hEe(/** @type {Xen.Props<'nexusParamsRef' | 'nexusRefs' | 'updateNParam
         commitResonanceCursorY(nexusRefs.current.cursorY, { syncHud: false });
       }
     },
-    toggleManualGridStepMute: (step) => {
+    toggleManualGridStepMute: (/** @type {number} */ step) => {
       uEe({
         params: nexusParamsRef.current,
         step,
@@ -1028,7 +1028,7 @@ function hEe(/** @type {Xen.Props<'nexusParamsRef' | 'nexusRefs' | 'updateNParam
         currentCursorY: nexusRefs.current.cursorY
       });
     },
-    setManualGridStepOffset: (step, offsetValue) => {
+    setManualGridStepOffset: (/** @type {number} */ step, /** @type {number} */ offsetValue) => {
       dEe({
         params: nexusParamsRef.current,
         step,
@@ -1038,7 +1038,7 @@ function hEe(/** @type {Xen.Props<'nexusParamsRef' | 'nexusRefs' | 'updateNParam
         currentCursorY: nexusRefs.current.cursorY
       });
     },
-    changeGridTuning: (nextTuning) => {
+    changeGridTuning: (/** @type {string} */ nextTuning) => {
       mEe({
         params: nexusParamsRef.current,
         nextTuning,
@@ -1127,7 +1127,7 @@ function gEe(/** @type {Xen.Props<'nexusParamsRef' | 'nexusRefs' | 'updateNParam
   updateNParams,
   commitResonanceCursorY
 }) {
-  const setParticleSystem = (nextSystem) => {
+  const setParticleSystem = (/** @type {string} */ nextSystem) => {
     const { nodes, nexusPatch } = ike(nextSystem, nexusParamsRef.current.churchMode);
     const centerX = vr * 0.5;
     const centerY = ir * 0.5;
@@ -1170,7 +1170,7 @@ function gEe(/** @type {Xen.Props<'nexusParamsRef' | 'nexusRefs' | 'updateNParam
       });
       updateNParams(nexusPatch);
     },
-    setGridMode: (gridMode) => {
+    setGridMode: (/** @type {string} */ gridMode) => {
       const { nexusPatch } = lke(nexusParamsRef.current.gridTuning, gridMode);
       updateNParams(nexusPatch);
       if (nexusParamsRef.current.lockCursorToGrid) {

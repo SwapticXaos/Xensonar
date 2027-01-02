@@ -191,7 +191,7 @@ function __xenConfirmArchiveOwnerRemoval(/** @type {import('../../ts/runtime/pac
     actions.append(cancel, remove);
     dialog.append(heading, body, actions);
     let settled = false;
-    const finish = (answer) => {
+    const finish = (/** @type {boolean} */ answer) => {
       if (settled) return;
       settled = true;
       dialog.close();
@@ -261,7 +261,7 @@ function __xenConfirmArchiveBatchRemoval(rows, bytes) {
     actions.append(cancel, remove);
     dialog.append(heading, list, body, actions);
     let settled = false;
-    const finish = (answer) => {
+    const finish = (/** @type {boolean} */ answer) => {
       if (settled) return;
       settled = true;
       dialog.close();
@@ -327,7 +327,7 @@ function __xenEye02AssertOrphan(/** @type {import('../../ts/runtime/packageStati
       throw Error("Malformed Meta session archive; no deletion.");
     inputs.push([key, parsed]);
   }
-  const visit = (value, source) => {
+  const visit = (value, /** @type {string} */ source) => {
     const stack = [value],
       seen = new WeakSet();
     let inspected = 0;
@@ -585,7 +585,7 @@ function __XenStorageSafetyLine({ safety, retry, desktopLib }) {
 /** The inventory: everything that is stored, one line each. @param {{ open: boolean; onClose(): void; selection: import('../../ts/runtime/packageStation').ArchiveSelection }} p */
 function __XenArchiveInventory({ open, onClose, selection }) {
   const ref = P.useRef(null),
-    player = P.useRef(null),
+    player = P.useRef(/** @type {HTMLAudioElement | null} */ (null)),
     url = P.useRef(/** @type {string | null} */ (null)),
     generation = P.useRef(0),
     ownerPreview = P.useRef(null),
@@ -1399,9 +1399,9 @@ function Zte({ open, onToggleOpen, onOpenMaterialschmiede }) {
     setError(null);
     setSelection((previous) => (typeof updater === "function" ? updater(previous) : updater));
   };
-  const only = (ids) =>
+  const only = (/** @type {string[]} */ ids) =>
     change(Object.fromEntries(catalogue.ids.map((id) => [id, ids.includes(id)])));
-  const except = (ids) =>
+  const except = (/** @type {string[]} */ ids) =>
     change(Object.fromEntries(catalogue.ids.map((id) => [id, !ids.includes(id)])));
   const selectedCount = catalogue.ids.filter((id) => selection[id]).length;
   const requestFile = (mode) => {
@@ -1460,7 +1460,7 @@ function Zte({ open, onToggleOpen, onOpenMaterialschmiede }) {
     item.extension === ".xenpack"
       ? vw(alias).replace(/[^\p{L}\p{N}._-]+/gu, "_") + ".xenpack"
       : Ote(item, vw(alias));
-  const shortcut = (label, title, action) =>
+  const shortcut = (/** @type {string} */ label, /** @type {string} */ title, action) =>
     u.jsx("button", {
       type: "button",
       className: "xen-package-shortcut",
@@ -1886,14 +1886,14 @@ function $j(e) {
     typeof CustomEvent > "u" ||
     window.dispatchEvent(new CustomEvent(_x, { detail: e }));
 }
-async function jF(/** @type {BaseAudioContext} */ e, t, n, /** @type {(...args: any[]) => any} */ r = () => {}) {
+async function jF(/** @type {BaseAudioContext} */ e, /** @type {string} */ t, /** @type {string} */ n, /** @type {(...args: any[]) => any} */ r = () => {}) {
   if (!e.audioWorklet || typeof e.audioWorklet.addModule != "function")
     throw (r("audio-worklet-unavailable", {}), new Error(`${n}: AudioWorklet unavailable`));
   const a = typeof window > "u" ? "" : (window.location?.protocol ?? ""),
     o = [],
-    i = async (s, l = !1) => {
+    i = async (/** @type {string} */ s, l = !1) => {
       const c = `${s}-module${l ? "-fallback" : ""}`;
-      let d;
+      let /** @type {string | undefined} */ d;
       try {
         return (
           (d =

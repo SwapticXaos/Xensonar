@@ -186,7 +186,7 @@ function D9(ctx, bus) {
       __XenBassDuck.trigger(ctx, time, value);
     const key = CIe(voice, kit, value, style),
       entry = cache.get(key);
-    let output,
+    let /** @type {GainNode | undefined} */ output,
       /** @type {AudioNode[]} */ nodes = [],
       /** @type {import('../ts/live/drumBodies').OpenHat} */ hat = { gain: null, cached: !!entry },
       nativeHit = false;
@@ -1010,7 +1010,7 @@ function v2e(e) {
 }
 const g0 = [];
 let O9 = 0;
-const Hb = (e, /** @type {import('../ts/live/liveState').LiveGraphRef} */ t) => {
+const Hb = (/** @type {string} */ e, /** @type {import('../ts/live/liveState').LiveGraphRef} */ t) => {
     const n = t.current;
     (g0.push({
       sequence: ++O9,
@@ -1248,7 +1248,7 @@ function C2e(/** @type {CanvasRenderingContext2D} */ e, /** @type {Xen.LiveGraph
 }
 /* Refucktor Drone Pilot N21-F2: scale is owned by the existing instrument grid,
    pitch by the slider. Existing cursor-follow resonance/particles remain untouched. */
-function __xenDroneIsPilot(p) {
+function __xenDroneIsPilot(/** @type {string} */ p) {
   return p === "dark_sub" || p === "ethereal_halo";
 }
 function __xenDroneTargetHz(/** @type {Xen.LiveParams} */ params) {

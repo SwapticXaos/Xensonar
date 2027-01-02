@@ -2,7 +2,7 @@
    Selection starts no render. Stop/change terminates the worker immediately.
    IFFT uses the equivalent FFT inverse instead of the old quadratic IDFT. */
 const __PureDieter=(()=>{
- let url=null;
+ let /** @type {string | null} */ url=null;
  function workerURL(){if(url)return url;
   const declarations=[hs,mNe,lx,__fSpeed2OfflineWaveform,r5e,a5e,o5e].map(fn=>fn.toString()).join('\n');
   const code=/* @xen-minify-worklet */ `${globalThis.__XenFFT.workerSource()}
@@ -24,9 +24,9 @@ onmessage=async event=>{try{const {data,grainData,width,height,sampleRate,durati
  function render({grid,durationSec,mode,mix,onProgress,context,check=()=>{},signal}){
   check();cancel();const sampleRate=context.sampleRate,frames=Math.round(durationSec*sampleRate);
   if(!Number.isFinite(frames)||frames<1||frames>24000000)throw Error('Pure Dieter: unsupported figure duration');
-  return new Promise((resolve,reject)=>{let worker,timer,deadline,settled=false;
+  return new Promise((resolve,reject)=>{let /** @type {Worker} */ worker,/** @type {number} */ timer,/** @type {number} */ deadline,settled=false;
    const onAbort=()=>finish(new DOMException('Pure Dieter rendering cancelled','AbortError'));
-   const finish=(error,pcm)=>{if(settled)return;settled=true;clearInterval(timer);clearTimeout(deadline);signal?.removeEventListener?.('abort',onAbort);worker?.terminate();if(active===job)active=null;if(error){reject(error);return}try{check();const buffer=context.createBuffer(1,pcm.length,sampleRate);buffer.copyToChannel(pcm,0);if(typeof globalThis.__xenSealAudioBuffer==='function')globalThis.__xenSealAudioBuffer(buffer,1);resolve(buffer)}catch(e){reject(e)}};
+   const finish=(/** @type {DOMException | Error | null} */ error,pcm)=>{if(settled)return;settled=true;clearInterval(timer);clearTimeout(deadline);signal?.removeEventListener?.('abort',onAbort);worker?.terminate();if(active===job)active=null;if(error){reject(error);return}try{check();const buffer=context.createBuffer(1,pcm.length,sampleRate);buffer.copyToChannel(pcm,0);if(typeof globalThis.__xenSealAudioBuffer==='function')globalThis.__xenSealAudioBuffer(buffer,1);resolve(buffer)}catch(e){reject(e)}};
    const job={cancel:onAbort};active=job;
    if(signal?.aborted){onAbort();return}
    signal?.addEventListener?.('abort',onAbort,{once:true});

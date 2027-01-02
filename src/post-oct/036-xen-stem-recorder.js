@@ -41,7 +41,7 @@ function __xenStemsWorkletModule(){
       this.pos=0;
       return this.refill();
     }
-    finish(reason){
+    finish(/** @type {string} */ reason){
       this.running=false;this.emit();
       this.port.postMessage({kind:'done',reason,first:this.first,frames:this.captured,gaps:this.gaps,missing:this.missing,peaks:Array.from(this.peaks)});
     }
@@ -96,8 +96,8 @@ const __XenStemRecorder=(()=>{
   /* STEMS-04: the synth family of a sound id. Wave Starter and Keyboard on the same synth share one track; different synths get their own tracks wherever the signal path keeps them apart. */
   const family=id=>typeof id!=='string'||!id?'Classic':id==='entrophon'||id.startsWith('entrophon:')?'Entrophon':id.startsWith('psylab:')?'Psy Lab':id.startsWith('schwebwerk:')?'Aetherloom':id.startsWith('holomorph:')?'Holomorph':id.startsWith('nodal:')?'Nodal':id.startsWith('sample:')?'Samples':'Classic';
   /* Take one snapshot at the start of a recording. The same layout drives the setup hint, track names and connections, including late arrivals. */
-  function layout(sounds,parts){
-    const w=family(sounds?.waveStarter),k=family(sounds?.keyboard),classic=f=>f==='Classic'||f==='Samples';
+  function layout(sounds,/** @type {string[]} */ parts){
+    const w=family(sounds?.waveStarter),k=family(sounds?.keyboard),classic=(/** @type {string} */ f)=>f==='Classic'||f==='Samples';
     const shared=w===k?w:classic(w)&&classic(k)?'Classic / Samples':'';
     const combined=!!shared&&parts.includes('wave')&&parts.includes('keyboard');
     const psy=parts.includes('psylab');
@@ -122,7 +122,7 @@ const __XenStemRecorder=(()=>{
     setup={mode,roles,parts,tap,withTake:patch.withTake===true||patch.withTake===false?patch.withTake:setup.withTake};emit({setup});return setup;
   }
   const source=()=>{try{return globalThis.__XenLiveStemSource?.get?.()||null}catch{return null}};
-  function ready(ctx){
+  function ready(/** @type {AudioContext} */ ctx){
     let p=moduleByContext.get(ctx);if(p)return p;
     p=(async()=>{
       const code='('+__xenStemsWorkletModule.toString()+')();';
@@ -145,7 +145,7 @@ const __XenStemRecorder=(()=>{
   /* options.extra: ['premaster'] adds the premaster sum as an additional stem (diagnostics / null test only; never sent to the Multitrack). */
   async function start(options={}){
     if(session||state.phase==='recording'||state.phase==='finalizing')throw Error('A stem recording is already running.');
-    const refuse=message=>{emit({phase:'error',message});throw Error(message)};
+    const refuse=(/** @type {string} */ message)=>{emit({phase:'error',message});throw Error(message)};
     const src=source();
     if(!src?.ctx||!src.roleGains)refuse('Start the Live Room audio (Power) before recording stems.');
     const /** @type {AudioContext} */ ctx=src.ctx;if(ctx.state!=='running')refuse('The audio engine is not running.');
@@ -173,7 +173,7 @@ const __XenStemRecorder=(()=>{
       if(extra.includes('presum'))taps.push({id:'presum',name:'Pre-EQ sum (diagnostic)',part:{presum:true},diagnostic:true});
     }
     emit({phase:'starting',ms:0,message:'Preparing stems…',stems:[]});
-    const sinks=[];let node=null;const connected=[];
+    const sinks=[];let /** @type {AudioWorkletNode | null} */ node=null;const connected=[];
     try{
       /* leftovers of a crashed stem recording (never listed as master archives) are removed first */
       try{await __xenLongMasterPCM.purgeStems(0)}catch{}
@@ -197,10 +197,10 @@ const __XenStemRecorder=(()=>{
       }else if(m.kind==='done'){s.done=m;doneResolve(m);if(state.phase==='recording')finish().catch(()=>{})}
       else if(m.kind==='error'){s.error=s.error||Error(m.message);doneResolve(null);if(state.phase==='recording')finish().catch(()=>{})}
     };
-    const link=(/** @type {AudioNode} */ from,/** @type {AudioWorkletNode} */ to,input)=>{from.connect(to,0,input);connected.push({from,to,input})};
+    const link=(/** @type {AudioNode} */ from,/** @type {AudioWorkletNode} */ to,/** @type {number} */ input)=>{from.connect(to,0,input);connected.push({from,to,input})};
     if(mode==='roles')taps.forEach((t,i)=>link(/** @type {AudioNode} */ (t.node),node,i));
     else{
-      const idx=id=>taps.findIndex(t=>t.id===id),kindIdx=new Map();
+      const idx=(/** @type {string} */ id)=>taps.findIndex(t=>t.id===id),kindIdx=new Map();
       for(const t of taps)if(t.part.kind)kindIdx.set(t.part.kind,idx(t.id));
       const restI=idx('rest'),psyI=idx('psylab');
       if(plan.combined)kindIdx.set('keyboard',kindIdx.get('wave'));
@@ -227,7 +227,7 @@ const __XenStemRecorder=(()=>{
   function frameNow(s){return Math.round((s.ctx.currentTime+.02)*s.ctx.sampleRate)}
   /* stop at one sample-exact frame for every stem, write the archives, then (unless keep) send the audible stems to the Multitrack */
   /* hand the audible stems to the Multitrack (one track each), delete the archives, report; shared by the Stems button and "Send to Multitrack" of a take recorded with stems */
-  async function deliver(s,stems,seconds){
+  async function deliver(s,stems,/** @type {number} */ seconds){
     emit({phase:'sending',ms:Math.round(seconds*1000),message:'Sending stems to the Multitrack…',stems:stems.filter(x=>!x.diagnostic).map(x=>({id:x.id,name:x.name,peak:x.peak}))});
     try{
       const inbox=globalThis.__XenMultitrackInbox;if(!inbox)throw Error('Multitrack is not available in this build.');
@@ -277,7 +277,7 @@ const __XenStemRecorder=(()=>{
      the stems (separate tracks) instead of the one stereo file. A new take always drops stems of an earlier one first. */
   let takeLive=false;
   async function discardKept(){const s=lastKept;lastKept=null;if(!s)return;for(const m of s.metas||[]){try{await __xenLongMasterPCM.remove(m.id,m.parts)}catch{}}}
-  function followTake(active){
+  function followTake(/** @type {boolean} */ active){
     if(active===takeLive)return;takeLive=active;
     if(active){void discardKept();if(!setup.withTake)return;if(session||state.phase==='starting'||state.phase==='finalizing'||state.phase==='sending')return;start({keep:true,forTake:true}).catch(()=>{});return}
     if(session&&session.forTake&&(state.phase==='recording'||state.phase==='starting'))finish().catch(()=>{});

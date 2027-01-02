@@ -23,7 +23,7 @@ function __xenAnalysisToolsFactory(){
 }
 /* Offline pitch extraction (harmonic-pitch-skeleton-v1), moved here unchanged from the Forge room. The Forge's "Transform to Carrier" keeps calling it by name. */
 function __audioCarrierAnalysisFactory(tools) {
-  const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
+  const clamp=(/** @type {number} */ v,/** @type {number} */ a,/** @type {number} */ b)=>Math.max(a,Math.min(b,v));
   function analyze({samples,sampleRate,options=/** @type {Record<string, any>} */ ({})},/** @type {(...progress: any[]) => void} */ progress=()=>{}) {
     if(!(samples instanceof Float32Array)||!samples.length||!Number.isFinite(sampleRate)||sampleRate<8000||sampleRate>192000)throw Error('Invalid audio source.');
     const duration=samples.length/sampleRate;
@@ -39,8 +39,8 @@ function __audioCarrierAnalysisFactory(tools) {
     }
     const windowSize=low<55?4096:2048,size=8192,hop=Math.round(rate*.02),half=windowSize>>1;
     const hann=Float64Array.from({length:windowSize},(_,i)=>.5-.5*Math.cos(2*Math.PI*i/(windowSize-1))),re=new Float64Array(size),im=new Float64Array(size),mag=new Float64Array(size/2),frames=[];
-    const gcd=(a,b)=>b?gcd(b,a%b):a;
-    function detect(center){
+    const gcd=(/** @type {number} */ a,/** @type {number} */ b)=>b?gcd(b,a%b):a;
+    function detect(/** @type {number} */ center){
       let mean=0,energy=0,count=0;const radius=Math.round(rate*.02);
       for(let i=Math.max(0,center-radius);i<Math.min(pcm.length,center+radius);i++){mean+=pcm[i];energy+=pcm[i]*pcm[i];count++;}
       if(!count||Math.sqrt(Math.max(0,energy/count-(mean/count)**2))<gate)return [];
@@ -106,7 +106,7 @@ function __audioCarrierAnalysisFactory(tools) {
 function __audioAnalysisFactory(tools,carrier) {
   /* Tempo + tuning + root + scale of an audio region. Built on the pitch lines of the Carrier extraction
      (carrier.analyze) and one onset envelope. Everything is a fit with a chance correction, never a lookup. */
-  const clamp=(v,a,b)=>Math.max(a,Math.min(b,v)),BP=1901.955,NOTE=['C','C♯','D','D♯','E','F','F♯','G','G♯','A','A♯','B'],mod=(x,m)=>((x%m)+m)%m;
+  const clamp=(/** @type {number} */ v,/** @type {number} */ a,/** @type {number} */ b)=>Math.max(a,Math.min(b,v)),BP=1901.955,NOTE=['C','C♯','D','D♯','E','F','F♯','G','G♯','A','A♯','B'],mod=(/** @type {number} */ x,/** @type {number} */ m)=>((x%m)+m)%m;
   const JI5=[0,111.73,203.91,315.64,386.31,498.04,590.22,701.96,813.69,884.36,1017.6,1088.27];
   const JI7=JI5.concat([231.17,266.87,582.51,617.49,933.13,968.83]).sort((a,b)=>a-b);
   const SYSTEMS=/** @type {{ id: string; label: string; n: number; period: number; grid: number[]; just?: boolean }[]} */ ([5,7,12,14,17,19,22,24,31,41,53].map(n=>({id:n+'-EDO',label:n+'-EDO',n,period:1200,grid:Array.from({length:n},(_,i)=>1200*i/n)})))
@@ -119,7 +119,7 @@ function __audioAnalysisFactory(tools,carrier) {
     for(let x=0;x<L;x++){let best=0,bd=1e9;for(let j=0;j<sys.grid.length;j++){const d=Math.abs(mod(x-sys.grid[j]+sys.period/2,sys.period)-sys.period/2);if(d<bd){bd=d;best=j;}}t[x]=best;}
     luts.set(sys.id,t);return t;
   }
-  const dev=(x,sys,j)=>mod(x-sys.grid[j]+sys.period/2,sys.period)-sys.period/2;
+  const dev=(/** @type {number} */ x,sys,j)=>mod(x-sys.grid[j]+sys.period/2,sys.period)-sys.period/2;
   /* ---------- tempo ---------- */
   function tempo(samples,sampleRate,progress){
     const f=Math.max(1,Math.floor(sampleRate/12000)),rate=sampleRate/f,n=Math.floor(samples.length/f),x=new Float32Array(n);
@@ -141,8 +141,8 @@ function __audioAnalysisFactory(tools,carrier) {
     for(let i=0;i<frames;i++)ar[i]=env[i]-mean;
     tools.fft(ar,ai);for(let i=0;i<size;i++){ar[i]=ar[i]*ar[i]+ai[i]*ai[i];ai[i]=0;}tools.fft(ar,ai,true);
     const ac=new Float64Array(Math.floor(fe*5)+2);for(let l=0;l<ac.length;l++)ac[l]=ar[l]/ar[0]*frames/Math.max(1,frames-l);
-    const at=p=>{const i=Math.floor(p),fr=p-i;return i+1<ac.length?ac[i]*(1-fr)+ac[i+1]*fr:0;};
-    const WK=[1,.75,.55,.4],WS=WK.reduce((a,b)=>a+b,0),raw=b=>{const L=60*fe/b;let s=0;for(let k=0;k<4;k++)s+=WK[k]*at(L*(k+1));return Math.max(0,s/WS);};
+    const at=(/** @type {number} */ p)=>{const i=Math.floor(p),fr=p-i;return i+1<ac.length?ac[i]*(1-fr)+ac[i+1]*fr:0;};
+    const WK=[1,.75,.55,.4],WS=WK.reduce((a,b)=>a+b,0),raw=(/** @type {number} */ b)=>{const L=60*fe/b;let s=0;for(let k=0;k<4;k++)s+=WK[k]*at(L*(k+1));return Math.max(0,s/WS);};
     const grid=[];for(let b=45;b<=230;b+=.25)grid.push({b,s:raw(b),p:raw(b)*Math.exp(-.5*(Math.log2(b/110)/.9)**2)});
     let top=grid[0];for(const g of grid)if(g.p>top.p)top=g;
     let best=top.b,bs=top.s;for(let b=top.b-1.5;b<=top.b+1.5;b+=.05){const s=raw(b);if(s>bs){bs=s;best=b;}}
@@ -154,8 +154,8 @@ function __audioAnalysisFactory(tools,carrier) {
   /* ---------- tuning / root / scale ---------- */
   const tolOf=sys=>sys.just?9:Math.min(14,sys.period/sys.n*.25);
   function fold(obs,period){const L=Math.ceil(period),H=new Float64Array(L);for(const o of obs)H[Math.round(mod(o.c,period))%L]+=o.w;return H;}
-  function smooth(/** @type {Float64Array} */ H,tol){const L=H.length,t=Math.max(1,Math.floor(tol)),K=new Float64Array(L);for(let i=0;i<L;i++){let s=0;for(let d=-t;d<=t;d++)s+=H[(i+d+L)%L]*(1-Math.abs(d)/(t+1));K[i]=s;}return K;}
-  function fitSystems(obs,total){
+  function smooth(/** @type {Float64Array} */ H,/** @type {number} */ tol){const L=H.length,t=Math.max(1,Math.floor(tol)),K=new Float64Array(L);for(let i=0;i<L;i++){let s=0;for(let d=-t;d<=t;d++)s+=H[(i+d+L)%L]*(1-Math.abs(d)/(t+1));K[i]=s;}return K;}
+  function fitSystems(obs,/** @type {number} */ total){
     const folded=new Map(),kernels=new Map(),out=[];
     for(const sys of /** @type {any[]} */ (SYSTEMS)){
       const tol=tolOf(sys),t=Math.max(1,Math.floor(tol));let H=folded.get(sys.period);if(!H){H=fold(obs,sys.period);folded.set(sys.period,H);}
@@ -167,7 +167,7 @@ function __audioAnalysisFactory(tools,carrier) {
     }
     return out.sort((a,b)=>b.score-a.score);
   }
-  function refine(obs,sys,offset){ // mean deviation of the observations that sit near a grid step
+  function refine(obs,sys,/** @type {number} */ offset){ // mean deviation of the observations that sit near a grid step
     const t=lut(sys),L=t.length,tol=tolOf(sys),span=sys.just?sys.period:sys.period/sys.n;let s=0,c=0;
     for(const o of obs){const x=mod(Math.round(o.c-offset),L),d=dev(o.c-offset,sys,t[x]);if(Math.abs(d)<=tol){s+=d*o.w;c+=o.w;}}
     return mod(c?offset+s/c:offset,span);
@@ -179,7 +179,7 @@ function __audioAnalysisFactory(tools,carrier) {
     const list=[];for(const s of SCALES){const set=[...new Set(s.semis.map(v=>Math.round(v*sys.n/12)%sys.n))];if(set.length===s.semis.length)list.push({name:s.name,set});}
     return {n:sys.n,cls:j=>j,list};
   }
-  function hist(obs,sys,offset,tpl){
+  function hist(obs,sys,/** @type {number} */ offset,tpl){
     const t=lut(sys),L=t.length,D=new Float64Array(tpl.n),B=new Float64Array(tpl.n);let d=0,b=0;
     for(const o of obs){const k=tpl.cls(t[mod(Math.round(o.c-offset),L)]);D[k]+=o.w;d+=o.w;if(o.b){B[k]+=o.w;b+=o.w;}}
     for(let k=0;k<tpl.n;k++){D[k]/=d||1;B[k]/=b||1;}
@@ -193,11 +193,11 @@ function __audioAnalysisFactory(tools,carrier) {
     }
     return res.sort((x,y)=>y.score-x.score);
   }
-  function describe(rootCents){
+  function describe(/** @type {number} */ rootCents){
     const n=Math.round(rootCents/100),midi=69+n,d=rootCents-100*n,exact=Math.abs(d)<1.5;
     return {name:NOTE[mod(midi,12)]+(Math.floor(midi/12)-1),approx:!exact,cents:Math.round(d*10)/10};
   }
-  const r2=v=>Math.round(v*100)/100,sameFamily=(a,b)=>a.period===b.period&&!a.just&&!b.just&&(a.n%b.n===0||b.n%a.n===0);
+  const r2=(/** @type {number} */ v)=>Math.round(v*100)/100,sameFamily=(a,b)=>a.period===b.period&&!a.just&&!b.just&&(a.n%b.n===0||b.n%a.n===0);
   function infer(obs){
     if(obs.length<40)return null;
     let total=0;for(const o of obs)total+=o.w;
@@ -207,9 +207,9 @@ function __audioAnalysisFactory(tools,carrier) {
     for(const f of fits.slice(1)){if(tuning.length>=3||f.score<Math.max(.3,best.score-.25))break;if(!sameFamily(f.sys,sys))tuning.push({id:f.sys.id,label:f.sys.label,fit:r2(clamp(f.score,0,1))});}
     const tpl=templates(sys),{D,B}=hist(obs,sys,offset,tpl),ranked=tpl.list.length?pickScale(D,B,tpl):[],top=ranked[0],named=top&&top.inside>=.8;
     const mix=Array.from(D,(d,k)=>d+.5*B[k]),rootDegree=named?top.root:mix.indexOf(Math.max(...mix));
-    const centsOf=r=>mod(offset+(sys.just?JI5[r]:sys.period*r/sys.n),sys.period);
+    const centsOf=(/** @type {number} */ r)=>mod(offset+(sys.just?JI5[r]:sys.period*r/sys.n),sys.period);
     const low=(obs.some(o=>o.b)?obs.filter(o=>o.b):obs).map(o=>o.c).sort((a,b)=>a-b),ref=low[Math.floor(low.length*.25)];
-    const hzOf=r=>{const c=centsOf(r),k=Math.round((ref-c)/sys.period);return {c:c+k*sys.period,hz:Math.round(440*2**((c+k*sys.period)/1200)*100)/100};};
+    const hzOf=(/** @type {number} */ r)=>{const c=centsOf(r),k=Math.round((ref-c)/sys.period);return {c:c+k*sys.period,hz:Math.round(440*2**((c+k*sys.period)/1200)*100)/100};};
     const rootAt=hzOf(rootDegree);let scale=null,confidence=r2(clamp(Math.max(...D)*.5,0,.5));
     if(top){
       const other=ranked.find(r=>r.root!==top.root||r.set.join()!==top.set.join()),gapS=top.score-(other?other.score:0),alts=[];
@@ -221,13 +221,13 @@ function __audioAnalysisFactory(tools,carrier) {
     return {tuning,offsetCents:Math.round(offset*10)/10,concertA:sys.id==='12-EDO'?r2(440*2**((offset>50?offset-100:offset)/1200)):null,
       root:{hz:rootAt.hz,...describe(rootAt.c),confidence},scale,degrees:used.sort((a,b)=>a-b),degreeCount:tpl.n,observations:obs.length};
   }
-  function sections(obs,duration){
+  function sections(obs,/** @type {number} */ duration){
     /* key / tuning changes: the folded pitch histograms of 10 s before and after each 5 s block edge are compared (cosine);
        edges where they part clearly become section borders, every section is then analysed on its own. */
     const B=5,nb=Math.ceil(duration/B),V=Array.from({length:nb},()=>new Float64Array(1200));
     for(const o of obs){const b=Math.min(nb-1,Math.floor(o.t/B));V[b][Math.round(mod(o.c,1200))%1200]+=o.w;}
     const sm=V.map(h=>smooth(h,7)),pair=(/** @type {Float64Array} */ a,/** @type {Float64Array} */ b)=>{let dot=0,x=0,y=0;for(let i=0;i<1200;i++){dot+=a[i]*b[i];x+=a[i]*a[i];y+=b[i]*b[i];}return x&&y?dot/Math.sqrt(x*y):null;};
-    const sum=(from,to)=>{const h=new Float64Array(1200);for(let b=from;b<to;b++)for(let i=0;i<1200;i++)h[i]+=sm[b][i];return h;};
+    const sum=(/** @type {number} */ from,/** @type {number} */ to)=>{const h=new Float64Array(1200);for(let b=from;b<to;b++)for(let i=0;i<1200;i++)h[i]+=sm[b][i];return h;};
     const cand=[];for(let j=2;j<=nb-2;j++){const c=pair(sum(j-2,j),sum(j,j+2));if(c!==null&&1-c>.3)cand.push({j,d:1-c});}
     cand.sort((a,b)=>b.d-a.d);const cuts=[];for(const c of cand)if(cuts.every(x=>Math.abs(x-c.j)>=3))cuts.push(c.j);
     cuts.sort((a,b)=>a-b);const edges=[0].concat(cuts.map(j=>j*B),[duration]),parts=[];

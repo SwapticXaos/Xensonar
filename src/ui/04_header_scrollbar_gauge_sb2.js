@@ -3,7 +3,7 @@
    Runs before React mounts, and recalibrates on viewport/zoom resize only.
    It never changes body overflow or scrollbar ownership. */
 (function () {
-  var root=document.documentElement, previous=null;
+  var root=document.documentElement, /** @type {number | null} */ previous=null;
   function measureNativeScrollbar() {
     if (!document.body) return;
     var box=document.createElement('div');

@@ -50,12 +50,12 @@ function __ForgeTransportRack(e){
     oze({machineId:item.id,targetId:'root-follow-export'})?.rootFollowMembershipConfig==='artifact-config'),[]);
  P.useEffect(()=>{
    if(!sendFlyout)return;
-   const outside=event=>{if(!quickSendBusy&&!event.target?.closest?.('[data-forge-quick-send-panel], [data-forge-quick-send-trigger]'))setSendFlyout(null)};
-   const key=event=>{if(event.key==='Escape'&&!quickSendBusy){setSendFlyout(null);event.stopPropagation()}};
+   const outside=(/** @type {PointerEvent} */ event)=>{if(!quickSendBusy&&!event.target?.closest?.('[data-forge-quick-send-panel], [data-forge-quick-send-trigger]'))setSendFlyout(null)};
+   const key=(/** @type {KeyboardEvent} */ event)=>{if(event.key==='Escape'&&!quickSendBusy){setSendFlyout(null);event.stopPropagation()}};
    document.addEventListener('pointerdown',outside);document.addEventListener('keydown',key,true);
    return()=>{document.removeEventListener('pointerdown',outside);document.removeEventListener('keydown',key,true)};
  },[sendFlyout,quickSendBusy]);
- const showQuickSend=(id,event)=>{
+ const showQuickSend=(/** @type {string} */ id,/** @type {import('../ts/runtime/react').UiMouseEvent<HTMLButtonElement>} */ event)=>{
    if(busy||quickSendBusy)return;
    if(id==='root'){const selected=pe.getState()?.carrierIntegralSelection?.machineId;
      if(oze({machineId:selected,targetId:'root-follow-export'})?.rootFollowMembershipConfig==='artifact-config')setRootMachine(selected);}
@@ -64,7 +64,7 @@ function __ForgeTransportRack(e){
    const top=r.bottom+258>window.innerHeight?Math.max(10,r.top-268):r.bottom+6;
    setQuickSendFeedback(null);setSendFlyout(old=>old?.id===id?null:{id,left,top,width});
  };
- const quickSend=async(kind,mode)=>{
+ const quickSend=async(/** @type {string} */ kind,/** @type {string} */ mode)=>{
    if(busy||quickSendBusy)return;
    const routeLabel=kind==='root'?(mode==='structured'?'Structured Carrier · '+Mze(rootMachine):'Raw Audio'):
      ({scattered:'Scattered', 'last-hearing':'Fretless Field',monotone:'Monotone',grained:'Raw Audio'}[mode]||mode);
@@ -155,7 +155,7 @@ function __ForgeTransportRack(e){
      h('span',null,...'AUDIO'.split('').map(ch=>h('span',null,ch)))),
    h('svg',{'aria-hidden':true,className:'xen-vertical-import-arrow',viewBox:'0 0 44 23'},
      h('path',{d:'M2 2 H42 L22 21 Z',fill:'currentColor'})));
- const destination=id=>h('button',{
+ const destination=(/** @type {string} */ id)=>h('button',{
    type:'button','data-f318-export-target':id,'data-forge-navigator-route-active':navigatorSelection?'true':'false',disabled:busy,
    'data-forge-quick-send-trigger':id==='pink'?id:undefined,
    'aria-haspopup':id==='pink'?'dialog':undefined,

@@ -82,7 +82,7 @@ function nxe(/** @type {import('../ts/live/waveStarterVoice').CongestionInput} *
 function rxe(/** @type {import('../ts/live/waveStarterVoice').CongestionInput} */ input) {
   return __XenTs_waveStarterAttackMath.buildCongestionDecision(input);
 }
-function axe(/** @type {import('../ts/live/waveStarterVoice').CongestionState} */ nextState, nowMs) {
+function axe(/** @type {import('../ts/live/waveStarterVoice').CongestionState} */ nextState, /** @type {number} */ nowMs) {
   __XenTs_waveStarterAttackMath.transitionCongestionBrakeState(
     __xenCongestionTracker,
     nextState,
@@ -120,8 +120,8 @@ function sxe() {
   return report;
 }
 const yq = "__XENSONAR_WAVE_STARTER_WORKLET_INSTRUMENT_ENGINE_SKELETON__";
-let Sq = null,
-  qI = null,
+let /** @type {import('../ts/live/waveStarterVoice').EngineSubmission | null} */ Sq = null,
+  /** @type {number | null} */ qI = null,
   vq = 0,
   Aq = 0,
   xq = 0,
@@ -196,7 +196,7 @@ function gxe() {
   return cached && typeof cached == "object" ? cached : null;
 }
 const Iq = "__XENSONAR_WAVE_STARTER_PROCESSOR_RUNTIME_PRESSURE_FEEDBACK__";
-let QI = null;
+let /** @type {import('../ts/live/waveStarterAttackMath').ProcessorRuntimePressureReport | null} */ QI = null;
 function bxe(score) {
   return __XenTs_waveStarterAttackMath.classifyProcessorPressureState(score);
 }
@@ -221,7 +221,7 @@ function Axe(report) {
   return report ? clampUnit(report.processorPressureScore) : 0;
 }
 const Eq = "__XENSONAR_WAVE_STARTER_WORKLET_PROCESSOR_RUNTIME_OWNERSHIP__";
-let UI = null;
+let /** @type {import('../ts/live/waveStarterAttackMath').ProcessorRuntimeOwnershipReport | null} */ UI = null;
 function xxe(/** @type {{ pilotSnapshot: import('../ts/runtime/waveStarterReport').WaveStarterReport | null; lastResult: import('../ts/live/waveStarterVoice').PoolResult | null }} */ input) {
   const pressure = Sxe(input.pilotSnapshot ?? null);
   return __XenTs_waveStarterAttackMath.buildProcessorRuntimeOwnershipReport(
@@ -243,8 +243,8 @@ function Mxe() {
   return cached && typeof cached == "object" ? cached : UI;
 }
 const wxe = "__XENSONAR_WAVE_STARTER_WORKLET_VOICE_POOL_RUNTIME__";
-let Fq = null,
-  KI = null,
+let /** @type {import('../ts/live/waveStarterVoice').PoolResult | null} */ Fq = null,
+  /** @type {number | null} */ KI = null,
   Tq = 0,
   Lq = 0,
   Bq = 0,
@@ -445,7 +445,7 @@ function Cxe(/** @type {import('../ts/live/waveStarterVoice').PoolRequest} */ re
 function kxe(/** @type {Xen.WaveAttackOptions | null | undefined} */ options) {
   return __XenTs_waveStarterAttackMath.hasWorkletBridgeOptions(options);
 }
-function Pxe(/** @type {Xen.WaveAttack} */ e, t, n, when) {
+function Pxe(/** @type {Xen.WaveAttack} */ e, /** @type {number} */ t, n, when) {
   const allocate = () => {
     const r = e.beginTransientEvent("wave", 1, t);
     return r ? NF(e.transientRuntime, r, 1, n) : null;
@@ -455,7 +455,7 @@ function Pxe(/** @type {Xen.WaveAttack} */ e, t, n, when) {
     : allocate();
 } // LIVEPERF02: request every intended component before the unchanged pressure gates.
 // Swell and Direct overtones are voices of this attack, not optional bookkeeping.
-function __xenWaveCompositeDemand(preset, /** @type {import('../ts/live/waveStarterVoice').WaveSound} */ sound, swellBlend) {
+function __xenWaveCompositeDemand(/** @type {string} */ preset, /** @type {import('../ts/live/waveStarterVoice').WaveSound} */ sound, /** @type {number} */ swellBlend) {
   let overtones = 0;
   if (
     sound.waveOvertonesEnabled &&
@@ -666,8 +666,8 @@ const Vq = "__XENSONAR_WAVE_STARTER_GESTURE_LOOP_WORKLET_BRIDGE__",
   Wq = { wellenstart: 0, klaviatur: 0 };
 let qq = 0,
   Qq = 0,
-  tx = null,
-  $I = null;
+  /** @type {import('../ts/live/waveStarterVoice').GestureLoopDecision | null} */ tx = null,
+  /** @type {number | null} */ $I = null;
 function Dxe(/** @type {import('../ts/live/holdGesture').HoldLane} */ lane) {
   return __XenTs_waveStarterAttackMath.resolveHoldGestureSourceIntent(lane);
 }
@@ -720,7 +720,7 @@ function jxe() {
 }
 const Gxe = "__XENSONAR_WAVE_STARTER_HOLD_PATH_FORENSICS__",
   Hxe = "__xensonarReadWaveStarterHoldPathForensics";
-function Vxe(userAgent) {
+function Vxe(/** @type {string} */ userAgent) {
   return __XenTs_waveStarterAttackMath.classifyBrowserFamily(userAgent);
 }
 function Wxe(/** @type {Xen.HoldGesture} */ gesture, nowMs) {
@@ -795,7 +795,7 @@ function op(/** @type {import('../ts/live/waveStarterVoice').HoldForensics} */ e
 }
 const $q = (e) => Qp(e.target) || ng(e.target) || kSe(e.target),
   Kxe = (e, t) => $q(e) || !!t,
-  XI = (e, t, n) =>
+  XI = (e, t, /** @type {boolean} */ n) =>
     t === "ArrowLeft"
       ? ((e.left = n), !0)
       : t === "ArrowRight"
@@ -934,7 +934,7 @@ function __xenDirectSynthNote(keyboard, hz, sound, volume, /** @type {{ x: numbe
     const ok = __XenPsyLab.start("wave", "mouse", sound, hz, vel, macro);
     if (ok) {
       __XenPsyLab.glide("wave", "mouse", hz, "cursor");
-      const end = (event) => {
+      const end = (/** @type {MouseEvent | FocusEvent} */ event) => {
         window.removeEventListener("mouseup", end, true);
         window.removeEventListener("blur", end);
         __XenPsyLab.stop("wave", "mouse", false, event.type === "mouseup");
@@ -948,7 +948,7 @@ function __xenDirectSynthNote(keyboard, hz, sound, volume, /** @type {{ x: numbe
   if (ok) setTimeout(() => __XenPsyLab.stop("wave", keyId), __XEN_PSYLAB_GATE_MS);
   return ok;
 }
-function __xenThunderLane(/** @type {Xen.LiveParams} */ p, lane) {
+function __xenThunderLane(/** @type {Xen.LiveParams} */ p, /** @type {string} */ lane) {
   const snd = lane === "klaviatur" ? p?.keyboardHoldSoundPreset : p?.waveStarterHoldSoundPreset;
   if (typeof __XenSynthRegistry !== "undefined" && !__XenSynthRegistry.supportsHold(snd))
     return false;
@@ -973,7 +973,7 @@ function Jxe(/** @type {Xen.Props<'nexusParamsRef' | 'nexusRefs'>} */ {
 }) {
   const f = P.useRef(Bie());
   i.__f35640HoldState = f;
-  const thunderOn = (lane) =>
+  const thunderOn = (/** @type {string=} */ lane) =>
     lane
       ? __xenThunderLane(o.current, lane)
       : __xenThunderLane(o.current, "wellenstart") || __xenThunderLane(o.current, "klaviatur");
@@ -1003,13 +1003,13 @@ function Jxe(/** @type {Xen.Props<'nexusParamsRef' | 'nexusRefs'>} */ {
       g?.hpp
         ? g.hpp.slots
         : M4(o.current.keyboardHoldSegments, o.current.keyboardHoldCustomSegments, 24),
-    R = (T, _ = 1) => {
+    R = (/** @type {number} */ T, _ = 1) => {
       const G = typeof T == "number" ? T : Number(T);
       return Math.max(0.125, Math.min(16, Number.isFinite(G) ? G : _));
     },
     k = () => R(o.current.waveStarterHoldReferenceBars, 1),
     I = (g) => (g?.hpp ? g.hpp.bars : R(o.current.keyboardHoldReferenceBars, 1)),
-    E = (T, g) => {
+    E = (/** @type {string | import('../ts/live/holdGesture').HoldLane} */ T, g) => {
       if (g?.hpp) return g.hpp.steps;
       const _ = T === "klaviatur" ? w() : v();
       return l0(
@@ -1019,7 +1019,7 @@ function Jxe(/** @type {Xen.Props<'nexusParamsRef' | 'nexusRefs'>} */ {
         _
       );
     },
-    H = (T, g) =>
+    H = (/** @type {string | import('../ts/live/holdGesture').HoldLane} */ T, /** @type {Xen.HoldGesture=} */ g) =>
       g?.hpp
         ? g.hpp.pitchState
         : __xenHoldPitchState(
@@ -1027,28 +1027,28 @@ function Jxe(/** @type {Xen.Props<'nexusParamsRef' | 'nexusRefs'>} */ {
               ? o.current.keyboardHoldPitchCents
               : o.current.waveStarterHoldPitchCents
           ),
-    V = (T, g) =>
+    V = (/** @type {string | import('../ts/live/holdGesture').HoldLane} */ T, /** @type {Xen.HoldGesture=} */ g) =>
       g?.hpp
         ? g.hpp.volumes
         : T === "klaviatur"
           ? o.current.keyboardHoldSlotVolumes
           : o.current.waveStarterHoldSlotVolumes,
-    U = (T, g) =>
+    U = (/** @type {string | import('../ts/live/holdGesture').HoldLane} */ T, g) =>
       g?.hpp
         ? g.hpp.micro
         : T === "klaviatur"
           ? o.current.keyboardHoldMicrotiming
           : o.current.waveStarterHoldMicrotiming,
-    X = (T, g) => __xenHoldExpressive(V(T, g), U(T, g)) && !String(F(T)).startsWith("nodal:"),
-    nativeX = (T, g) => __xenHoldExpressive(V(T, g), U(T, g)) && String(F(T)).startsWith("nodal:"),
-    F = (T) => {
+    X = (/** @type {string | import('../ts/live/holdGesture').HoldLane} */ T, /** @type {Xen.HoldGesture=} */ g) => __xenHoldExpressive(V(T, g), U(T, g)) && !String(F(T)).startsWith("nodal:"),
+    nativeX = (/** @type {string | import('../ts/live/holdGesture').HoldLane} */ T, /** @type {Xen.HoldGesture=} */ g) => __xenHoldExpressive(V(T, g), U(T, g)) && String(F(T)).startsWith("nodal:"),
+    F = (/** @type {string | import('../ts/live/holdGesture').HoldLane} */ T) => {
       const _ =
         T === "klaviatur"
           ? o.current.keyboardHoldSoundPreset
           : o.current.waveStarterHoldSoundPreset;
       return typeof _ == "string" && _ ? _ : l;
     },
-    primeMutedNodal = (lane, key, gesture, hz) => {
+    primeMutedNodal = (/** @type {string} */ lane, /** @type {string} */ key, /** @type {Xen.HoldGesture} */ gesture, hz) => {
       const ctx = n.current ?? t;
       if (
         !ctx ||
@@ -1243,7 +1243,7 @@ function Jxe(/** @type {Xen.Props<'nexusParamsRef' | 'nexusRefs'>} */ {
     const hidden = () => {
       if (document.hidden) stop();
     };
-    const escape = (event) => {
+    const escape = (/** @type {KeyboardEvent} */ event) => {
       if (event.key === "Escape") stop();
     };
     window.addEventListener("blur", stop);
@@ -1517,7 +1517,7 @@ function Jxe(/** @type {Xen.Props<'nexusParamsRef' | 'nexusRefs'>} */ {
       shouldEmitKeyboardHoldWavePreview: B,
       releaseWaveStarterHoldGestureForKey: O,
       resolveKeyboardWaveStarterSoundPreset: () => F("klaviatur"),
-      resolveNodalInitialHoldIdentity: (lane, key) => {
+      resolveNodalInitialHoldIdentity: (/** @type {string} */ lane, /** @type {string} */ key) => {
         if (!thunderOn(lane)) return {};
         const gesture = f.current.gestures[lane]?.[key];
         if (gesture?.hpm02Expressive || o.current.thunderTiming === "loose")
@@ -1559,7 +1559,7 @@ function Jxe(/** @type {Xen.Props<'nexusParamsRef' | 'nexusRefs'>} */ {
 }
 /** @type {WeakMap<BaseAudioContext, import('../ts/live/scheduledTone').EntrophonWaveStarts>} */
 const F8 = new WeakMap();
-function Zxe(e) {
+function Zxe(/** @type {AudioContext} */ e) {
   let t = F8.get(e);
   return (
     t || ((t = { activeEntrophonWaveVoiceCost: 0, recentEntrophonWaveStarts: [] }), F8.set(e, t)),
@@ -1580,7 +1580,7 @@ function aMe(/** @type {import('../ts/live/scheduledTone').EntrophonWaveStarts} 
 function e9(/** @type {import('../ts/live/scheduledTone').EntrophonWaveStarts} */ state, nowMs, windowMs) {
   return __XenTs_waveStarterAttackMath.countRecentEntrophonWaveStarts(state, nowMs, windowMs);
 }
-function oMe(/** @type {import('../ts/live/scheduledTone').EntrophonWaveStarts} */ state, nowMs) {
+function oMe(/** @type {import('../ts/live/scheduledTone').EntrophonWaveStarts} */ state, /** @type {number} */ nowMs) {
   return __XenTs_waveStarterAttackMath.computeEntrophonWavePressure(state, nowMs);
 }
 function iMe(/** @type {{ state: import('../ts/live/scheduledTone').EntrophonWaveStarts; cost: number; nowMs?: number }} */ input) {
@@ -1593,10 +1593,10 @@ function iMe(/** @type {{ state: import('../ts/live/scheduledTone').EntrophonWav
 function sMe(/** @type {{ state: import('../ts/live/scheduledTone').EntrophonWaveStarts; pressure: number; prominence: number; offsetSec: number; nowMs: number }} */ input) {
   return __XenTs_waveStarterAttackMath.shouldDropEntrophonPartial(input);
 }
-function lMe(pressure) {
+function lMe(/** @type {number} */ pressure) {
   return __XenTs_waveStarterAttackMath.resolveEntrophonWaveGainScale(pressure);
 }
-function cMe(/** @type {import('../ts/live/scheduledTone').EntrophonSound} */ sound, pressure) {
+function cMe(/** @type {import('../ts/live/scheduledTone').EntrophonSound} */ sound, /** @type {number} */ pressure) {
   return __XenTs_waveStarterAttackMath.planEntrophonVoiceUnderPressure(sound, pressure);
 }
 function uMe(input) {
@@ -1637,7 +1637,7 @@ class t9 {
     out[$s.TONE_COUNT] = toneCount >>> 0;
     out[$s.EVENT_ID] = eventId >>> 0;
   }
-  writeTone(index, freqHz, gain, cutoffHz, resonance, delayFrames, durationFrames, waveform) {
+  writeTone(/** @type {number} */ index, freqHz, gain, cutoffHz, resonance, delayFrames, durationFrames, waveform) {
     const count = this.u32[$s.TONE_COUNT] >>> 0;
     if (!Number.isInteger(index) || index < 0 || index >= count) throw new RangeError("tone index");
     const base = $s.TONES + index * pMe;
@@ -1695,7 +1695,7 @@ class xMe {
     return __XenTs_waveStarterAttackMath.encodeEntrophonBinaryRecord(this.u32, this.f32, record);
   }
 }
-function MMe(e) {
+/** @param {AudioContext} e */ function MMe(e) {
   const t = typeof SharedArrayBuffer < "u",
     n = globalThis.crossOriginIsolated === !0,
     r = !!(
@@ -1749,7 +1749,7 @@ class wMe {
   }
 }
 class n9 {
-  static getStorageForCapacity(t, /** @type {Uint32ArrayConstructor} */ n) {
+  static getStorageForCapacity(/** @type {number} */ t, /** @type {Uint32ArrayConstructor} */ n) {
     if (!n.BYTES_PER_ELEMENT) throw TypeError("Pass in an ArrayBuffer subclass");
     const r = 8 + (t + 1) * n.BYTES_PER_ELEMENT;
     return new SharedArrayBuffer(r);
@@ -1773,7 +1773,7 @@ class n9 {
   type() {
     return this._type.name;
   }
-  push(t, n, r = 0) {
+  push(t, /** @type {number} */ n, r = 0) {
     const a = Atomics.load(this.read_ptr, 0),
       o = Atomics.load(this.write_ptr, 0);
     if ((o + 1) % this._storage_capacity() === a) return 0;
@@ -1852,16 +1852,16 @@ class n9 {
   available_write() {
     return this.availableWrite();
   }
-  _available_read(t, n) {
+  _available_read(/** @type {number} */ t, /** @type {number} */ n) {
     return (n + this._storage_capacity() - t) % this._storage_capacity();
   }
-  _available_write(t, n) {
+  _available_write(/** @type {number} */ t, /** @type {number} */ n) {
     return this.capacity() - this._available_read(t, n);
   }
   _storage_capacity() {
     return this._capacity;
   }
-  _copy(t, n, /** @type {Uint32Array} */ r, a, o) {
+  _copy(/** @type {Uint32Array} */ t, /** @type {number} */ n, /** @type {Uint32Array} */ r, /** @type {number} */ a, /** @type {number} */ o) {
     if (!o) return;
     if (n === 0 && a + t.length <= this._storage_capacity() && t.length === o) {
       r.set(t, a);
@@ -1890,7 +1890,7 @@ class n9 {
   }
 }
 class RMe {
-  constructor(t, n) {
+  constructor(/** @type {n9} */ t, /** @type {number} */ n) {
     if (((this.ring = t), (this.wordsPerRecord = n), t.type() !== "Uint32Array"))
       throw new TypeError("Uint32Array ring required");
   }
@@ -1941,22 +1941,22 @@ const PMe = 256,
   IMe = 384,
   nk = 28,
   EMe = 32;
-function TMe(e, t) {
+function TMe(/** @type {number} */ e, /** @type {number} */ t) {
   return Math.max(1, Math.floor(((e === 1 ? IMe : PMe) * 48e3) / t));
 }
-function LMe(e) {
+function LMe(/** @type {Uint32Array} */ e) {
   if (typeof __XenClassicSynth !== "undefined") return __XenClassicSynth.recordUnits(e);
   if ((e[0] & 255) === 3) return e[5] === 1 ? 4 : 2;
   return (e[0] & 255) === 1
     ? e[$s.TONE_COUNT] * 2
     : 6 + 2 * (e[gn.BASE_COUNT] + e[gn.COLOR_COUNT]) + (e[gn.DELAY_FRAMES] ? 4 : 0);
 }
-function BMe(e) {
+function BMe(/** @type {Uint32Array} */ e) {
   return (e[0] & 255) === 1 ? e[$s.TONE_COUNT] : 1;
 } // Shared by host and processor; 64 fixed slots, two occupancy words.
 // Physical slot IDs and lowest-free-slot allocation remain unchanged.
 class DMe {
-  constructor(unitLimit, voiceLimit) {
+  constructor(/** @type {number} */ unitLimit, /** @type {number} */ voiceLimit) {
     this.unitLimit = unitLimit;
     this.voiceLimit = voiceLimit;
     this.tokens = new Uint32Array(64);
@@ -1971,7 +1971,7 @@ class DMe {
     this.activeLo = 0;
     this.activeHi = 0;
   }
-  find(token) {
+  /** @param {number} token */ find(token) {
     for (let word = 0; word < 2; word++) {
       let mask = word === 0 ? this.activeLo : this.activeHi;
       while (mask) {
@@ -2012,7 +2012,7 @@ class DMe {
     this.count++;
     return slot;
   }
-  reduce(slot, units, voices) {
+  reduce(/** @type {number} */ slot, /** @type {number} */ units, /** @type {number} */ voices) {
     if (!this.states[slot] || units > this.units[slot] || voices > this.voices[slot]) return false;
     this.usedUnits -= this.units[slot] - units;
     this.usedVoices -= this.voices[slot] - voices;
@@ -2020,7 +2020,7 @@ class DMe {
     this.voices[slot] = voices;
     return true;
   }
-  release(slot) {
+  release(/** @type {number} */ slot) {
     if (slot < 0 || !this.states[slot]) return;
     this.usedUnits -= this.units[slot];
     this.usedVoices -= this.voices[slot];
@@ -2260,7 +2260,7 @@ class r9 {
     const n = this.reservations.find(t);
     return n < 0 ? NaN : this.reservations.frames[n];
   }
-  cancelUnsubmitted(t) {
+  cancelUnsubmitted(/** @type {number} */ t) {
     const n = this.reservations.find(t);
     n >= 0 &&
       this.reservations.states[n] === 1 &&
@@ -2279,7 +2279,7 @@ class r9 {
     }
     this.finishCallbacks[r] = n;
   }
-  releaseReservation(t, n) {
+  releaseReservation(/** @type {number} */ t, n) {
     if (t < 0 || !this.reservations.states[t]) return;
     this.releases.add(n);
     const r = this.finishCallbacks[t];
@@ -2291,7 +2291,7 @@ class r9 {
       this.finishCallbackFailures++;
     }
   }
-  acceptSession(t, n) {
+  acceptSession(/** @type {number} */ t, /** @type {boolean} */ n) {
     const revision = ++this.sessionTransitionSeq;
     if (
       (this.sessionStateMessages++,
@@ -2377,7 +2377,7 @@ class r9 {
             this.releaseReservation(this.reservations.find(t.token), sy.Rejection)));
     }
   }
-  observeRecordEnd(token, epoch, kernelAcceptedTotal, startedTotal) {
+  observeRecordEnd(/** @type {number} */ token, epoch, kernelAcceptedTotal, /** @type {number} */ startedTotal) {
     if (epoch !== this.epochValue) {
       this.endedIgnoredEpochMismatch++;
       return;
@@ -2441,7 +2441,7 @@ class r9 {
     let i = !1;
     const s = new Promise((c) => {
       let d = !1;
-      const p = (b) => {
+      const p = (/** @type {boolean} */ b) => {
           d || ((d = !0), clearTimeout(f), c(b));
         },
         f = window.setTimeout(() => {

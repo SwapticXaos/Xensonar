@@ -37,7 +37,7 @@ function __xenClampDockOffset(/** @type {Record<string, any>} */ {
       : Math.max(minLeftEdge, safeVw - Math.min(baseRect.width, 96));
   const minDx = minLeftEdge - baseRect.left;
   const maxDx = maxLeftEdge - baseRect.left;
-  let minDy, maxDy;
+  let /** @type {number} */ minDy, /** @type {number} */ maxDy;
   if (isFixed) {
     minDy = 8 - baseRect.top;
     maxDy = Math.max(minDy, safeVh - 84 - baseRect.top);
@@ -152,7 +152,7 @@ function __xenUseDraggableDock({
     };
   }, [dockRef, getMeasureEl]);
   const clampDragOffset = P.useCallback(
-    (dx, dy, baseRect, isFixed = false, mode = "drag") => {
+    (/** @type {number} */ dx, /** @type {number} */ dy, baseRect, isFixed = false, mode = "drag") => {
       const vw =
         typeof document !== "undefined"
           ? document.documentElement?.clientWidth || window.innerWidth
@@ -294,8 +294,8 @@ function __xenUseDraggableDock({
         });
     });
     window.addEventListener("resize", schedule);
-    let mo = null,
-      ro = null;
+    let /** @type {MutationObserver | null} */ mo = null,
+      /** @type {ResizeObserver | null} */ ro = null;
     try {
       if (typeof MutationObserver !== "undefined" && document.documentElement) {
         mo = new MutationObserver(schedule);
@@ -597,7 +597,7 @@ function __QuickDock({ params = /** @type {Record<string, any>} */ ({}), update 
     }
     setCollapsed(value);
   };
-  const navigateSaved = (direction) => {
+  const navigateSaved = (/** @type {number} */ direction) => {
     if (!__XenMetaSessions.ensureHydrated()) {
       setMessage(__XenMetaSessions.snapshot().error);
       return;
@@ -1695,7 +1695,7 @@ if (typeof document !== "undefined") {
     },
     true
   );
-  let quickHintEl = null,
+  let /** @type {HTMLElement | null} */ quickHintEl = null,
     quickHintVisible = false,
     quickHintRaf = 0,
     quickHintPending = null;
@@ -1715,12 +1715,12 @@ if (typeof document !== "undefined") {
     if (hint && hint.style.display !== "none") hint.style.display = "none";
     quickHintVisible = false;
   };
-  const applyQuickHelp = (/** @type {Xen.PointerInput} */ e, inside) => {
+  const applyQuickHelp = (/** @type {Xen.PointerInput} */ e, /** @type {boolean=} */ inside) => {
     if (e.pointerType === "touch" || !__XenQuick.snapshot().active) {
       hideQuickHint();
       return;
     }
-    const /** @type {HTMLElement} */ hint = getQuickHint();
+    const hint = getQuickHint();
     if (!hint) return;
     if (inside === undefined) inside = inDock(e);
     if (!inside) {
@@ -1734,7 +1734,7 @@ if (typeof document !== "undefined") {
     hint.style.left = Math.max(8, Math.min(e.clientX + 14, window.innerWidth - w - 8)) + "px";
     hint.style.top = Math.max(8, Math.min(e.clientY - h - 12, window.innerHeight - h - 8)) + "px";
   };
-  const placeQuickHelp = (e, inside) => {
+  const placeQuickHelp = (e, /** @type {boolean=} */ inside) => {
     if ((e.pointerType === "touch" || !__XenQuick.snapshot().active) && !quickHintVisible) return;
     if (inside !== undefined) {
       applyQuickHelp(e, inside);

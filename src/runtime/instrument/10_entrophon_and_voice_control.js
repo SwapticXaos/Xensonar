@@ -154,7 +154,7 @@ const Gie = [
 let rc = cT(ES);
 const hI = new Set();
 let C4 = !1;
-function fI(e, t, n) {
+function fI(/** @type {number} */ e, /** @type {number} */ t, /** @type {number} */ n) {
   return e + (t - e) * clampNumLo(n, 0, 1);
 }
 function cT(e) {
@@ -192,7 +192,7 @@ function cG() {
       e.setItem(aG, JSON.stringify(rc));
     } catch {}
 }
-function zA(e, t) {
+function zA(/** @type {string} */ e, t) {
   const n = ES[e],
     r = { ...n, ...t };
   return {
@@ -299,13 +299,13 @@ function uG() {
 function $x() {
   return (Iw(), cT(rc));
 }
-function uT(e) {
+function uT(/** @type {string} */ e) {
   return (Iw(), rc[e]);
 }
-function Ew(e) {
+function Ew(/** @type {string} */ e) {
   return { ...uT(e) };
 }
-function dG(e, t) {
+function dG(/** @type {string} */ e, t) {
   return (
     Iw(),
     (rc = {
@@ -321,7 +321,7 @@ function dG(e, t) {
     $x()
   );
 }
-function Uie(e) {
+function Uie(/** @type {string} */ e) {
   return (
     Iw(),
     (rc = { ...rc, [e]: { ...ES[e] } }),
@@ -428,7 +428,7 @@ function Yie(e, definitionConfig = null) {
   return clampNumLo(a * Math.pow(2, p / 1200), 10, 24e3);
 }
 const Jie = 220;
-function Zie(e, t, n, r) {
+function Zie(/** @type {number} */ e, /** @type {number} */ t, n, r) {
   const a = (t - 1) / 2,
     o = (e - a) / a;
   return o * (1 + 0.8 * r * Math.abs(o)) * a * n;
@@ -617,7 +617,7 @@ function __xenCutLiveScheduledTones(context, tones) {
     } catch {}
   }
 }
-function __xenLiveLengthRevision(context) {
+function __xenLiveLengthRevision(/** @type {AudioContext} */ context) {
   return __XenLiveLengthRevisions.get(context) ?? 0;
 }
 function ese(e, t) {
@@ -678,7 +678,7 @@ const pG = [
     "colorSet"
   ],
   nse = Object.fromEntries(pG.map((e) => [e, ES.wave[e]])),
-  zl = (e, t, n, r) => ({ id: e, label: t, hint: n, patch: Object.freeze({ ...nse, ...r }) }),
+  zl = (/** @type {string} */ e, /** @type {string} */ t, /** @type {string} */ n, r) => ({ id: e, label: t, hint: n, patch: Object.freeze({ ...nse, ...r }) }),
   Yx = Object.freeze([
     zl("standard", "Standard", "The original Entrophon voice, unchanged.", {}),
     zl(
@@ -943,10 +943,10 @@ const pG = [
       }
     )
   ]);
-function rse(e) {
+function rse(/** @type {string} */ e) {
   return Yx.find((t) => t.id === e);
 }
-function ase(e) {
+function ase(/** @type {string} */ e) {
   const t = rse(e);
   return t ? dG("wave", { ...t.patch }) : null;
 }
@@ -962,7 +962,7 @@ function ose(e = Ew("wave")) {
       return t.id;
   return null;
 }
-function Jf(e, t = 2) {
+function Jf(/** @type {number} */ e, t = 2) {
   return Number.isFinite(e) ? e.toFixed(t) : "—";
 }
 function lse({ gridBase: e, gridTuning: t, waveSoundPreset: n, surface: r = "wave" }) {
@@ -1375,7 +1375,7 @@ function Xr({ label: e, value: t, min: n, max: r, step: a, onChange: o, display:
 const __XenWheelMelodicHandoff = (() => {
   let pending = null;
   return Object.freeze({
-    request(route, candidate, name) {
+    request(/** @type {string} */ route, candidate, name) {
       if (route !== "edit" && route !== "spectral")
         throw new Error("Unknown Melodic discovery destination.");
       if (!candidate?.composer?.notes?.length) throw new Error("Spin a Melodic Loop melody first.");
@@ -1421,10 +1421,10 @@ const __XenWheel = (() => {
     }),
     session = null,
     preview = null,
-    abort = null,
+    /** @type {AbortController | null} */ abort = null,
     cancelSpin = null,
-    activeRun = null,
-    modeTransition = null,
+    /** @type {Promise<void> | null} */ activeRun = null,
+    /** @type {Promise<void> | null} */ modeTransition = null,
     requestedMode = null;
   const emit = (patch) => {
     state = Object.freeze({ ...state, ...patch });
@@ -1446,7 +1446,7 @@ const __XenWheel = (() => {
         target = Math.floor(random() * 8);
       let index = start,
         remaining = (3 + Math.floor(random() * 4)) * 8 + ((target - start + 8) % 8),
-        timer;
+        /** @type {number} */ timer;
       const total = Math.max(remaining, 1);
       cancelSpin = () => {
         clearTimeout(timer);
@@ -1495,7 +1495,7 @@ const __XenWheel = (() => {
       .catch(() => {});
     return task;
   }
-  function changeMode(mode) {
+  function changeMode(/** @type {string} */ mode) {
     if (!modes.includes(mode)) return Promise.resolve();
     if (mode === state.mode && !modeTransition) return Promise.resolve();
     requestedMode = mode;
@@ -1686,7 +1686,7 @@ function __XenWheelMandala({ state }) {
       "-48,0 -38,9 -38,-9",
       "-31,-31 -20,-31 -31,-20"
     ],
-    rgba = (hex, alpha) =>
+    rgba = (/** @type {string} */ hex, /** @type {number} */ alpha) =>
       `rgba(${parseInt(hex.slice(1, 3), 16)},${parseInt(hex.slice(3, 5), 16)},${parseInt(hex.slice(5, 7), 16)},${alpha})`,
     roll = () => {
       if (!state.busy) __XenWheel.roll();
@@ -1881,7 +1881,7 @@ function hse() {
   const h = P.createElement,
     s = P.useSyncExternalStore(__XenWheel.subscribe, __XenWheel.snapshot, __XenWheel.snapshot);
   P.useEffect(() => () => __XenWheel.stop(), []);
-  const button = (text, action, title = text) =>
+  const button = (/** @type {string} */ text, action, title = text) =>
     h(
       "button",
       {
@@ -2106,7 +2106,7 @@ function __xenChooseParticleSource(next, { setNParams, preview }) {
 }
 // Display the branch the Wave renderer will actually use. Nodal and samples
 // have their own renderer and take precedence over the global Entrophon flag.
-function __xenWaveStarterMenuValue(preset) {
+function __xenWaveStarterMenuValue(/** @type {string | undefined | null} */ preset) {
   return typeof preset === "string" && preset ? preset : __XenFactoryStartSounds.waveStarter;
 }
 function fse(/** @type {Xen.Props<'nParamsUI' | 'updateNParams'>} */ {
@@ -2161,7 +2161,7 @@ function fse(/** @type {Xen.Props<'nParamsUI' | 'updateNParams'>} */ {
   const [de, oe] = P.useState("wellenstart"),
     [__psyNote, __psyNoteSet] = P.useState(""),
     __psyTimer = P.useRef(0),
-    __xenPsyNoteSet = (m) => {
+    __xenPsyNoteSet = (/** @type {string} */ m) => {
       __psyNoteSet(m);
       clearTimeout(__psyTimer.current);
       __psyTimer.current = setTimeout(() => __psyNoteSet(""), 3200);

@@ -5,7 +5,7 @@ Stand 2027-01-02.
 ## Bedienung
 
 Grid Workbench → **Scale Archive**. Suchen (Name, Beschreibung), filtern (Tonzahl, Periode, nur Verhältnisse), **Listen** oder einzelne Töne anklicken,
-**Import** legt das Raster in die Tuning Library, **Use now** macht es zum Raster des Live Rooms. Anhören und Importieren ändern das gespielte Raster nicht.
+**Import** legt das Raster nur in die Tuning Library. **Use now** importiert, macht es zum Raster und schließt das Fenster; beim nächsten Öffnen stehen Suche, Auswahl und Listenplatz noch da. Anhören und Importieren ändern das gespielte Raster nicht.
 
 Der Modus bleibt beim Wechsel erhalten: Mit „Harmonic Minor“ sind von 43 Tönen nur sieben offen, mit „Chromatic“ alle.
 

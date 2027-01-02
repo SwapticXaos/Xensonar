@@ -7,9 +7,9 @@
  * Time truth: bars × segmentsPerBar × 60 / bpm = mask length (the same relation the Raw send and the Live room use).
  * Pure functions over mono PCM (no React, no audio context), testable in node. */
 function __xenMeterAnalysisFactory(){
- const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
+ const clamp=(/** @type {number} */ v,/** @type {number} */ a,/** @type {number} */ b)=>Math.max(a,Math.min(b,v));
  const MIN_T=.17,MAX_T=2,HOP_SEC=.005,MAX_S=16;
- const gcd=(a,b)=>{a=Math.abs(a);b=Math.abs(b);while(b){const r=a%b;a=b;b=r}return a||1};
+ const gcd=(/** @type {number} */ a,/** @type {number} */ b)=>{a=Math.abs(a);b=Math.abs(b);while(b){const r=a%b;a=b;b=r}return a||1};
  /* one-pole band split: low < 180 Hz, high > 2.5 kHz, full; energy per 5 ms hop, compressed against the context mean */
 /**
  * @param {Float32Array} samples
@@ -26,7 +26,7 @@ function __xenMeterAnalysisFactory(){
   for(let i=Math.max(0,i0-Math.round(sr*.03));i<i0;i++){const x=samples[i]||0;lp+=aL*(x-lp);hp+=aH*(x-hp)}
   for(let f=0;f<n;f++){let el=0,eh=0,ef=0;const s=i0+f*hop;for(let i=s;i<s+hop;i++){const x=samples[i]||0;lp+=aL*(x-lp);hp+=aH*(x-hp);const h=x-hp;el+=lp*lp;eh+=h*h;ef+=x*x}low[f]=el/hop;high[f]=eh/hop;full[f]=ef/hop}
   /* trailing energy windows longer than a period of low notes (65 Hz = 15 ms): no ripple onsets from sustained bass or drones */
-  const trail=(/** @type {Float64Array} */ a,k)=>{const o=new Float64Array(a.length);let s=0;for(let i=0;i<a.length;i++){s+=a[i];if(i>=k)s-=a[i-k];o[i]=s/Math.min(k,i+1)}return o};
+  const trail=(/** @type {Float64Array} */ a,/** @type {number} */ k)=>{const o=new Float64Array(a.length);let s=0;for(let i=0;i<a.length;i++){s+=a[i];if(i>=k)s-=a[i-k];o[i]=s/Math.min(k,i+1)}return o};
   low.set(trail(low,6));full.set(trail(full,4));high.set(trail(high,2));
   const comp=(/** @type {Float64Array} */ a)=>{let m=0;for(const v of a)m+=v;m=m/Math.max(1,a.length)+1e-12;const c=new Float64Array(a.length);for(let i=0;i<a.length;i++)c[i]=Math.log1p(12*a[i]/m);return c};
   const cl=comp(low),ch=comp(high),cf=comp(full);
@@ -50,7 +50,7 @@ function __xenMeterAnalysisFactory(){
  function pulse(F){
   if(F.n<32)return {ok:false,p99:0,peak:0,periodicity:0};
   const a=Array.from(F.nov).sort((x,y)=>y-x),p99=a[Math.floor(a.length*.01)],p50=a[Math.floor(a.length*.5)],peak=p99/(p50+.05);
-  const span=F.n/F.rate,cache=new Map(),ac=T=>{const k=Math.round(T*F.rate);if(!cache.has(k))cache.set(k,acf(F,T));return cache.get(k)};
+  const span=F.n/F.rate,cache=new Map(),ac=(/** @type {number} */ T)=>{const k=Math.round(T*F.rate);if(!cache.has(k))cache.set(k,acf(F,T));return cache.get(k)};
   let periodicity=-1,bt=0;
   // only lags of 1 s and more (bar scale): speech and birdsong repeat syllables, not bars
   for(let T=.25;T<=Math.min(2,span/4);T*=1.02){let on=0,off=0,nk=0;for(let k=Math.max(1,Math.ceil(1/T));k*T<=Math.min(6,span/2);k++){on+=ac(k*T);off+=ac((k-.5)*T);nk++}
@@ -58,36 +58,36 @@ function __xenMeterAnalysisFactory(){
   return {ok:p99>=.25&&peak>=4.5&&periodicity>=.06,p99,peak,periodicity,period:bt};
  }
  const at=(/** @type {import('../ts/wave/meterReading').OnsetCurve} */ F,/** @type {Float64Array} */ arr,t)=>{const x=(t-F.t0)*F.rate;if(x<0||x>F.n-1)return null;const i=Math.floor(x),f=x-i;return arr[i]*(1-f)+(arr[Math.min(F.n-1,i+1)]??0)*f};
- const peakNear=(/** @type {import('../ts/wave/meterReading').OnsetCurve} */ F,/** @type {Float64Array} */ arr,t,w)=>{const a=Math.max(0,Math.floor((t-w-F.t0)*F.rate)),b=Math.min(F.n-1,Math.ceil((t+w-F.t0)*F.rate));let m=0;for(let i=a;i<=b;i++)m=Math.max(m,arr[i]);return m};
- const meanOver=(/** @type {import('../ts/wave/meterReading').OnsetCurve} */ F,/** @type {Float64Array} */ arr,t,len)=>{const a=Math.max(0,Math.floor((t-F.t0)*F.rate)),b=Math.min(F.n,Math.ceil((t+len-F.t0)*F.rate));if(b<=a)return 0;let s=0;for(let i=a;i<b;i++)s+=arr[i];return s/(b-a)};
+ const peakNear=(/** @type {import('../ts/wave/meterReading').OnsetCurve} */ F,/** @type {Float64Array} */ arr,/** @type {number} */ t,/** @type {number} */ w)=>{const a=Math.max(0,Math.floor((t-w-F.t0)*F.rate)),b=Math.min(F.n-1,Math.ceil((t+w-F.t0)*F.rate));let m=0;for(let i=a;i<=b;i++)m=Math.max(m,arr[i]);return m};
+ const meanOver=(/** @type {import('../ts/wave/meterReading').OnsetCurve} */ F,/** @type {Float64Array} */ arr,/** @type {number} */ t,/** @type {number} */ len)=>{const a=Math.max(0,Math.floor((t-F.t0)*F.rate)),b=Math.min(F.n,Math.ceil((t+len-F.t0)*F.rate));if(b<=a)return 0;let s=0;for(let i=a;i<b;i++)s+=arr[i];return s/(b-a)};
  /* grid read: mean onset strength on start+phase+k·T over the context; points inside the mask count fully, context 0.6 */
 /** @param {import('../ts/wave/meterReading').OnsetCurve} F */
- function comb(F,T,origin,ctx0,ctx1,m0,m1){
+ function comb(F,/** @type {number} */ T,/** @type {number} */ origin,/** @type {number} */ ctx0,/** @type {number} */ ctx1,/** @type {number} */ m0,/** @type {number} */ m1){
   const k0=Math.ceil((ctx0-origin)/T),k1=Math.floor((ctx1-origin)/T);let s=0,w=0;
   for(let k=k0;k<=k1;k++){const t=origin+k*T,v=at(F,F.nov,t);if(v==null)continue;const ww=t>=m0-1e-6&&t<=m1+1e-6?1:.6;s+=v*ww;w+=ww}
   return w>0?s/w:0;
  }
 /** @param {import('../ts/wave/meterReading').OnsetCurve} F */
- function acf(F,T){
+ function acf(F,/** @type {number} */ T){
   const L=Math.round(T*F.rate);if(L<1||L>=F.n-4)return 0;let m=0;for(let i=0;i<F.n;i++)m+=F.nov[i];m/=F.n;
   let s0=0,s=0,c=0;for(let i=0;i<F.n;i++){const a=F.nov[i]-m;s0+=a*a;if(i+L<F.n){s+=a*(F.nov[i+L]-m);c++}}
   return s0>0&&c>0?(s/c)/(s0/F.n):0;
  }
- const tempoPrior=T=>{const b=60/T,z=Math.log2(b/112)/.9;return Math.exp(-.5*z*z)};
+ const tempoPrior=(/** @type {number} */ T)=>{const b=60/T,z=Math.log2(b/112)/.9;return Math.exp(-.5*z*z)};
  /* strength of the grid against the same grid shifted off-beat: high only when onsets sit ON the grid */
 /** @param {import('../ts/wave/meterReading').OnsetCurve} F */
- function gridContrast(F,T,origin,ctx0,ctx1,m0,m1){
+ function gridContrast(F,/** @type {number} */ T,/** @type {number} */ origin,/** @type {number} */ ctx0,/** @type {number} */ ctx1,/** @type {number} */ m0,/** @type {number} */ m1){
   const on=comb(F,T,origin,ctx0,ctx1,m0,m1);let off=0;const fr=[.5,.25,.75,1/3,2/3];for(const f of fr)off+=comb(F,T,origin+f*T,ctx0,ctx1,m0,m1);off/=fr.length;
   return {on,off,contrast:(on-off)/(on+off+1e-9)};
  }
 /** @param {import('../ts/wave/meterReading').OnsetCurve} F */
- function bestPhase(F,T,start,ctx0,ctx1,m0,m1,span){
+ function bestPhase(F,/** @type {number} */ T,/** @type {number} */ start,/** @type {number} */ ctx0,/** @type {number} */ ctx1,/** @type {number} */ m0,/** @type {number} */ m1,/** @type {number} */ span){
   let best={phase:0,v:-1};const step=.0025;for(let p=-span;p<=span+1e-9;p+=step){const v=comb(F,T,start+p,ctx0,ctx1,m0,m1);if(v>best.v)best={phase:p,v}}
   return best;
  }
  /* refine the segment period and the grid phase together (coarse → fine) */
 /** @param {import('../ts/wave/meterReading').OnsetCurve} F */
- function refine(F,T,start,ctx0,ctx1,m0,m1){
+ function refine(F,/** @type {number} */ T,/** @type {number} */ start,/** @type {number} */ ctx0,/** @type {number} */ ctx1,/** @type {number} */ m0,/** @type {number} */ m1){
   let bt=T,bp=0,bv=-1;const span=Math.min(.06,T*.3);
   for(const [rel,steps,pSpan] of [[.04,80,span],[.004,40,Math.min(span,.012)],[.0006,30,.004]]){
    const tc=bt,pc=bp;for(let i=-steps;i<=steps;i++){const t=tc*(1+rel*i/steps);if(t<MIN_T*.9)continue;
@@ -96,21 +96,21 @@ function __xenMeterAnalysisFactory(){
   return {T:bt,phase:bp,score:bv};
  }
  /* sample-exact attack: first rise of a 0.5 ms envelope before the onset peak, minus a 1.5 ms pre-roll, on a zero crossing */
- function attackBefore(/** @type {Float32Array} */ samples,sr,t,search=.03){
+ function attackBefore(/** @type {Float32Array} */ samples,/** @type {number} */ sr,/** @type {number} */ t,search=.03){
   const a=clamp(Math.floor((t-search)*sr),1,samples.length-2),b=clamp(Math.floor((t+search*.5)*sr),a+1,samples.length-1),w=Math.max(4,Math.round(sr*.0005));
   const env=[];let peak=0,pi=a;for(let i=a;i<b;i+=w){let m=0;for(let j=i;j<Math.min(b,i+w);j++)m=Math.max(m,Math.abs(samples[j]||0));env.push(m);if(m>peak){peak=m;pi=i}}
   if(peak<=1e-5)return null;let base=Infinity;for(let i=0;i<=Math.floor((pi-a)/w);i++)base=Math.min(base,env[i]);
   const thr=base+(peak-base)*.2;let k=0;for(;k<env.length;k++)if(env[k]>=thr)break;
   const tA=(a+k*w)/sr-.0015;return zeroCross(samples,sr,tA,.0007);
  }
- function zeroCross(/** @type {Float32Array} */ samples,sr,t,span){
+ function zeroCross(/** @type {Float32Array} */ samples,/** @type {number} */ sr,/** @type {number} */ t,/** @type {number} */ span){
   const c=Math.round(t*sr),r=Math.max(1,Math.round(span*sr));let best=c,bd=Infinity;
   for(let i=Math.max(1,c-r);i<=Math.min(samples.length-1,c+r);i++){const p=samples[i-1]||0,q=samples[i]||0;if(p<=0&&q>=0||p>=0&&q<=0){const d=Math.abs(i-c)+(Math.abs(p)+Math.abs(q))*sr*.002;if(d<bd){bd=d;best=i}}}
   return Math.max(0,best)/sr;
  }
  /* accent profile per segment and the meter score for every bar length S (segments per bar) */
 /** @param {import('../ts/wave/meterReading').OnsetCurve} F */
- function meterScores(F,T,origin,ctx0,ctx1){
+ function meterScores(F,/** @type {number} */ T,/** @type {number} */ origin,/** @type {number} */ ctx0,/** @type {number} */ ctx1){
   const k0=Math.ceil((ctx0-origin)/T),k1=Math.floor((ctx1-origin-T*.5)/T),ks=[],rows=[];
   const times=[];for(let k=k0;k<=k1;k++){times.push(origin+k*T);ks.push(k)}
   return meterScoresAt(F,times,ks,T);
@@ -162,7 +162,7 @@ function __xenMeterAnalysisFactory(){
  * @param {import('../ts/wave/meterReading').OnsetCurve} F
  * @returns {import('../ts/wave/meterReading').OnsetPeak[]}
  */
- function onsetPeaks(F,t0,t1){
+ function onsetPeaks(F,/** @type {number} */ t0,/** @type {number} */ t1){
   const a=Math.max(1,Math.floor((t0-F.t0)*F.rate)),b=Math.min(F.n-2,Math.ceil((t1-F.t0)*F.rate));if(b<=a)return [];
   let m=0,c=0;for(let i=a;i<=b;i++){m+=F.nov[i];c++}m/=c;let v=0;for(let i=a;i<=b;i++)v+=(F.nov[i]-m)**2;const sd=Math.sqrt(v/c),thr=m,gap=Math.round(.05*F.rate),out=[];
   for(let i=a;i<=b;i++){const x=F.nov[i];if(x<thr||x<F.nov[i-1]||x<F.nov[i+1])continue;const l=out[out.length-1];if(l&&i-l.i<gap){if(x>l.w)out[out.length-1]={i,t:F.t0+i/F.rate,w:x};continue}out.push({i,t:F.t0+i/F.rate,w:x})}
@@ -172,7 +172,7 @@ function __xenMeterAnalysisFactory(){
  * @param {import('../ts/wave/meterReading').OnsetPeak[]} peaks
  * @returns {import('../ts/wave/meterReading').GridFit}
  */
- function gridFit(peaks,T,origin,t0,t1){
+ function gridFit(peaks,/** @type {number} */ T,/** @type {number} */ origin,/** @type {number} */ t0,/** @type {number} */ t1){
   const tol=Math.min(.035,Math.max(.012,.12*T)),hit=new Set();let hw=0,tw=0;
   for(const p of peaks){tw+=p.w;const k=Math.round((p.t-origin)/T);if(Math.abs(p.t-origin-k*T)<=tol){hw+=p.w;hit.add(k)}}
   const g=Math.max(1,Math.floor((t1-origin)/T)-Math.ceil((t0-origin)/T)+1),R=tw?hw/tw:0,Pr=Math.min(1,hit.size/g);
@@ -197,7 +197,7 @@ function __xenMeterAnalysisFactory(){
  }
  /* bar prior: common tatum counts slightly, and above all a typical bar DURATION (log-normal around 1.6 s, ±1.2 octaves; tuned on the real and the progressive test sets):
     a 0.6 s "bar" is a beat group, a 3.7 s one mostly a two-bar pattern; 7/4 at 124 (3.4 s) costs only a little */
- const TATUM_PRIOR=(S,T0)=>{const base={2:-.05,3:.02,4:.03,6:.04,8:.05,12:.03,16:.04}[S]??(S>16?-.01*(S-16):0);if(!(T0>0))return base;const bar=S*T0,z=Math.log2(bar/1.6)/1.2;return base-.2*z*z-Math.max(0,1-bar)};   // under 1 s: a beat group, not a bar
+ const TATUM_PRIOR=(/** @type {number} */ S,/** @type {number} */ T0)=>{const base={2:-.05,3:.02,4:.03,6:.04,8:.05,12:.03,16:.04}[S]??(S>16?-.01*(S-16):0);if(!(T0>0))return base;const bar=S*T0,z=Math.log2(bar/1.6)/1.2;return base-.2*z*z-Math.max(0,1-bar)};   // under 1 s: a beat group, not a bar
  /* positions[p] = mean accent of tatum position p in the bar (p = 0 is "1") */
 /**
  * @param {number[]} positions
@@ -223,7 +223,7 @@ function __xenMeterAnalysisFactory(){
   const uneven=groups.some(g=>g!==groups[0]);
   return {level,S,groups:groups.length>1&&groups.length<S&&(S%2===1||uneven)?groups:null};
  }
- function fraction(N,S){
+ function fraction(/** @type {number} */ N,/** @type {number} */ S){
   const rn=Math.round(N);if(Math.abs(N-rn)>1e-9)return {text:String(Number((N/S).toFixed(4))),whole:Math.floor(N/S),extra:Number((N-Math.floor(N/S)*S).toFixed(4))};
   const g=gcd(rn,S),whole=Math.floor(rn/S),extra=rn-whole*S;
   return {text:g===S?String(rn/S):(rn/g)+'/'+(S/g),whole,extra,mixed:extra?(whole?whole+' ':'')+(extra/gcd(extra,S))+'/'+(S/gcd(extra,S)):String(whole)};
@@ -300,7 +300,7 @@ function __xenMeterAnalysisFactory(){
   const meter=meterScores(F,T,startPrecise,ctx0,ctx1),H=options.__hier;
   if(H&&H.S>=2&&H.S<=MAX_S){const top=Math.max(0,...Object.values(meter.scores).map(v=>v.score));meter.scores[H.S]={...(meter.scores[H.S]||{}),score:top+.2}}
   const list=readings(N,meter.scores);if(H&&list[0]?.segmentsPerBar===H.S&&H.groups)list[0].groups=H.groups;
-  const near=(x,y)=>Math.abs(x/y-1)<.06||Math.abs(x/y-2)<.12||Math.abs(x/y-.5)<.03||Math.abs(x/y-1.5)<.09||Math.abs(x/y-2/3)<.04;
+  const near=(/** @type {number} */ x,/** @type {number} */ y)=>Math.abs(x/y-1)<.06||Math.abs(x/y-2)<.12||Math.abs(x/y-.5)<.03||Math.abs(x/y-1.5)<.09||Math.abs(x/y-2/3)<.04;
   const second=cands.find(c=>!near(c.T,best.T));
   const confidence=clamp(.5*clamp(best.contrast,0,1)+.3*clamp(best.acf,0,1)+.2*clamp(second?(best.score-second.score)/(best.score+1e-9)*2:1,0,1),0,1);
   const conf=H?clamp(.5*confidence+.5*H.fit,0,1):confidence;
@@ -405,6 +405,6 @@ function __xenMeterRepair(asset,range,meter){
 }
 /** @param {import('../ts/wave/meterReading').LoopRepair & { meterAnalysis: { changeStartMs: number; changeEndMs: number } }} result */
 function __xenMeterRepairMessage(result){
- const m=result.meterAnalysis,p=result.primary,ms=v=>(v>0?'+':'')+v.toFixed(1)+' ms';
+ const m=result.meterAnalysis,p=result.primary,ms=(/** @type {number} */ v)=>(v>0?'+':'')+v.toFixed(1)+' ms';
  return `Loop corrected precisely: ${m.segments} counts at ${m.segmentBpm.toFixed(2)} BPM (the mask measured ${m.segmentsExact}). Start ${ms(m.changeStartMs)}, end ${ms(m.changeEndMs)} · ${p.durationSec.toFixed(3)} s. Bars and counts: right click on the Taktometer → Analyze.`;
 }

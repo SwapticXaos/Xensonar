@@ -23,10 +23,10 @@
 
   function createWaveStructure() {
     const TAU = Math.PI * 2;
-    const clamp = (x, lo, hi) => (x < lo ? lo : x > hi ? hi : x);
-    const lerp = (a, b, t) => a + (b - a) * t;
+    const clamp = (/** @type {number} */ x, /** @type {number} */ lo, /** @type {number} */ hi) => (x < lo ? lo : x > hi ? hi : x);
+    const lerp = (/** @type {number} */ a, /** @type {number} */ b, /** @type {number} */ t) => a + (b - a) * t;
     const db = (x) => Math.pow(10, x / 20);
-    const wrap = (a) => {
+    const wrap = (/** @type {number} */ a) => {
       let x = a;
       while (x > Math.PI) x -= TAU;
       while (x < -Math.PI) x += TAU;
@@ -40,7 +40,7 @@
       return f;
     }
 
-    function fftInPlace(/** @type {Float64Array} */ re, /** @type {Float64Array} */ im, N, inverse) {
+    function fftInPlace(/** @type {Float64Array} */ re, /** @type {Float64Array} */ im, /** @type {number} */ N, /** @type {boolean} */ inverse) {
       const api = fftApi();
       if (re.length === N && im.length === N) {
         api.fft(re, im, !!inverse, true);
@@ -49,11 +49,11 @@
       api.fft(re.subarray(0, N), im.subarray(0, N), !!inverse, true);
     }
 
-    function hannWindow(N) {
+    function hannWindow(/** @type {number} */ N) {
       return fftApi().hann(N, 'periodic0');
     }
 
-    function hashUnit(a, b, c) {
+    function hashUnit(/** @type {number} */ a, /** @type {number} */ b, /** @type {number} */ c) {
       let h = (Math.imul((a | 0) + 1, 374761393) + Math.imul((b | 0) + 1, 668265263) + Math.imul((c | 0) + 1, 2147483647)) | 0;
       h = Math.imul(h ^ (h >>> 13), 1274126177);
       return ((h ^ (h >>> 16)) >>> 0) / 4294967296;
@@ -117,7 +117,7 @@
       return Float64Array.from(dedup);
     }
 
-    function nearestFreq(hz, /** @type {Float64Array} */ sortedHz) {
+    function nearestFreq(/** @type {number} */ hz, /** @type {Float64Array} */ sortedHz) {
       if (!sortedHz || !sortedHz.length) return hz;
       let lo = 0;
       let hi = sortedHz.length - 1;
@@ -135,7 +135,7 @@
     }
 
     /* ---------- Fast small-array median ---------- */
-    function medianOf(/** @type {Float64Array} */ buf, len) {
+    function medianOf(/** @type {Float64Array} */ buf, /** @type {number} */ len) {
       // Insertion sort on tiny scratch buffer (len <= 11)
       for (let i = 1; i < len; i++) {
         const v = buf[i];
@@ -179,7 +179,7 @@
       return { binToBand, bandBins, minHz, maxHz, span };
     }
 
-    function analyseSTFT(/** @type {Float32Array[]} */ channels, sr, N, H) {
+    function analyseSTFT(/** @type {Float32Array[]} */ channels, sr, /** @type {number} */ N, /** @type {number} */ H) {
       const C = channels.length;
       const len = channels[0].length;
       const K = (N >> 1) + 1;
@@ -550,14 +550,14 @@
     }
 
     /* ---------- Time Fit Mapping (Target Frame -> Blueprint Frame) ---------- */
-    function mapFrame(m, duration, guideDuration, fit) {
+    function mapFrame(/** @type {number} */ m, /** @type {number} */ duration, /** @type {number} */ guideDuration, fit) {
       if (fit === 'tile') return m % guideDuration;
       if (fit === 'crop') return Math.min(guideDuration, m);
       return Math.min(1, m / duration) * guideDuration;
     }
 
     /* ---------- Mode 1 Pre-Stage: Groove & Slice Re-Choreograph ---------- */
-    function reChoreographSlices(/** @type {Float32Array[]} */ targetChs, structA, structB, sr, fit, structureAmt, harmonyAmt, /** @type {Float64Array | null} */ gridHz) {
+    function reChoreographSlices(/** @type {Float32Array[]} */ targetChs, structA, structB, sr, fit, /** @type {number} */ structureAmt, /** @type {number} */ harmonyAmt, /** @type {Float64Array | null} */ gridHz) {
       const C = targetChs.length;
       const lenA = targetChs[0].length;
       const lenB = structB.len;
@@ -772,8 +772,8 @@
       if(autoSteps)steps=/** @type {any} */ (manual?16:counts*(counts<=4?4:counts<=8?2:1));
       const bars=[0],ticks=[0],labels=[],edges=[0],starts=[];
       const epsilon=Math.max(1e-6,1/(8000*shortest));
-      const inside=x=>x>epsilon&&x<1-epsilon;
-      const put=(list,x)=>{if(inside(x)&&x>list[list.length-1]+epsilon)list.push(x)};
+      const inside=(/** @type {number} */ x)=>x>epsilon&&x<1-epsilon;
+      const put=(/** @type {number[]} */ list,/** @type {number} */ x)=>{if(inside(x)&&x>list[list.length-1]+epsilon)list.push(x)};
       const total=manual?Number(choice):Number(meta?.bars)||1;
       if(tracked){
         for(const t of grid.segments)put(ticks,(t-start)/duration);
@@ -789,7 +789,7 @@
       // subdivision density when the shorter passage needs longer grains.
       const limit=Math.max(1,Math.floor(shortest/.023));
       // Interpolate fractional counts when the mask clips a beat at either end.
-      const beatAt=x=>{
+      const beatAt=(/** @type {number} */ x)=>{
         const times=grid.segments,t=start+x*duration;
         let lo=0,hi=times.length-1;
         while(hi-lo>1){const mid=(lo+hi)>>1;if(times[mid]<=t)lo=mid;else hi=mid}
@@ -798,12 +798,12 @@
       // Resolve local widths from the full grid even when the mask starts
       // or ends inside a bar. A complete odd bar is not a partial global bar.
       let barIndex=0;
-      const localCounts=x=>{
+      const localCounts=(/** @type {number} */ x)=>{
         if(!tracked||!grid.mixed||!grid.bars?.length)return counts;
         const t=start+x*duration,lines=grid.bars;
         while(barIndex+1<lines.length&&lines[barIndex+1]<=t)barIndex++;
         if(barIndex+1>=lines.length||t<lines[barIndex])return counts;
-        const position=i=>beatAt((lines[i]-start)/duration);
+        const position=(/** @type {number} */ i)=>beatAt((lines[i]-start)/duration);
         return Math.max(1,Math.round(position(barIndex+1)-position(barIndex)));
       };
       const budget=Math.max(512,bars.length-1);
@@ -838,9 +838,9 @@
      const {mode:defaultMode='mosaic',cells=64,refRate=sr,seed=1,barModes=[]}=settings;
      const modes=['groove','mosaic','contour','fracture'];
      const timing=settings.timingMap,starts=timing?.starts;
-     const boundary=i=>timing?timing.edges[i]:i/cells;
+     const boundary=(/** @type {number} */ i)=>timing?timing.edges[i]:i/cells;
      const anchors=new Set(starts||[]);
-     const clamp=(v,l=0,h=1)=>Math.max(l,Math.min(h,v));
+     const clamp=(/** @type {number} */ v,l=0,h=1)=>Math.max(l,Math.min(h,v));
      const flow=clamp(settings.flow??.8),dynamics=clamp(settings.dynamics??.8),swing=clamp(settings.timing??1);
      const inputLength=data[0]?.length,length=settings.outputLength??inputLength,sourceLength=ref?.[0]?.length;
      if(!Number.isInteger(cells)||cells<1||cells>Math.max(512,barModes.length)||!modes.includes(defaultMode)||
@@ -852,7 +852,7 @@
      const random=()=>((state=(Math.imul(state,1664525)+1013904223)>>>0)/4294967296);
      // Normalized autocorrelation at a reduced sample rate. The earliest strong
      // maximum favours the fundamental over repeated periods. Discard weak fits.
-     function pitch(x,a,b,rate){
+     function pitch(x,/** @type {number} */ a,/** @type {number} */ b,rate){
       const step=Math.max(1,Math.floor(rate/6000)),n=Math.min(Math.floor((b-a)/step),600);
       if(n<100)return 0;
       const start=a+Math.floor((b-a-n*step)*.32),v=new Float64Array(n);
@@ -987,7 +987,7 @@
      const from=analyze(ref,refRate);progress?.(.3);
      const to=analyze(data,sr);progress?.(.6);
      const plan=[],events=[],uses=new Map(),motifs=[];
-     const at=i=>Math.round(anchors.has(i)?boundary(i)*length:(1-swing)*boundary(i)*length+swing*from.steps[i].a*length/sourceLength);
+     const at=(/** @type {number} */ i)=>Math.round(anchors.has(i)?boundary(i)*length:(1-swing)*boundary(i)*length+swing*from.steps[i].a*length/sourceLength);
      let last=null,group=0;
      for(let i=0;i<cells;i++){
       if(starts&&i===starts[group+1])group++;
@@ -1017,7 +1017,7 @@
        let best=Infinity;
        for(const t of to.active){
         const time=Math.abs(t.index-i),penalty=uses.get(t)||0;
-        let score;
+        let /** @type {number} */ score;
         if(mode==='groove')score=time;
         else if(mode==='contour'&&s.note)score=4*Math.abs(s.noteRank-t.noteRank)+(t.note?0:4)+.1*distance(t);
         else score=distance(t);
@@ -1061,7 +1061,7 @@
     }
 
     function arrangeStructure(data,ref,sr,settings={},progress){
-     const clamp=(v,l=0,h=1)=>Math.max(l,Math.min(h,v));
+     const clamp=(/** @type {number} */ v,l=0,h=1)=>Math.max(l,Math.min(h,v));
      const mix=clamp(settings.mix??1);
      const {from,to,events,length,dynamics,flow,stats}=planArrangement(data,ref,sr,settings,progress);
      // Replay at native pitch. Sustain short slices with overlapping repeats.
@@ -1069,13 +1069,13 @@
      const out=data.map(()=>new Float32Array(length));
      // Interpolate a linked, band-independent contour. Attenuate excess
      // sustain inside copied gestures without boosting quiet target noise.
-     function envelope(track,index){
+     function envelope(track,/** @type {number} */ index){
       const t=clamp(index/track.hop-.5,0,track.contour.length-1),j=Math.floor(t);
       return track.contour[j]+(t-j)*((track.contour[j+1]??track.contour[j])-track.contour[j]);
      }
      // Find a cycle with matching waveform on every channel, well past
      // the attack. Loop only that tail, never the transient at the head.
-     function sustain(a,b,fade){
+     function sustain(a,b,/** @type {number} */ fade){
       const size=b-a,base=Math.max(a+Math.floor(size*.25),b-Math.round(.09*sr)),stop=b-2*fade;
       let best=Infinity,at=base;
       const step=Math.max(1,Math.floor(fade/60));
@@ -1177,13 +1177,13 @@
 
     // Track performance independently of the bar grid. Power is linked
     // across channels, pitch is measured on the louder channel per frame.
-    function performanceFrames(/** @type {Float32Array[]} */ channels,sr,trackPitch){
+    function performanceFrames(/** @type {Float32Array[]} */ channels,sr,/** @type {number} */ trackPitch){
       const n=channels[0].length,hop=Math.round(.01*sr),frames=[];
       const stride=Math.max(1,Math.floor(sr/6000)),rate=sr/stride;
       const span=Math.round(.05*rate),buf=new Float64Array(span);
       const corr=new Float64Array(Math.ceil(rate/52)+2);
       let total=0;
-      function fundamental(/** @type {Float32Array} */ x,mid){
+      function fundamental(/** @type {Float32Array} */ x,/** @type {number} */ mid){
         const start=clamp(mid-Math.floor(span/2)*stride,0,n-span*stride);
         if(n<span*stride)return 0;
         let mean=0;
@@ -1372,7 +1372,7 @@
       },p=>onProgress?.(.2*p));
       const stats = arranged.stats;
       const bars = pattern.barModes?.length || 1;
-      const first = i=>pattern.timingMap?.starts[i]??i*stats.plan.length/bars;
+      const first = (/** @type {number} */ i)=>pattern.timingMap?.starts[i]??i*stats.plan.length/bars;
       const depth = Array.from({length:bars},(_,i)=>route==='hybrid'
         ? clamp(pattern.depths?.[i] ?? opts.depth ?? .65,0,1) : 0);
       const spectral = depth.some(Boolean) ? renderSpectral(arranged.channels,guide,sr,{
@@ -1415,7 +1415,7 @@
       const swap = !!opts.swap;
       const gridHz = opts.gridLock ? buildGridFrequencies(opts.grid, sr) : null;
 
-      const report = (p) => {
+      const report = (/** @type {number} */ p) => {
         if (typeof onProgress === 'function') onProgress(clamp(p, 0, 1));
       };
 

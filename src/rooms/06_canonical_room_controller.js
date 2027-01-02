@@ -14,7 +14,7 @@ function vUe(e) {
       t && r((a) => (a === t ? a : t));
     }, [t, r]),
     P.useCallback(
-      (a) => {
+      (/** @type {string} */ a) => {
         (r(a), n?.(a));
       },
       [n, r]
@@ -56,7 +56,7 @@ function AUe(/** @type {import('../ts/melodic/melodicRoom').RoomSession} */ e) {
   }
   const B = __phBusRef.current.step,
     O = P.useCallback((/** @type {number | null} */ val) => __phBusRef.current.set(val), []),
-    __selPhRef = P.useRef(null),
+    __selPhRef = P.useRef(/** @type {number | null} */ (null)),
     G = P.useCallback((/** @type {number | null} */ val) => {
       __selPhRef.current = val;
     }, []);
@@ -144,7 +144,7 @@ function MUe(e) {
       ((n.current = s), t.current?.click());
     }, []),
     i = P.useCallback(
-      async (s) => {
+      async (/** @type {import('../ts/runtime/react').UiFieldEvent<HTMLInputElement>} */ s) => {
         const l = s.target.files?.[0];
         if (((s.target.value = ""), !!l)) {
           a(!0);
@@ -225,8 +225,8 @@ function wUe(/** @type {Xen.Props<'loopComposer'>} */ e) {
 }
 function RUe({ initialProxyBaselineSnapshot: e, spectralWidth: t }) {
   const n = P.useRef(e),
-    r = P.useRef(null),
-    a = P.useRef(null),
+    r = P.useRef(/** @type {Float32Array | null} */ (null)),
+    a = P.useRef(/** @type {Float32Array | null} */ (null)),
     [o, i] = P.useState(0),
     s = (/** @type {Float32Array | null} */ p, /** @type {Float32Array | null} */ f) => {
       ((r.current = p && p.length === t ? p : null),
@@ -407,7 +407,7 @@ function TUe(/** @type {Xen.Props<'loopComposer' | 'mutateLoopComposer'>} */ e) 
 function LUe(e) {
   return Math.max(0, Math.min(1, e));
 }
-function BUe(/** @type {Xen.LoopComposer} */ e, t, n) {
+function BUe(/** @type {Xen.LoopComposer} */ e, /** @type {number} */ t, /** @type {number} */ n) {
   const r = __CP.computeComposerZoomScroll(Xa(e), e.zoom, n, t);
   e.zoom = r.zoom;
   e.scrollX = r.scrollX;
@@ -1361,7 +1361,7 @@ function DUe(/** @type {Xen.Props<'loopComposer' | 'mutateLoopComposer'> & { com
     }
   );
 }
-function NUe(e) {
+function NUe(/** @type {Xen.Props<"loopComposer" | "mutateLoopComposer">} */ e) {
   return {
     onPreviewTrackInstrumentSelection: e.previewTrackInstrumentSelection,
     onPreviewEnabledTracks: (t) =>
@@ -1636,7 +1636,7 @@ function $Ue(/** @type {Xen.KeyInput} */ e) {
   return _cvw.isStampTransformHotkey(e.key, e.code);
 }
 function XUe(/** @type {Xen.Props<'stampData' | 'setStatus'>} */ e) {
-  const t = (/** @type {Xen.KeyInput} */ n, r) => {
+  const t = (/** @type {Xen.KeyInput} */ n, /** @type {string} */ r) => {
     if (e.activeTool !== "stamp" || !$Ue(n)) return !1;
     const a = n.target;
     if (yUe(a)) return !1;
@@ -1673,7 +1673,7 @@ function XUe(/** @type {Xen.Props<'stampData' | 'setStatus'>} */ e) {
   };
   return (
     P.useEffect(() => {
-      const n = (r) => {
+      const n = (/** @type {KeyboardEvent} */ r) => {
         t(r, "strict");
       };
       return (
@@ -1682,7 +1682,7 @@ function XUe(/** @type {Xen.Props<'stampData' | 'setStatus'>} */ e) {
       );
     }),
     P.useEffect(() => {
-      const n = (r) => {
+      const n = (/** @type {KeyboardEvent} */ r) => {
         const a = r.key.toLowerCase();
         a in e.stampArrowHoldRef.current && delete e.stampArrowHoldRef.current[a];
       };

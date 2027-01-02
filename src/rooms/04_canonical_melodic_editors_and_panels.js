@@ -70,7 +70,7 @@ function h7e(/** @type {Xen.Props<'loopComposer'>} */ { overviewRef: e, loopComp
     lastRightRef = P.useRef(0),
     canvasRef = P.useRef(/** @type {HTMLCanvasElement | null} */ (null)),
     [canvasTick, setCanvasTick] = P.useState(0),
-    playAtClientX = (clientX) => {
+    playAtClientX = (/** @type {number} */ clientX) => {
       const /** @type {HTMLElement} */ el = e?.current;
       if (!el || typeof onPlay !== "function") return;
       const rect = el.getBoundingClientRect(),
@@ -832,7 +832,7 @@ function H$(/** @type {Xen.Props<'onMutateLoopComposer'>} */ {
     onCommit: o
   });
 }
-function zp(e) {
+function zp(/** @type {number} */ e) {
   return Number.isFinite(e) ? Math.max(0, Math.min(1, e)) : 0;
 }
 function Dy(e, t = 0.05) {
@@ -848,12 +848,12 @@ function Dy(e, t = 0.05) {
       ? { startRatio: Math.max(0, 1 - n), endRatio: 1 }
       : { startRatio: o - i, endRatio: o + i };
 }
-function mP(/** @type {HTMLElement} */ e, t) {
+function mP(/** @type {HTMLElement} */ e, /** @type {number} */ t) {
   if (!e) return 0;
   const n = e.getBoundingClientRect();
   return zp((t - n.left) / Math.max(1, n.width));
 }
-function x7e(e, t, n, r = 0.05) {
+function x7e(e, /** @type {string} */ t, /** @type {number} */ n, r = 0.05) {
   const a = Dy(e, r),
     o = zp(n);
   return Dy(
@@ -863,7 +863,7 @@ function x7e(e, t, n, r = 0.05) {
     r
   );
 }
-function wz(e) {
+function wz(/** @type {number} */ e) {
   return `${Math.round(zp(e) * 100)}%`;
 }
 function M7e({
@@ -879,7 +879,7 @@ function M7e({
   const l = P.useRef(/** @type {HTMLDivElement | null} */ (null)),
     c = Dy(e, a),
     d = Math.max(0, c.endRatio - c.startRatio) * 100,
-    p = P.useCallback((g) => `${o}: ${g === "start" ? "Start" : "End"} moved.`, [o]),
+    p = P.useCallback((/** @type {string} */ g) => `${o}: ${g === "start" ? "Start" : "End"} moved.`, [o]),
     f = P.useCallback(
       (/** @type {Xen.MouseInput} */ g) => {
         if (
@@ -896,19 +896,19 @@ function M7e({
       [r]
     ),
     b = P.useCallback(
-      (g) => (/** @type {Xen.MouseInput} */ y) => {
+      (/** @type {string} */ g) => (/** @type {Xen.MouseInput} */ y) => {
         if (y.button !== 0) return;
         const x = l.current;
         if (!x) return;
         (y.preventDefault(), y.stopPropagation());
         const A = mP(x, y.clientX);
         n?.(g, A, y);
-        const M = (R) => {
+        const M = (/** @type {number} */ R) => {
           const k = x7e(c, g, mP(x, R), a);
           t(g === "start" ? { startRatio: k.startRatio } : { endRatio: k.endRatio }, p(g));
         };
         M(y.clientX);
-        const v = (R) => M(R.clientX),
+        const v = (/** @type {PointerEvent} */ R) => M(R.clientX),
           w = () => {
             (window.removeEventListener("pointermove", v),
               window.removeEventListener("pointerup", w),
@@ -957,7 +957,7 @@ function M7e({
     ]
   });
 }
-function w7e(/** @type {Float32Array} */ e, t) {
+function w7e(/** @type {Float32Array} */ e, /** @type {number} */ t) {
   if (e.length === 0 || t <= 0) return new Float32Array(t);
   const n = new Float32Array(t);
   for (let r = 0; r < t; r += 1) {
@@ -978,7 +978,7 @@ function R7e(e, t) {
 async function C7e(e, t, n) {
   const r = await gw(e);
   if (!r) return null;
-  let i = null;
+  let /** @type {AudioBuffer | null} */ i = null;
   if (globalThis.__XenAudioDecode?.decode) {
     i = await globalThis.__XenAudioDecode.decode(r, { name: r.name || "", type: r.type || "" });
   } else {
@@ -1017,7 +1017,7 @@ async function C7e(e, t, n) {
     sourceDurationSec: s
   };
 }
-function k7e(e, t, n, r) {
+function k7e(e, t, /** @type {number | import('../ts/core/units').NormalizedUnit} */ n, /** @type {number | import('../ts/core/units').NormalizedUnit} */ r) {
   const /** @type {CanvasRenderingContext2D} */ a = e.getContext("2d");
   if (!a) return;
   const { width: o, height: i } = e;
@@ -1068,7 +1068,7 @@ function k7e(e, t, n, r) {
     (a.font = "11px sans-serif"),
     a.fillText("Range of Effect", Math.min(o - 80, c + 8), 14));
 }
-function P7e(e) {
+function P7e(/** @type {number} */ e) {
   return Number.isFinite(e) ? Math.max(0, Math.min(1, e)) : 0;
 }
 function I7e(/** @type {Xen.Props<'onMutateLoopComposer'>} */ {

@@ -33,7 +33,7 @@
  * `wire_to_psy`, `psy_to_wire`, `center_shine`, `edge_tension`).
  * Splits normalized X into `wire` (Jawari buzz) and `shine` (dual-vowel formant + air) weights.
  */
-const __wave39MakeGradient = (e, t, n) => {
+const __wave39MakeGradient = (/** @type {number} */ e, /** @type {boolean | undefined} */ t, /** @type {string} */ n) => {
   if (!t || n === "none") {
     return {
       amount: 0,
@@ -147,7 +147,7 @@ const __wave39MakeGradient = (e, t, n) => {
 };
 
 /** 16-slot FIFO memo cache around `__wave39MakeGradient` for rapid playfield sweeps. */
-function oZ(e, t, n) {
+function oZ(/** @type {number} */ e, /** @type {boolean | undefined} */ t, /** @type {string} */ n) {
   const x = __wave39GradientCache.find((v) => Object.is(v.x, e) && v.enabled === t && v.mode === n);
   if (x) return x.value;
   const value = __wave39MakeGradient(e, t, n);
@@ -157,14 +157,14 @@ function oZ(e, t, n) {
 }
 
 /** Playfield X-axis loudness multiplier (`left_quiet_right_loud` / `left_loud_right_quiet`). */
-const iZ = (e, t, n) =>
+const iZ = (/** @type {number} */ e, /** @type {boolean} */ t, n) =>
   __XenTs_fxCurvesAndAudioTaps.computePlayfieldLoudnessMultiplier(e, t, n, vr, ry);
 
 /** Evaluates normalized voice amplitude decay profile at progress `e` in [0..1]. */
-const Ex = (e, t) => __XenTs_fxCurvesAndAudioTaps.evaluateVoiceDecayProfile(e, t);
+const Ex = (/** @type {number} */ e, /** @type {string} */ t) => __XenTs_fxCurvesAndAudioTaps.evaluateVoiceDecayProfile(e, t);
 
 /** Maps scale degree index `t` of `n` to hue angle [0..270°] (null for top tritave degree in `bp`). */
-const bj = (e, t, n) => __XenTs_fxCurvesAndAudioTaps.mapScaleDegreeToHue(e, t, n);
+const bj = (/** @type {string} */ e, /** @type {number} */ t, /** @type {number} */ n) => __XenTs_fxCurvesAndAudioTaps.mapScaleDegreeToHue(e, t, n);
 
 /* ============================================================================
  * 2. Microtonal Scale Grid & Keyboard Pitch Resolver (LRU-Cached)
@@ -186,11 +186,11 @@ const {
 const y1 = new Map(); // LRU cache: grid frequency list
 const P5 = new Map(); // LRU cache: descending keyboard frequency list
 
-const yj = (e, t, n, r, a) => __XenTs_microtonalGridResolver.buildGridCacheKey(a, t, e, n, r);
-const RA = (e, t, n) => __XenTs_microtonalGridResolver.lruSet(e, t, n, sZ);
+const yj = (/** @type {number | import('../../ts/core/units').FrequencyHz} */ e, /** @type {string} */ t, n, r, /** @type {string} */ a) => __XenTs_microtonalGridResolver.buildGridCacheKey(a, t, e, n, r);
+const RA = (e, /** @type {string} */ t, /** @type {number[]} */ n) => __XenTs_microtonalGridResolver.lruSet(e, t, n, sZ);
 
 /** @returns {import('../../ts/runtime/microtonalGridResolver').GridTuningSpec} */
-const __xenResolveGridSpec = (t) =>
+const __xenResolveGridSpec = (/** @type {string} */ t) =>
   t === "ji"
     ? { mode: "ji", ratios: fc.map((x) => x.ratio) }
     : { mode: "cents", stepCents: Kp(t), periodRatio: AF(t) };
@@ -199,7 +199,7 @@ const __xenResolveGridSpec = (t) =>
  * Generates sorted visible grid frequencies (Hz) for base `e`, tuning `t`, muted degree
  * indices `n`, and per-degree 10-cent shift offsets `r`.
  */
-const Fx = (e, t, n = [], r = []) => {
+const Fx = (/** @type {number | import('../../ts/core/units').FrequencyHz} */ e, /** @type {string} */ t, /** @type {readonly number[]} */ n = [], /** @type {readonly number[]} */ r = []) => {
   const a = yj(e, t, n, r, "grid");
   const o = Sj(y1, a);
   if (o) return o;
@@ -226,7 +226,7 @@ const lZ = (e, t, n, r = [], a = []) => {
 
 /* GRID-SHIFT-KBD-01: keys belong to scale steps. Offsets (Shift grid, dragged triangles)
    retune a key, they never re-cut the window. Range and anchor use the UNSHIFTED line. */
-const __xenKeyPairs = (e, t, n = [], r = []) =>
+const __xenKeyPairs = (/** @type {number | import('../../ts/core/units').FrequencyHz} */ e, /** @type {string} */ t, n = [], r = []) =>
   __xenBuildUnshiftedAnchorKeyPairs({
     baseFreq: e,
     spec: __xenResolveGridSpec(t),
@@ -236,7 +236,7 @@ const __xenKeyPairs = (e, t, n = [], r = []) =>
   });
 
 /** Returns descending keyboard note frequencies starting from the root anchor downward. */
-const uw = (e, t, n = [], r = []) => {
+const uw = (/** @type {number | import('../../ts/core/units').FrequencyHz} */ e, /** @type {string} */ t, n = [], r = []) => {
   const a = yj(e, t, n, r, "keyboard");
   const o = Sj(P5, a);
   if (o) return o;
@@ -245,7 +245,7 @@ const uw = (e, t, n = [], r = []) => {
 
 /* Keyboard frequencies continue through the actual tuning when the viewport has fewer
    degrees than physical key positions. Never replay the final note for missing indices. */
-const wF = (e, t, n, r, a = [], o = []) =>
+const wF = (/** @type {number | import('../../ts/core/units').FrequencyHz} */ e, /** @type {string} */ t, /** @type {number} */ n, /** @type {number} */ r, a = [], o = []) =>
   __xenResolveKeyboardNoteFrequency({
     notes: uw(e, t, a, o),
     periodRatio: AF(t),
@@ -256,7 +256,7 @@ const wF = (e, t, n, r, a = [], o = []) =>
 const cZ = (e, t, n, r, a = [], o = []) => __xenResolveKeyboardIndex(uw(e, t, a, o).length, n, r);
 
 /** Steps playfield Y coordinate `e` by `t` scale degrees along the active grid `Fx`. */
-const uZ = (e, t, n, r, a = [], o = []) => {
+const uZ = (/** @type {number} */ e, /** @type {number} */ t, n, r, /** @type {readonly number[]} */ a = [], o = []) => {
   const i = Qa(e);
   const s = Fx(n, r, a, o);
   if (!s.length) return e;
@@ -764,7 +764,7 @@ function mZ(e) {
 
 const pZ = (e, t) => __XenTs_fxCurvesAndAudioTaps.analyseTapMeter(e, t);
 
-const hZ = (e, t, n, r, a) => __XenTs_fxCurvesAndAudioTaps.createAudioTapSnapshot(e, t, n, r, a);
+const hZ = (/** @type {import('../../ts/runtime/fxCurvesAndAudioTaps').AudioTapPoint} */ e, /** @type {AnalyserNode | null} */ t, n, /** @type {number} */ r, a) => __XenTs_fxCurvesAndAudioTaps.createAudioTapSnapshot(e, t, n, r, a);
 
 const fZ = (e, /** @type {import('../../ts/runtime/fxCurvesAndAudioTaps').AudioTapSnapshot} */ t, n = 24) => __XenTs_fxCurvesAndAudioTaps.pushAudioTapSnapshot(e, t, n);
 
@@ -775,17 +775,17 @@ const vj = (e) => __XenTs_fxCurvesAndAudioTaps.diagnoseAudioTapBottleneck(e);
 
 const bZ = __XenTs_fxCurvesAndAudioTaps.DEFAULT_PSYCHEDELIC_SPIRAL_PARAMS;
 
-const Mn = (/** @type {AudioParam} */ e, t, /** @type {BaseAudioContext} */ n, r = 0.03) => {
+const Mn = (/** @type {AudioParam} */ e, /** @type {number} */ t, /** @type {BaseAudioContext} */ n, r = 0.03) => {
   Io(e, t, n.currentTime, r, !0);
 };
 
 /** Asymmetric cubic-tanh + sine wavefolder transfer curve for PsychedelicSpiral (`vZ`). */
-const yZ = (e, t, n = 4096) => __XenTs_fxCurvesAndAudioTaps.makePsychedelicSpiralCurve(e, t, n);
+const yZ = (/** @type {number} */ e, /** @type {number} */ t, n = 4096) => __XenTs_fxCurvesAndAudioTaps.makePsychedelicSpiralCurve(e, t, n);
 
 const SZ = (e = 2048) => __XenTs_fxCurvesAndAudioTaps.makeSpiralOutputClipperCurve(e);
 
 /** Builds a cascaded chain of `t` all-pass BiquadFilters (`Q = 0.9`). */
-const E5 = (/** @type {BaseAudioContext} */ e, t) => {
+const E5 = (/** @type {BaseAudioContext} */ e, /** @type {number} */ t) => {
   const n = Array.from({ length: t }, () => {
     const r = e.createBiquadFilter();
     r.type = "allpass";
@@ -1168,7 +1168,7 @@ class vZ {
     return { ...this.options };
   }
 
-  connect(t) {
+  connect(/** @type {GainNode} */ t) {
     this.output.connect(t);
   }
 

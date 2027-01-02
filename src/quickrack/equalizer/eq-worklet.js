@@ -197,7 +197,7 @@ function __xenEqLiveModule(){
 }
 const __XenEqLive=(()=>{
  const contexts=new WeakMap(),coefficientCache=new WeakMap();
- function coefficients(plan,count,rate){
+ function coefficients(plan,count,/** @type {number} */ rate){
   // EQ paths of one Hold retain different destinations, but share the exact
   // immutable plan. Reuse its RBJ work; each transferable owns a small copy.
   const cached=coefficientCache.get(plan);
@@ -228,7 +228,7 @@ const __XenEqLive=(()=>{
   return job;
  }
  function create(/** @type {BaseAudioContext} */ ctx,plan,count,options={}){
-  let revision=0,last=plan,lastCount=count,disposed=false,queued=null,timer=null,dueAt=0,lastSent=0;
+  let revision=0,last=plan,lastCount=count,disposed=false,queued=null,/** @type {number | null} */ timer=null,dueAt=0,lastSent=0;
   const initial={...coefficients(plan,count,ctx.sampleRate),revision};
   const node=new AudioWorkletNode(ctx,'xensonar-eq-live-v2',{numberOfInputs:1,numberOfOutputs:1,
    outputChannelCount:[2],channelCount:2,channelCountMode:'explicit',processorOptions:{initial,deferTransitions:options.deferTransitions===true}});

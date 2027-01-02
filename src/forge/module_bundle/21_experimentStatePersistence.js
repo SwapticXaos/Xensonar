@@ -118,17 +118,17 @@ function browserStorage() {
 function createExperimentStatePersistenceController(args) {
 const debounceMs = Math.max(100, args.debounceMs ?? 900);
 const maxLatencyMs = Math.max(debounceMs, args.maxLatencyMs ?? 4000);
-let idleTimer = null;
-let hardTimer = null;
+let /** @type {number | null} */ idleTimer = null;
+let /** @type {number | null} */ hardTimer = null;
 /** @type {Promise<any>} */
 let writeChain = Promise.resolve();
 // A controller owns one subscription lifetime and at most one restore operation.
-let startPromise = null;
-let restorePromise = null;
+let /** @type {Promise<void> | null} */ startPromise = null;
+let /** @type {Promise<boolean> | null} */ restorePromise = null;
 let restoring = false;
 let restoreComplete = false;
 let protectingSavedState = false;
-let lastError = null;
+let /** @type {string | null} */ lastError = null;
 let lastSavedAt = 0;
 let lastRestoredAt = 0;
 let restoreSkippedForInteraction = false;
@@ -403,7 +403,7 @@ if (disposed)
 return;
 // Transport animation and preparation progress are not part of the saved workspace.
 // Observe every other field conservatively, including future store additions.
-const subscribeChanges = (source, read, ignoredKeys) => {
+const subscribeChanges = (source, read, /** @type {string[]} */ ignoredKeys) => {
 const ignored = new Set(ignoredKeys);
 let previous = read();
 return source.subscribe(() => {

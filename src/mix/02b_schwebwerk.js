@@ -5,12 +5,12 @@
 const __XenSchwebwerk=(()=>{
  const PREFIX='schwebwerk:',KEY='xensonar.schwebwerk.sounds.v1';
  const FACTORY_NAMES=['Stretched World','Gahjer World','Gahjer Canyon','Gahjer Needle','Gahjer Fold','Stretched Grid','Stretched Tide','Narrow World','Breathing Bars','Hollow Drift','Still Water','Chromaflux','Resonant Bloom','Afterimage','Overtone Ripple','Gahjer Memory','Silent Bow','Harmonic Bow'];
- let chunk=null,bound=null,raw=null,cache=[],readAt=0;
+ let chunk=null,bound=null,/** @type {string | null} */ raw=null,cache=[],readAt=0;
  function load(){if(chunk)return chunk;chunk=__xenLoadChunk('schwebwerk');chunk.host.bindCursor(bound);chunk.editor.connect({listChanged(){cache=[];__XenSynthRegistry.changed()}});return chunk}
- const entry=(id,name,kind)=>({value:PREFIX+id,label:name,hint:'Aetherloom · '+kind+' · the voices tune by listening',originLabel:'Aetherloom'});
+ const entry=(/** @type {string} */ id,/** @type {string} */ name,/** @type {string} */ kind)=>({value:PREFIX+id,label:name,hint:'Aetherloom · '+kind+' · the voices tune by listening',originLabel:'Aetherloom'});
  /* menus are rebuilt on many renders: storage is read at most once per second */
  function entries(){const now=Date.now();if(cache.length&&now-readAt<1000)return cache;readAt=now;
-  let text=null;try{text=localStorage.getItem(KEY)}catch{}
+  let /** @type {string | null} */ text=null;try{text=localStorage.getItem(KEY)}catch{}
   if(text===raw&&cache.length)return cache;raw=text;
   const list=FACTORY_NAMES.map(name=>entry('factory:'+name,name,'factory'));
   try{const data=text?JSON.parse(text):null;
@@ -18,7 +18,7 @@ const __XenSchwebwerk=(()=>{
   }catch{}
   return cache=list}
  window.addEventListener('storage',event=>{if(event.key!==KEY&&event.key!==null)return;cache=[];chunk?.sounds.forget();chunk?.host.refresh();__XenSynthRegistry.changed()});
- const call=name=>(...args)=>chunk?.host[name](...args);
+ const call=(/** @type {string} */ name)=>(...args)=>chunk?.host[name](...args);
  __XenSynthRegistry.register({
   id:'schwebwerk',label:'Aetherloom',order:45,prefix:PREFIX,builtin:true,directDispatch:true,
   capabilities:{envelope:'sustained',pitchMode:'hz',targets:['wave','keyboard','particle'],supportsHoldPattern:true,supportsGlide:true,supportsPan:false,maxParticleVoices:6},

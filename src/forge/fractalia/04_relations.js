@@ -1,7 +1,7 @@
 /* F4 revision 1. Continuous mass flow is authoritative. Bands/links are a
    confidence-weighted description, never a claim about drawing history. */
 async function analyzeFractaliaRelations(material,{check=()=>{},onProgress=/** @type {(...progress: any[]) => void} */ (()=>{})}={}) {
- const {columns:C,rows:R,field}=material,clamp=(v,a=0,b=1)=>Math.max(a,Math.min(b,v)),eps=1e-18;
+ const {columns:C,rows:R,field}=material,clamp=(/** @type {number} */ v,a=0,b=1)=>Math.max(a,Math.min(b,v)),eps=1e-18;
  const raw=[],smooth=[],bands=[],profile=new Float64Array(R),strength=[],links=[];
  const radius=Math.max(1,Math.round(R/128));let first=C,last=0;
  for(let x=0;x<C;x++) {

@@ -20,8 +20,8 @@
  #xen-sound-recipe-dialog .xsr-note{font-size:12px;background:#272942;border-left:3px solid #b2a6ef;padding:8px;margin-top:12px}
  `;
  function close(){if(!dialog)return;dialog.remove();dialog=null;document.removeEventListener('keydown',esc);}
- function esc(event){if(event.key==='Escape'){event.stopPropagation();close();}}
- function download(payload,filename){
+ function esc(/** @type {KeyboardEvent} */ event){if(event.key==='Escape'){event.stopPropagation();close();}}
+ function download(/** @type {string} */ payload,/** @type {string} */ filename){
   const blob=new Blob([payload],{type:'application/json;charset=utf-8'});
   const url=URL.createObjectURL(blob),link=document.createElement('a');
   link.href=url;link.download=filename;link.hidden=true;document.body.appendChild(link);link.click();link.remove();
@@ -47,8 +47,8 @@
   <p class="xsr-note">Read-only: these native instrument files contain sound parameters only. No BPM, tuning, Hold patterns, global pan, sessions or diagnostic logs. Editor drafts are available after changes are committed. Nothing is written to your instrument library.</p>
   <p id="xsr-status" role="status" aria-live="polite"></p></section>`;
   document.body.appendChild(dialog);
-  const one=id=>dialog.querySelector('#'+id),status=one('xsr-status');let available=[];
-  function updateInfo(kind){const select=one('xsr-'+kind),chosen=available.find(x=>x.key===select.value),info=one('xsr-'+kind+'-info');
+  const one=(/** @type {string} */ id)=>dialog.querySelector('#'+id),status=one('xsr-status');let available=[];
+  function updateInfo(/** @type {string} */ kind){const select=one('xsr-'+kind),chosen=available.find(x=>x.key===select.value),info=one('xsr-'+kind+'-info');
     info.textContent=chosen?chosen.origin+' · '+chosen.info:'No complete instrument found.';
     one('xsr-'+kind+'-export').disabled=!chosen;
   }
@@ -67,7 +67,7 @@
     status.textContent=available.length+' complete instrument sources found.'+(result.warnings.length?' Some sources unavailable: '+result.warnings.join('; '):'');
    }catch(error){status.textContent='Could not inspect instruments: '+String(error?.message??error);}
   }
-  function exportKind(kind){
+  function exportKind(/** @type {string} */ kind){
    const selected=one('xsr-'+kind).value,item=available.find(x=>x.key===selected);
    if(!item){status.textContent='Choose an instrument first.';return;}
    try{

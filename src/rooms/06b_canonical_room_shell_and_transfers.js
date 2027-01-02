@@ -1412,7 +1412,7 @@ function __f334CreateTransfer(/** @type {Xen.LoopComposer} */ composer, /** @typ
       .map((marker) => marker.beat / beatsPerBar)
   };
 }
-async function __mlSendRawToAudioImport(request) {
+async function __mlSendRawToAudioImport(/** @type {Xen.Props<"loopComposer" | "materialExport">} */ request) {
   const rendered = await VR(request);
   if (!(rendered?.blob instanceof Blob) || !rendered.blob.size)
     throw new Error("Rendered Melodic Loop audio is empty.");
@@ -1425,7 +1425,7 @@ async function __mlSendRawToAudioImport(request) {
     "Raw Melodic Loop audio submitted to Spectral Forge Audio Import · ready for Extract Timbre after loading."
   );
 }
-async function __mlSendRenderedAudioToSpectral(request) {
+async function __mlSendRenderedAudioToSpectral(/** @type {Xen.Props<"loopComposer" | "materialExport">} */ request) {
   const rendered = await VR(request);
   const raw = await Cg(
     new File([rendered.blob], rendered.fileName, { type: rendered.blob.type || "audio/wav" })

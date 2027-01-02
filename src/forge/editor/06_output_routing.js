@@ -10,7 +10,7 @@
 // src/ts/forge/carrierOutputRouting.ts (__XenTs_carrierOutputRouting).
 const __carrierRouting = __XenTs_carrierOutputRouting;
 
-function __forgeRenderedTransferIdentity(machineId) {
+function __forgeRenderedTransferIdentity(/** @type {string} */ machineId) {
   const isPassageImplant =
     typeof __ForgePassageImplant !== "undefined" && __ForgePassageImplant.is(machineId);
   const isForgeVoice = !isPassageImplant && machineId !== "fractalia-self-carrier" && __ForgeVoices.is(machineId);
@@ -82,7 +82,7 @@ const LK = 44100,
   DK = __carrierRouting.measureAudioBufferLevels,
   Ize = __carrierRouting.buildCarrierArtifactSummary;
 
-function pze(frameCount, sampleRate) {
+function pze(/** @type {number} */ frameCount, /** @type {number} */ sampleRate) {
   const frames = Math.max(1, Math.round(frameCount)),
     sr = Math.max(8e3, Math.round(sampleRate || LK)),
     Offline = globalThis.OfflineAudioContext ?? globalThis.webkitOfflineAudioContext;
@@ -92,7 +92,7 @@ function pze(frameCount, sampleRate) {
   return new Ctx({ sampleRate: sr }).createBuffer(1, frames, sr);
 }
 
-function M_(note, kind, resolution = 96) {
+function M_(note, /** @type {import('../../ts/runtime/localFieldCurves').LocalFieldInterpreterKind} */ kind, resolution = 96) {
   if (!note.localField) return null;
   const field = $p(Zr(note.localField), kind);
   if (!field.enabled || field.bypassed) return null;
@@ -174,7 +174,7 @@ function Aze(key) {
 function xze(key, value) {
   !key || !value || NK.set(key, value);
 }
-function Mze(machineId) {
+function Mze(/** @type {string} */ machineId) {
   return __carrierRouting.resolveCarrierMachineLabel(machineId, (id) => mo(id).shortLabel);
 }
 
@@ -285,7 +285,7 @@ function Wze() {
 /* xen-lazy:canonical */
 
 /* xen-lazy:canonical */
-function zK(/** @type {AudioBuffer} */ buffer, startSec, durationSec, profile) {
+function zK(/** @type {AudioBuffer} */ buffer, /** @type {number} */ startSec, /** @type {number} */ durationSec, /** @type {import('../../ts/runtime/props').DrawnGainProfile | null} */ profile) {
   if (!profile || profile.gains.length === 0 || durationSec <= 1e-4 || profile.rangeDurationSec <= 1e-4) return;
   const len = Math.max(1, buffer.length),
     sr = buffer.sampleRate || 44100,
@@ -302,7 +302,7 @@ function zK(/** @type {AudioBuffer} */ buffer, startSec, durationSec, profile) {
 /* xen-lazy:canonical */
 
 /* xen-lazy:canonical */
-function jK(/** @type {AudioBuffer} */ buffer, startSec, durationSec, warp) {
+function jK(/** @type {AudioBuffer} */ buffer, /** @type {number} */ startSec, /** @type {number} */ durationSec, /** @type {import('../../ts/runtime/props').DrawnWarpProfile | null} */ warp) {
   if (!warp || warp.timeOffsetsSec.length === 0 || durationSec <= 1e-4 || warp.rangeDurationSec <= 1e-4) return;
   const len = Math.max(1, buffer.length),
     sr = buffer.sampleRate || 44100,
@@ -349,7 +349,7 @@ function jK(/** @type {AudioBuffer} */ buffer, startSec, durationSec, warp) {
 /* xen-lazy:canonical */
 
 /* xen-lazy:canonical */
-function VB(/** @type {AudioContext} */ ctx, /** @type {Xen.SourceAsset} */ asset, startSec, durationSec, /** @type {import('../../ts/runtime/props').DrawnGainProfile | null} */ gainProfile = null, /** @type {import('../../ts/runtime/props').DrawnWarpProfile | null} */ warpProfile = null) {
+function VB(/** @type {AudioContext} */ ctx, /** @type {Xen.SourceAsset} */ asset, /** @type {number} */ startSec, /** @type {number} */ durationSec, /** @type {import('../../ts/runtime/props').DrawnGainProfile | null} */ gainProfile = null, /** @type {import('../../ts/runtime/props').DrawnWarpProfile | null} */ warpProfile = null) {
   const sr = asset.sampleRate,
     startIdx = Math.max(0, Math.floor(startSec * sr)),
     frameCount = Math.max(1, Math.floor(durationSec * sr)),
@@ -357,7 +357,7 @@ function VB(/** @type {AudioContext} */ ctx, /** @type {Xen.SourceAsset} */ asse
     len = Math.max(1, endIdx - startIdx),
     channels = asset.channelCount >= 2 ? 2 : 1,
     /** @type {AudioBuffer} */ buf = ctx.createBuffer(channels, len, sr),
-    copySlice = (dst, /** @type {Float32Array} */ src) => {
+    copySlice = (/** @type {Float32Array} */ dst, /** @type {Float32Array} */ src) => {
       for (let i = 0; i < len; i += 1) dst[i] = src[startIdx + i] ?? 0;
     };
   return (
@@ -411,7 +411,7 @@ async function cS(e) {
 const gx = ag.materialBase,
   Jze = "#ec4899";
 /* xen-lazy:canonical */
-function WB(/** @type {Xen.LoopComposer} */ host, targetHz, activeOnly = false) {
+function WB(/** @type {Xen.LoopComposer} */ host, /** @type {number} */ targetHz, activeOnly = false) {
   const hz = Number.isFinite(targetHz) && targetHz > 0 ? targetHz : 55,
     nearest = host.pitchLines.reduce((/** @type {{ index: number; hz: number; label: string; delta: number } | null} */ best, line, idx) => {
       if (activeOnly && (line.muted || host.pitchSteps?.[idx]?.muted)) return best;

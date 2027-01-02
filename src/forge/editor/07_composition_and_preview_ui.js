@@ -7,7 +7,7 @@
  * Preview & transport trim panels continue in 07b_preview_controls_and_panels.js.
  */
 
-function dje(e, t, n, r) {
+function dje(e, t, /** @type {number} */ n, /** @type {string} */ r) {
   const a = Math.max(1, e.baseHz || 220),
     o = new Map(e.tracks.map((c) => [c.id, Number.isFinite(c.pan ?? NaN) ? Number(c.pan) : 0])),
     i = new Map(
@@ -66,7 +66,7 @@ function dje(e, t, n, r) {
     voices: l
   };
 }
-function mje(e, t, n, r, mode) {
+function mje(e, t, n, r, /** @type {string} */ mode) {
   const a = r?.trackId ?? ije,
     o = r?.color ?? sje,
     i = n.prism ? `Carrier · ${n.prism}` : "Carrier Figure";
@@ -566,7 +566,7 @@ function Nje(e) {
     ].join("|")
   );
 }
-async function cA(e, t, n, r) {
+async function cA(/** @type {Promise<AudioBuffer>} */ e, t, n, /** @type {string} */ r) {
   return {
     buffer: await e,
     audioIdentityKey: Nje({ request: t, context: n, source: r }),
@@ -723,7 +723,7 @@ function __xenS1cAssertStructuredRoot(config) {
     );
   return true;
 }
-async function __xenS1cCommitRootBank(entryId, rootConfig) {
+async function __xenS1cCommitRootBank(/** @type {string} */ entryId, rootConfig) {
   __xenS1cAssertStructuredRoot(rootConfig);
   if (typeof entryId !== "string" || !entryId)
     throw Error("Root Follow material identity missing.");
@@ -926,7 +926,7 @@ function KK(/** @type {Xen.Props<'waveformMix'>} */ e) {
     carrierIntegral: Uje(e)
   });
 }
-function Uje(e) {
+function Uje(/** @type {Xen.Props<"waveformMix">} */ e) {
   return e.routeKind !== "basis-hearing"
     ? null
     : {
@@ -1142,13 +1142,13 @@ function r6e() {
     n = P.useRef(!1),
     r = P.useRef(!1),
     a = P.useRef(0),
-    o = P.useRef(null),
+    o = P.useRef(/** @type {number | null} */ (null)),
     i = P.useRef(null),
     s = P.useCallback((E) => {
       const F = i.current;
       return F?.requestKey === E ? F.payload : null;
     }, []),
-    l = P.useCallback((E, F) => {
+    l = P.useCallback((E, /** @type {import('../../ts/forge/projectSnapshot').ProjectSnapshot} */ F) => {
       i.current = { requestKey: E, payload: F };
     }, []),
     c = P.useCallback((E) => {
@@ -1160,10 +1160,10 @@ function r6e() {
         return F.preparedRequestKey === L ? F : { ...F, preparedRequestKey: L };
       });
     }, []),
-    p = P.useCallback((E) => {
+    p = P.useCallback((/** @type {boolean} */ E) => {
       t((F) => (F.prewarmRendering === E ? F : { ...F, prewarmRendering: E }));
     }, []),
-    f = P.useCallback((E) => {
+    f = P.useCallback((/** @type {number} */ E) => {
       t((F) => (Object.is(F.prewarmProgress, E) ? F : { ...F, prewarmProgress: E }));
     }, []),
     b = P.useCallback(() => n.current, []),
@@ -1179,11 +1179,11 @@ function r6e() {
       return ((r.current = !1), E);
     }, []),
     w = P.useCallback(() => ((a.current += 1), a.current), []),
-    R = P.useCallback((E) => a.current === E, []),
+    R = P.useCallback((/** @type {number} */ E) => a.current === E, []),
     k = P.useCallback(() => {
       o.current !== null && (window.clearTimeout(o.current), (o.current = null));
     }, []),
-    I = P.useCallback((E) => {
+    I = P.useCallback((/** @type {number | null} */ E) => {
       (o.current !== null && o.current !== E && window.clearTimeout(o.current), (o.current = E));
     }, []);
   return {
@@ -1369,10 +1369,10 @@ function $K(e = {}) {
           }
           return (T(te.identity), !0);
         },
-        reportProgress: (te, X) => {
+        reportProgress: (te, /** @type {number} */ X) => {
           J(te) && _({ ...te.identity, progress: X });
         },
-        markReady: (te, X) => {
+        markReady: (te, /** @type {boolean} */ X) => {
           J(te) && G({ ...te.identity, cacheHit: X });
         },
         markStale: (te) => {
@@ -1384,7 +1384,7 @@ function $K(e = {}) {
               routeKind: te.identity.routeKind
             });
         },
-        markError: (te, X) => {
+        markError: (te, /** @type {string} */ X) => {
           J(te) && N({ ...te.identity, message: X });
         },
         canPlay: (te) => {
@@ -1457,7 +1457,7 @@ function $K(e = {}) {
     getOrStartInflight: Y
   };
 }
-function i6e(e) {
+function i6e(/** @type {string} */ e) {
   return e === "basis-hearing"
     ? { coldIdleMs: 520, firstDelayMs: 160, retryDelayMs: 140 }
     : { coldIdleMs: 2e3, firstDelayMs: 80, retryDelayMs: 80 };
@@ -1523,7 +1523,7 @@ function s6e(visible = true) {
     };
   }, [visible]);
   return {
-    getQuietWindowState: P.useCallback((route, now = performance.now()) => {
+    getQuietWindowState: P.useCallback((/** @type {string} */ route, now = performance.now()) => {
       const delays = i6e(route),
         state = activity.current;
       const pointerDown = state.mouseDown || state.pointers.size > 0;
@@ -1593,7 +1593,7 @@ async function XK(e, t) {
     (URL.revokeObjectURL(n), _V(n, "spectral-forge-file-image-url-revoked"));
   }
 }
-function Gl(e) {
+function Gl(/** @type {number} */ e) {
   return Math.max(0, Math.min(1, e));
 }
 function u6e(e, t, n, r, a) {
@@ -1624,8 +1624,8 @@ function YK(/** @type {CanvasRenderingContext2D} */ e, t, n, r, a, o, i) {
   const { dx: s, dy: l, drawWidth: c, drawHeight: d } = u6e(n, r, o, i, a);
   (e.drawImage(t, s, l, c, d), e.restore());
 }
-function d6e(/** @type {Float32Array} */ e, t, n, r, a) {
-  const o = (l, c) => {
+function d6e(/** @type {Float32Array} */ e, t, n, /** @type {number} */ r, /** @type {number} */ a) {
+  const o = (/** @type {number} */ l, /** @type {number} */ c) => {
       const d = Math.max(0, Math.min(t - 1, l)),
         p = Math.max(0, Math.min(n - 1, c));
       return e[p * t + d] ?? 1;
@@ -1646,7 +1646,7 @@ function d6e(/** @type {Float32Array} */ e, t, n, r, a) {
       o(r + 1, a + 1);
   return Math.sqrt(i * i + s * s) * 0.25;
 }
-function m6e(/** @type {Float32Array} */ e, t, n, r, a) {
+function m6e(/** @type {Float32Array} */ e, t, n, /** @type {number} */ r, /** @type {number} */ a) {
   let o = 0,
     i = 0;
   for (let s = -1; s <= 1; s++)
@@ -1990,7 +1990,7 @@ function p6e(e) {
     updatePendingAudioImport: A
   };
 }
-function Xk(e) {
+/** @param {string} e */ function Xk(e) {
   return (
     e
       .trim()
@@ -1999,7 +1999,7 @@ function Xk(e) {
       .replace(/^-+|-+$/g, "") || "spectral-material"
   );
 }
-function Yk(/** @type {Blob} */ e, t, n) {
+function Yk(/** @type {Blob} */ e, /** @type {string} */ t, /** @type {string} */ n) {
   const r = URL.createObjectURL(e);
   DV(r, e, t, n);
   const a = document.createElement("a");
@@ -2054,10 +2054,10 @@ function g6e(e) {
               screenReaderLabel: "Preview not rendered yet"
             };
 }
-function Xb(e) {
+function Xb(/** @type {string} */ e) {
   return `relative inline-flex shrink-0 items-center justify-center overflow-hidden rounded border font-bold text-lg leading-none transition-[border-color,box-shadow,transform] duration-150 ${e}`;
 }
-function b6e(e, t) {
+function b6e(e, /** @type {number} */ t) {
   const n = e * t,
     r = Math.floor(n / 60),
     a = n % 60;
@@ -2128,9 +2128,9 @@ function A6e(e) {
  * If the current machine happens to supply a Fretless timbre it rides along as an
  * optional extra; otherwise the notes carry none and the receiving track's
  * instrument plays them (same as Scattered). */
-function __xenSfmlFieldChoice(/** @type {Xen.ForgeWorkspace} */ state, snapshot, options = {}) {
+function __xenSfmlFieldChoice(/** @type {Xen.ForgeWorkspace} */ state, /** @type {import('../../ts/forge/projectSnapshot').ProjectSnapshot} */ snapshot, options = {}) {
   const machineId = state.carrierIntegralSelection?.machineId ?? null;
-  let timbre = null;
+  let /** @type {import('../../ts/runtime/rflBankAndMaterialSelection').CarrierIntegralTimbre | null} */ timbre = null;
   if (machineId)
     try {
       const policy = oze({ machineId, targetId: "melodic-pink-export" });
@@ -2248,7 +2248,7 @@ function __xenSfmlPreflightContract(e) {
       };
 }
 function __xenSfmlDirectAvailability(/** @type {Xen.ForgeWorkspace} */ state, /** @type {import('../../ts/forge/forgeState').NavigatorSelection | null} */ selection) {
-  const off = (reason) => ({ ready: false, reason }),
+  const off = (/** @type {string} */ reason) => ({ ready: false, reason }),
     on = () => ({ ready: true, reason: null });
   let plan = null,
     reason = null;
@@ -2312,10 +2312,10 @@ async function __xenSfmlPrepareRawListeningBeforeGuard(requestedRoute) {
   if (!ready())
     await /** @type {Promise<void>} */ (new Promise((resolve, reject) => {
       let settled = false,
-        timer = null,
+        /** @type {number | null} */ timer = null,
         unsubscribeRouting = () => {},
         unsubscribeDonor = () => {};
-      const finish = (error) => {
+      const finish = (/** @type {Error | null} */ error) => {
         if (settled) return;
         settled = true;
         clearTimeout(timer);
@@ -2375,7 +2375,7 @@ const __XenSFMLP8 = (() => {
     snapshot.selection === selection &&
     snapshot.pitchSemis === __f3565PitchSemis() &&
     fields.every((key, index) => snapshot.values[index] === state?.[key]);
-  const make = (entryId, detail, /** @type {Xen.ForgeWorkspace} */ state) => ({
+  const make = (/** @type {string | null} */ entryId, detail, /** @type {Xen.ForgeWorkspace} */ state) => ({
     schemaVersion: 1,
     transferId: crypto.randomUUID(),
     entryId,
@@ -2419,7 +2419,7 @@ const __XenSFMLP8 = (() => {
 function x6e(e) {
   const __f345BusyRef = P.useRef(false),
     __f345Transfer = P.useRef(null),
-    __f345Status = (message) => e.setStatusMessage(message);
+    __f345Status = (/** @type {string} */ message) => e.setStatusMessage(message);
   P.useEffect(
     () =>
       Xd("carrierIntegralMelodicPinkExportAck", (ack) => {
@@ -2550,7 +2550,7 @@ function x6e(e) {
           const figureOnly =
             pink && ["scattered", "last-hearing", "monotone"].includes(/** @type {any} */ (selectedPinkMode));
           const requestedRawRoute = pink ? __f333Route(pe.getState()) : null;
-          let rawPreflightError = null;
+          let /** @type {string | null} */ rawPreflightError = null;
           if (pink && !figureOnly) {
             try {
               await __xenSfmlPrepareRawListeningBeforeGuard(requestedRawRoute);
@@ -2581,7 +2581,7 @@ function x6e(e) {
           const capturedDuration = e.getActivePreviewDuration();
           const pinkId = pink ? "carrier-integral-live-pink-" + crypto.randomUUID() : null;
           let clip = null,
-            rawUnavailable = null,
+            /** @type {string | null} */ rawUnavailable = null,
             rendered;
           // A failed Donor preflight is NOT permission to render a different hearing.
           // Geometry-only Scattered remains available if a valid figure exists.
@@ -2720,7 +2720,7 @@ function x6e(e) {
           }
           // P8: pending pointer preflight, followed by the existing verified durable commit.
           // The old bu() publishes to the in-memory bank before its IndexedDB write settles.
-          let entry,
+          let /** @type {Xen.MaterialEntry} */ entry,
             transferTicket = null;
           if (pink && pinkPlan?.detail) {
             transferTicket = __XenSFMLP8.make(pinkId, pinkPlan.detail, state);

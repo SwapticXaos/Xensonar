@@ -171,7 +171,7 @@
     const h = P.createElement,
       params = __NodalBallGrid.params();
     const mode = mix.ballToneMode === "grid" ? "grid" : "continuous";
-    const label = (text, child) =>
+    const label = (/** @type {string} */ text, child) =>
       h(
         "label",
         { style: { display: "flex", flexDirection: "column", gap: 4, minWidth: 120 } },
@@ -1149,7 +1149,7 @@
   }
   function Roe() {
     const [e, t] = P.useState([]),
-      [n, r] = P.useState(null);
+      [n, r] = P.useState(/** @type {number | null} */ (null));
     return (
       P.useEffect(() => {
         let o = !1;
@@ -1292,8 +1292,8 @@
   function NodalGateSeal() {
     const h = P.createElement,
       k = 2.3,
-      m = (v) => ((v - 32) * k).toFixed(1),
-      fly = (dx, dy) => ({ "--dx": dx.toFixed(1) + "px", "--dy": dy.toFixed(1) + "px" });
+      m = (/** @type {number} */ v) => ((v - 32) * k).toFixed(1),
+      fly = (/** @type {number} */ dx, /** @type {number} */ dy) => ({ "--dx": dx.toFixed(1) + "px", "--dy": dy.toFixed(1) + "px" });
     const runes = Array.from({ length: 24 }, (_, i) =>
       h("path", {
         key: i,
@@ -1311,14 +1311,14 @@
         transform: `rotate(${i * 7.5})`
       })
     );
-    const out = (x, y, f = 150) => {
+    const out = (/** @type {number} */ x, /** @type {number} */ y, f = 150) => {
       const dx = x - 32,
         dy = y - 32,
         l = Math.hypot(dx, dy) || 1;
       return fly((dx / l) * f, (dy / l) * f);
     };
     // NODAL-GATE-02: while the gate closes every part grows out of the middle to its place, the inner ones first (--bx/--by: from the middle, --bd: delay by distance).
-    const grow = (x, y) => ({
+    const grow = (/** @type {number} */ x, /** @type {number} */ y) => ({
       "--bx": (-(x - 32) * k).toFixed(1) + "px",
       "--by": (-(y - 32) * k).toFixed(1) + "px",
       "--bd": (0.62 + Math.hypot(x - 32, y - 32) * 0.03).toFixed(2) + "s"
@@ -1464,7 +1464,7 @@
       onRef = P.useRef(on);
     phaseRef.current = phase;
     onRef.current = on;
-    const go = (next, ms, after) => {
+    const go = (/** @type {string} */ next, /** @type {number} */ ms, after) => {
       clearTimeout(timer.current);
       setPhase(next);
       if (after) timer.current = setTimeout(after, ms);
@@ -1538,7 +1538,7 @@
   /* VIEWSCREEN-CONSOLE-01: purely decorative console under the Art Installation field (static markup, styled in
    styles/post-oct/viewscreen-console-01.css; no state, no canvas access). */
   function NodalViewscreenConsole() {
-    const win = (cls) => u.jsx("i", { className: "nd-tng-win " + cls });
+    const win = (/** @type {string} */ cls) => u.jsx("i", { className: "nd-tng-win " + cls });
     return u.jsxs("div", {
       className: "nd-tng-console",
       "aria-hidden": "true",

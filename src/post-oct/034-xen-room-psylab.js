@@ -7,7 +7,7 @@
  * Data owner: localStorage "xensonar.psylab.instruments.v1" (working patch + user patches, view and metronome preferences). The grid is owned by the Main Room.
  * Bounce renders the same engine offline and hands the PCM to __XenMultitrackInbox (durable Material). */
 const STORE_KEY='xensonar.psylab.instruments.v1',FORMAT='xensonar.psylab',VERSION=1;
-const clamp=(v,lo,hi)=>Math.max(lo,Math.min(hi,v));
+/** @param {number} v @param {number} lo @param {number} hi */ const clamp=(v,lo,hi)=>Math.max(lo,Math.min(hi,v));
 const uid=()=>globalThis.crypto?.randomUUID?.()??(Date.now().toString(36)+Math.random().toString(36).slice(2,8));
 
 /* index, key, label, min, max, default, curve (lin | exp | cube = fine around zero), unit, group */
@@ -59,7 +59,7 @@ const GROUPS=[['hydra','HYDRA','Three operators in a feedback ring: A is heard, 
  ['crystal','CRYSTAL','Resonators tuned to the Main Room grid ring along with the sound.'],
  ['chaos','CHAOS','A Lorenz attractor moves the sound. It never repeats.'],['out','OUT','']];
 function toUnit(p,v){return PM.psyParamToUnit(p,v)}
-function fromUnit(p,t){return PM.psyParamFromUnit(p,t)}
+/** @param {number} t */ function fromUnit(p,t){return PM.psyParamFromUnit(p,t)}
 function fmt(p,v){return PM.formatPsyParamValue(p,v)}
 function defaultParams(){return RANGES.def.slice()}
 function sanitizeParams(a){return PM.sanitizePsyParams(PARAMS,RANGES.def,a)}
@@ -67,9 +67,9 @@ function sanitizeParams(a){return PM.sanitizePsyParams(PARAMS,RANGES.def,a)}
 /* Pitch comes from the Main Room grid (ROOM5-02): the Live Room owns tuning, mode, base Hz, muted steps and offsets; this room reads and
    edits them through __NodalBallGrid, draws them with the Live Room's own grid layer and plays the Live Room's keys. There is no second scale here. */
 const liveGridParams=()=>{const p=__NodalBallGrid.params();return p?__xenLiveGridParams(p):null};
-function gridNotes(p){return uw(p.gridBase,p.gridTuning,p.manualGridMutedSteps??[],p.manualGridStepOffsets??[])}
+function gridNotes(/** @type {Xen.LiveParams} */ p){return uw(p.gridBase,p.gridTuning,p.manualGridMutedSteps??[],p.manualGridStepOffsets??[])}
 /* up to eight resonator frequencies, spread over the audible grid degrees (the grid lists them from high to low) */
-function gridResonators(p,oct){return PM.pickPsyGridResonators(p?gridNotes(p):[],oct)}
+function gridResonators(/** @type {Xen.LiveParams} */ p,/** @type {number} */ oct){return PM.pickPsyGridResonators(p?gridNotes(p):[],oct)}
 /*PSY-WORKLET-BEGIN*/
 function psyLabWorkletModule(RANGE_LO,RANGE_HI,RANGE_DEF){
  /* Rules of this processor: no allocation, no closures and no function calls with number arguments inside process()
@@ -77,7 +77,7 @@ function psyLabWorkletModule(RANGE_LO,RANGE_HI,RANGE_DEF){
     Phases wrap by integer truncation (x-=x|0), not by Math.floor: no call per sample in any engine. */
  const TS=4096,SIN=new Float32Array(TS+2);for(let i=0;i<TS+2;i++)SIN[i]=Math.sin(2*Math.PI*i/TS); // two guard points: a wrapped phase may be exactly 1
  // Band-limited warm analog saw/brass mip-tables (16 / 8 / 4 / 2 harmonics, Lanczos-smoothed, normalized to unit peak)
- const mkRich=M=>{const t=new Float32Array(TS+2);let pk=0;for(let i=0;i<TS;i++){let s=0;for(let h=1;h<=M;h++){const x=Math.PI*h/(M+1),sig=Math.sin(x)/x;s+=(sig/h)*Math.sin(2*Math.PI*h*i/TS)}t[i]=s;const a=s<0?-s:s;if(a>pk)pk=a}const g=pk>1e-6?1/pk:1;for(let i=0;i<TS;i++)t[i]*=g;t[TS]=t[0];t[TS+1]=t[1];return t};
+ const mkRich=(/** @type {number} */ M)=>{const t=new Float32Array(TS+2);let pk=0;for(let i=0;i<TS;i++){let s=0;for(let h=1;h<=M;h++){const x=Math.PI*h/(M+1),sig=Math.sin(x)/x;s+=(sig/h)*Math.sin(2*Math.PI*h*i/TS)}t[i]=s;const a=s<0?-s:s;if(a>pk)pk=a}const g=pk>1e-6?1/pk:1;for(let i=0;i<TS;i++)t[i]*=g;t[TS]=t[0];t[TS+1]=t[1];return t};
  const R0=mkRich(16),R1=mkRich(8),R2=mkRich(4),R3=mkRich(2);
  const NV=6,NP=6,NPAR=56,NRES=8,BLOCK=128;
  // Hilbert pair (two 4-section allpass chains, 90 degrees apart), coefficients squared
@@ -146,7 +146,7 @@ function psyLabWorkletModule(RANGE_LO,RANGE_HI,RANGE_DEF){
    else if(t==='res'){if(Array.isArray(m.hz))this.setRes(m.hz)}
    else if(t==='dispose'){this.dead=true}
   }
-  noteOn(id,hz,vel){if(!(hz>0))return;hz=hz<8?8:hz>this.sr*.45?this.sr*.45:hz;
+  noteOn(/** @type {number} */ id,/** @type {number} */ hz,/** @type {number} */ vel){if(!(hz>0))return;hz=hz<8?8:hz>this.sr*.45?this.sr*.45:hz;
    let v=-1;for(let i=0;i<NV;i++)if(this.vAct[i]&&this.vId[i]===id){v=i;break}
    if(v<0)for(let i=0;i<NV;i++)if(!this.vAct[i]){v=i;break}
    if(v<0){let best=1/0;for(let i=0;i<NV;i++){const score=this.vAge[i]+(this.vGate[i]?1e12:0);if(score<best){best=score;v=i}}} // steal: released first, then oldest
@@ -446,10 +446,10 @@ class PsyEngine{
    /* PSY-EQ-01 / LIVE-LANE-01: a Live Room lane (Wave Starter / Keyboard) enters through the lane input of the Live Room like every other synth: the SAME instrument EQ
       of that lane (key keyFor(kind,'instrument'), own device for this synth family) and the Loop-Rec tap. Before, Psy Lab went straight to the master and Loop-Rec
       never heard it. Room V (no lane) stays direct: it is not live playing in the Live Room. */
-   let laneIn=null,eqKind=null;if(this.lane){const kind=this.lane==='keyboard'?'keyboard':this.lane==='particle'?'particle':'wave';try{laneIn=__XenLiveLane.input(ctx,kind,bridge.getMasterInput(ctx),'psylab');eqKind=kind}catch{laneIn=null}}
+   let laneIn=null,/** @type {string | null} */ eqKind=null;if(this.lane){const kind=this.lane==='keyboard'?'keyboard':this.lane==='particle'?'particle':'wave';try{laneIn=__XenLiveLane.input(ctx,kind,bridge.getMasterInput(ctx),'psylab');eqKind=kind}catch{laneIn=null}}
    out.connect(laneIn||bridge.getMasterInput(ctx));this.laneIn=laneIn;this.eqKind=eqKind;
    // The picture (scope + spectrum) needs two analysers; a host that shows no picture (options.visual=false) creates none of them.
-   let split=null,anL=null,anR=null;
+   let /** @type {ChannelSplitterNode | null} */ split=null,/** @type {AnalyserNode | null} */ anL=null,/** @type {AnalyserNode | null} */ anR=null;
    if(this.visual){split=ctx.createChannelSplitter(2);anL=ctx.createAnalyser();anR=ctx.createAnalyser();anL.fftSize=anR.fftSize=1024;anL.smoothingTimeConstant=.6;node.connect(split);split.connect(anL,0);split.connect(anR,1)}
    this.ctx=ctx;this.node=node;this.out=out;this.split=split;this.anL=anL;this.anR=anR;
    for(const m of this.queue)node.port.postMessage(m);this.queue.length=0;return node})();
@@ -496,7 +496,7 @@ async function fxRender({channels,sampleRate,params,res,mix=1}){
  const out=await ctx.startRendering();return channels.map((_,c)=>new Float32Array(out.getChannelData(channels.length===1?0:c)))}
 /* FX-NET-02: a Psy Lab patch chain as a live (or offline) BUS for other hosts: a stable input gain; the worklet attaches once the module is loaded
    (`ready`); set() moves params / resonator pitches without rebuilding; dispose() ends the processor. */
-function fxBus(/** @type {BaseAudioContext} */ ctx,{params,res,dest}){const input=ctx.createGain();let node=null,dead=false;const cur={params:params.slice(),res:(res&&res.length?res:[220]).slice()};
+function fxBus(/** @type {BaseAudioContext} */ ctx,{params,res,dest}){const input=ctx.createGain();let /** @type {AudioWorkletNode | null} */ node=null,dead=false;const cur={params:params.slice(),res:(res&&res.length?res:[220]).slice()};
  const ready=loadModule(ctx).then(()=>{if(dead)return;node=new AudioWorkletNode(ctx,'xen-psylab-v1',{numberOfInputs:1,numberOfOutputs:1,outputChannelCount:[2],channelCount:2,channelCountMode:'explicit',processorOptions:{params:cur.params.slice(),res:cur.res.slice(),fxIn:true}});input.connect(node);node.connect(dest)});
  return {input,ready,set(p2,r2){if(p2)cur.params=p2.slice();if(r2&&r2.length)cur.res=r2.slice();if(node){if(p2)node.port.postMessage({t:'all',v:cur.params});if(r2&&r2.length)node.port.postMessage({t:'res',hz:cur.res})}},
   dispose(){dead=true;try{input.disconnect()}catch{}try{node?.port.postMessage({t:'dispose'});node?.disconnect()}catch{}}}}
@@ -549,14 +549,14 @@ const LiveHost=(()=>{
  function removePatch(id){if(!isOwn(id)||!writeUser(user=>user.filter(q=>q.id!==bare(id))))return false;drafts.delete(bare(id));return true}
  const entries=()=>patches().map(q=>({value:PREFIX+q.id,label:q.name,hint:'Psy Lab'+(q.grid?' · '+q.grid:'')+' · Live: EQ, Loop-Rec, Particles & Hold Gate-Chop',originLabel:'Psy Lab'}));
  /* HOT path rule: a note-on never reads storage. The patch of a lane is looked up when the sound id changes (or on prepare(), i.e. when it is chosen / restored). */
- function engineFor(lane,id,reload){let rec=engines.get(lane);if(rec&&rec.id===id&&!reload)return rec.engine;const pt=find(id);if(!pt)return null;
+ function engineFor(lane,id,/** @type {boolean=} */ reload){let rec=engines.get(lane);if(rec&&rec.id===id&&!reload)return rec.engine;const pt=find(id);if(!pt)return null;
   if(!rec){rec={engine:new PsyEngine({visual:false}),id:null};rec.engine.lane=lane;engines.set(lane,rec);ensureGridSub()}
   rec.id=id;rec.engine.setAll(pt.params);rec.engine.setRes(currentRes());return rec.engine}
  /* ROOM5-11: the processor keeps voice ids in a typed array (numbers only). ROOM5-10 sent string ids ("keyboard:KeyA"), so +id was NaN, no note-off ever matched
     and every Live note sounded until the voices were stolen. Each live note now gets its own number; the string key only lives here. */
  let serial=0;
  const voice=(lane,keyId)=>lane+':'+keyId;
- const clearChop=k=>{const t=chopTimers.get(k);if(t){clearTimeout(t);chopTimers.delete(k)}};
+ const clearChop=(/** @type {string} */ k)=>{const t=chopTimers.get(k);if(t){clearTimeout(t);chopTimers.delete(k)}};
  function enforceParticleCap(){
   const p=[];for(const[k,v]of active)if(k.startsWith('particle:'))p.push([k,v]);
   if(p.length<MAX_PARTICLE_VOICES)return;
@@ -567,7 +567,7 @@ const LiveHost=(()=>{
  function drop(lane){silence(lane);const rec=engines.get(lane);if(rec){rec.engine.dispose();engines.delete(lane);releaseGridSub()}}
  function startVoice(lane,keyId,id,hz,vel,macro){const e=engineFor(lane,id);if(!e)return false;if(lane==='particle')enforceParticleCap();if(Number.isFinite(macro)&&e.params[37]!==macro)e.setParam(37,macro);const k=voice(lane,keyId);clearChop(k);const old=active.get(k);if(old)old.e.noteOff(old.n,true);
   const n=++serial;active.set(k,{e,n});e.noteOn(n,hz,vel==null?.8:vel);return true}
- function stopVoice(lane,keyId,fast,pointerTap){const k=voice(lane,keyId);clearChop(k);const v=active.get(k);if(v){v.e.noteOff(v.n,fast,pointerTap);active.delete(k)}}
+ function stopVoice(lane,keyId,/** @type {boolean} */ fast,pointerTap){const k=voice(lane,keyId);clearChop(k);const v=active.get(k);if(v){v.e.noteOff(v.n,fast,pointerTap);active.delete(k)}}
  return{isId,find,saved,draft,isOwn,savePatch,removePatch,PARAMS,GROUPS,entries,factoryNames:()=>FACTORY.map(q=>q.name),
   prepare(lane,id){const e=engineFor(lane,id,true);if(e)e.ensure().catch(()=>{});return !!e},
   /* PSY-X: the Live Room's X gradient drives the pad regulator of Room IV (param 37, scaled by the patch's own "Pad Y depth"); one value per lane engine, like Room IV's single pad */
@@ -628,11 +628,11 @@ class Metronome{
   }
  }
  setVolume(v){this.vol=v;if(this.out&&this.ctx)this.out.gain.setTargetAtTime(v,this.ctx.currentTime,.01)}
- accent(k){return PM.isPsyMetronomeAccent(k,this.beats)}
+ accent(/** @type {number} */ k){return PM.isPsyMetronomeAccent(k,this.beats)}
  tick(){if(!this.running||!this.ctx)return;const ctx=this.ctx,spb=60/this.bpm,id=this.runId,audibleNow=globalThis.__XenVisualClock?.audibleNow?.(ctx)??ctx.currentTime;
   while(this.next<ctx.currentTime+.12){const t=this.next,hi=this.accent(this.k);this.click(t,hi);if(this.onBeat){const wait=Math.max(0,(t-audibleNow)*1000);const cb=this.onBeat;setTimeout(()=>{if(this.running&&this.runId===id&&this.onBeat===cb)cb(hi)},wait)}this.k++;this.next+=spb}
   this.timer=setTimeout(()=>{if(this.runId===id)this.tick()},25)}
- click(t,hi){const ctx=/** @type {AudioContext} */ (this.ctx),o=ctx.createOscillator(),g=ctx.createGain();o.type='sine';o.frequency.value=hi?1600:1000;
+ click(/** @type {number} */ t,/** @type {boolean} */ hi){const ctx=/** @type {AudioContext} */ (this.ctx),o=ctx.createOscillator(),g=ctx.createGain();o.type='sine';o.frequency.value=hi?1600:1000;
   g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(hi?.9:.6,t+.002);g.gain.exponentialRampToValueAtTime(.0008,t+.045);o.connect(g);g.connect(/** @type {GainNode} */ (this.out));o.start(t);o.stop(t+.06);o.onended=()=>{try{g.disconnect()}catch{}}}
 }
 

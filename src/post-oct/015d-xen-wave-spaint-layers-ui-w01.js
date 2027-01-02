@@ -3,7 +3,7 @@
  * Sequential class-body slice of `class SpectralPaint` inside `js-015d2-xen-chunk-wave-spaint` (`source-manifest.json`).
  * Helpers ($, clamp, P, LAY, MG, MS) come from 015d-xen-wave-spaint-w01.js.
  */
- toggleLayersDock(force){
+ toggleLayersDock(/** @type {boolean=} */ force){
   this.layersOpen=typeof force==='boolean'?force:!this.layersOpen;
   this.savePrefs();
   this.sync();
@@ -38,7 +38,7 @@
   this.scheduleAutoSaveDraft();
   return layer;
  }
- selectLayer(id){
+ selectLayer(/** @type {string} */ id){
   if(this.applying)return;
   if(this.stroke)this.finishActiveStroke?.();
   const s=this.session;if(!s?.layers?.length)return;
@@ -48,7 +48,7 @@
   this.ed.setStatus(`Active spectral layer: ${target.name}${target.locked?' (locked)':''}${!target.visible?' (hidden)':''}`);
   this.sync();
  }
- toggleLayerVisible(id){
+ toggleLayerVisible(/** @type {string} */ id){
   if(this.applying)return;
   if(this.stroke)this.finishActiveStroke?.();
   const s=this.session;if(!s?.layers?.length)return;
@@ -58,7 +58,7 @@
   this.pushLayerOpUndo(s,`${layer.visible?'Show':'Mute'} ${layer.name}`,before);
   this.invalidateLayerComposite(s,{immediate:true,status:`${layer.name} ${layer.visible?'unmuted':'muted'}.`});
  }
- toggleLayerSolo(id){
+ toggleLayerSolo(/** @type {string} */ id){
   if(this.applying)return;
   if(this.stroke)this.finishActiveStroke?.();
   const s=this.session;if(!s?.layers?.length)return;
@@ -68,7 +68,7 @@
   this.pushLayerOpUndo(s,`${layer.solo?'Solo':'Unsolo'} ${layer.name}`,before);
   this.invalidateLayerComposite(s,{immediate:true,status:layer.solo?`Soloing ${layer.name} — only soloed layers affect audio & preview.`:`Released solo on ${layer.name}.`});
  }
- toggleLayerLock(id){
+ toggleLayerLock(/** @type {string} */ id){
   if(this.applying)return;
   if(this.stroke)this.finishActiveStroke?.();
   const s=this.session;if(!s?.layers?.length)return;
@@ -78,7 +78,7 @@
   this.sync();
   this.scheduleAutoSaveDraft();
  }
- setLayerOpacity(id,val,immediate=false){
+ setLayerOpacity(/** @type {string} */ id,/** @type {number} */ val,immediate=false){
   if(this.applying)return;
   const s=this.session;if(!s?.layers?.length)return;
   const layer=s.layers.find(l=>l.id===id);if(!layer)return;
@@ -87,7 +87,7 @@
   layer.opacity=next;
   this.invalidateLayerComposite(s,{immediate,status:`${layer.name} opacity ${Math.round(next*100)}%.`});
  }
- setLayerBlend(id,mode){
+ setLayerBlend(/** @type {string} */ id,mode){
   if(this.applying)return;
   if(this.stroke)this.finishActiveStroke?.();
   const s=this.session;if(!s?.layers?.length)return;
@@ -98,7 +98,7 @@
   this.pushLayerOpUndo(s,`Blend ${layer.name} → ${mode}`,before);
   this.invalidateLayerComposite(s,{immediate:true,status:`${layer.name} blend mode: ${mode}.`});
  }
- nudgeLayerOffset(id,dCols,dRows){
+ nudgeLayerOffset(/** @type {string} */ id,/** @type {number} */ dCols,/** @type {number} */ dRows){
   if(this.applying)return;
   if(this.stroke)this.finishActiveStroke?.();
   const s=this.session;if(!s?.layers?.length)return;
@@ -113,7 +113,7 @@
   const ms=Math.round(nextC*P().HOP*1000/s.sr);
   this.invalidateLayerComposite(s,{immediate:true,status:`${layer.name} offset: ${ms>=0?'+':''}${ms} ms, ${nextR>=0?'+':''}${nextR} rows.`});
  }
- resetLayerOffset(id){
+ resetLayerOffset(/** @type {string} */ id){
   if(this.applying)return;
   if(this.stroke)this.finishActiveStroke?.();
   const s=this.session;if(!s?.layers?.length)return;
@@ -124,7 +124,7 @@
   this.pushLayerOpUndo(s,`Reset offset on ${layer.name}`,before);
   this.invalidateLayerComposite(s,{immediate:true,status:`${layer.name} time & pitch offset reset.`});
  }
- renameLayer(id,nextName){
+ renameLayer(/** @type {string} */ id,/** @type {string} */ nextName){
   const s=this.session;if(!s?.layers?.length)return;
   const layer=s.layers.find(l=>l.id===id);if(!layer)return;
   const clean=String(nextName||'').trim().slice(0,36);
@@ -152,7 +152,7 @@
   this.invalidateLayerComposite(s,{immediate:true,status:`Duplicated ${al.name} → ${copy.name}.`});
   return copy;
  }
- moveLayer(id,dir){
+ moveLayer(/** @type {string} */ id,/** @type {number} */ dir){
   if(this.applying)return;
   if(this.stroke)this.finishActiveStroke?.();
   const s=this.session,layApi=LAY();if(!s?.layers?.length||!layApi)return;
@@ -197,7 +197,7 @@
   this.pushLayerOpUndo(s,'Flatten visible layers',before);
   this.invalidateLayerComposite(s,{immediate:true,status:'Flattened visible spectral layers into 1 layer.'});
  }
- deleteLayer(id){
+ deleteLayer(/** @type {string} */ id){
   if(this.applying)return;
   if(this.stroke)this.finishActiveStroke?.();
   const s=this.session;if(!s?.layers?.length)return;
@@ -265,7 +265,7 @@
   this.ed.setStatus(`Saved Material Recipe (${parts.join(' + ')||'empty'}, ${kb} KB).`);
   return true;
  }
- importRecipeJson(raw,opts={}){
+ importRecipeJson(/** @type {string} */ raw,opts={}){
   if(this.applying)return false;
   if(this.stroke)this.finishActiveStroke?.();
   const mg=MG(),layApi=LAY();
@@ -280,7 +280,7 @@
    let center,half;
    if(Number.isFinite(srcA)&&Number.isFinite(srcB)&&srcB>srcA&&srcA>=0&&srcA<docFrames){
     const clampedB=Math.min(docFrames,srcB);
-    center=Math.round((srcA+clampedB)/2);
+    /** @type {number} */ center=Math.round((srcA+clampedB)/2);
     half=Math.max(1,Math.ceil((clampedB-srcA)/2));
    }else{
     const v=this.activeViewport();

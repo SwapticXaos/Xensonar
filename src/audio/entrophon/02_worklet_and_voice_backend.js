@@ -21,7 +21,7 @@ function VMe() {
   } catch {}
   return !0;
 }
-async function s9(e) {
+async function s9(/** @type {AudioContext} */ e) {
   if (i9.has(e)) {
     bn("worklet-loader", "already-registered", { state: e.state, sampleRate: e.sampleRate });
     return;
@@ -40,7 +40,7 @@ async function s9(e) {
     throw (rk.delete(e), r);
   }
 }
-async function qMe(e) {
+async function qMe(/** @type {AudioContext} */ e) {
   (bn("worklet-loader", "register-start", {
     contextState: e.state,
     sampleRate: e.sampleRate,
@@ -80,7 +80,7 @@ function QMe(/** @type {Xen.Props<'audioCtx'>} */ e) {
   const n = P.useRef(VMe()).current && e.selectedForNormalDirect !== !1;
   n && kre();
   const r = P.useRef(/** @type {Xen.CoreHost | null} */ (null)),
-    a = P.useRef(null),
+    a = P.useRef(/** @type {t9 | null} */ (null)),
     o = P.useRef(!1),
     i = P.useRef(!1),
     s = P.useRef(!1),
@@ -179,7 +179,7 @@ function QMe(/** @type {Xen.Props<'audioCtx'>} */ e) {
     };
   }, [n]);
   const b = P.useCallback(
-    (w) => {
+    (/** @type {Error} */ w) => {
       ((o.current = !1),
         (i.current = !0),
         f({
@@ -205,7 +205,7 @@ function QMe(/** @type {Xen.Props<'audioCtx'>} */ e) {
       f({ state: "initializing", ownsLane: !1, lastError: null }),
       bn("implant", "initialization-effect-start", { enabled: n, environment: xw(w) }),
       (async () => {
-        let k = null;
+        let /** @type {undefined | Xen.CoreHost | null} */ k = null;
         try {
           if (
             (bn("implant", "ensure-worklet-begin", {}),
@@ -525,7 +525,7 @@ function I0(/** @type {AudioContext} */ e, /** @type {Xen.CoreRoute} */ t) {
           t.routeSnapshotDirty && ((t.routeSnapshotDirty = !1), c9(e, t)));
       }, UMe)));
 }
-function YI(/** @type {AudioContext} */ e, /** @type {Xen.CoreRoute} */ t, n, r) {
+function YI(/** @type {AudioContext} */ e, /** @type {Xen.CoreRoute} */ t, n, /** @type {string} */ r) {
   if (t.failedAfterOwnership) {
     I0(e, t);
     return;
@@ -547,7 +547,7 @@ function $Me(/** @type {AudioContext} */ e, t = "pre-ready") {
   const n = rg.get(e);
   n && (n.legacyFallbacks++, (n.lastLegacyFallbackReason = t), I0(e, n));
 }
-function d9(/** @type {AudioContext} */ e, t, n = nk, /** @type {Xen.HoldSession | null | undefined} */ holdSession) {
+function d9(/** @type {AudioContext} */ e, /** @type {number} */ t, n = nk, /** @type {Xen.HoldSession | null | undefined} */ holdSession) {
   const r = __XenAvalanche.hostState(e, holdSession);
   if (!r?.owned) return 0;
   const a = r.token++ >>> 0 || (r.token = 1);
@@ -556,11 +556,11 @@ function d9(/** @type {AudioContext} */ e, t, n = nk, /** @type {Xen.HoldSession
     i = Number.isInteger(n) && n > 0 ? Math.min(nk, n) : nk;
   return !r.ready || !r.host?.tryReserveAttack(a, o, i, 1) ? (r.failed++, I0(e, r), -1) : a;
 }
-function XMe(/** @type {AudioContext} */ e, t, /** @type {Xen.HoldSession | null | undefined} */ holdSession) {
+function XMe(/** @type {AudioContext} */ e, /** @type {number} */ t, /** @type {Xen.HoldSession | null | undefined} */ holdSession) {
   t > 0 && __XenAvalanche.hostState(e, holdSession)?.host?.cancelUnsubmitted(t);
 } // Native C11 Hold X rebuild, selective port from P35×REV12 original.
 // Preserve attack/release/frame/voice identity; rebuild the full timbre record.
-function __xenEnt29HoldRebuild(/** @type {import('../../ts/live/scheduledTone').EntrophonSound} */ base, x, mode, pressure, /** @type {Uint32Array} */ original) {
+function __xenEnt29HoldRebuild(/** @type {import('../../ts/live/scheduledTone').EntrophonSound} */ base, /** @type {number} */ x, mode, /** @type {number} */ pressure, /** @type {Uint32Array} */ original) {
   const cfg = __ent29Gradient(
     {
       ...base,
@@ -835,7 +835,7 @@ function JMe(/** @type {Xen.Props<'audioCtx'>} */ e) {
 const m9 = () => {},
   p9 = () => {},
   h9 = 0.02;
-function f9(e, t, n) {
+function f9(/** @type {string | undefined} */ e, /** @type {boolean} */ t, /** @type {number} */ n) {
   return t && (e === "wave" || e === "particle") ? Math.min(n, h9) : n;
 }
 function ok(/** @type {import('../../ts/runtime/voiceAdmission').VoiceAdmissionController} */ e, /** @type {import('../../ts/runtime/voiceAdmission').VoiceAdmissionHandle | null} */ t) {
@@ -851,7 +851,7 @@ function ZMe(/** @type {AudioNode | (AudioNode | null)[] | null | undefined} */ 
 function g9(/** @type {Xen.ToneRuntime} */ e, /** @type {Xen.ToneRequest} */ t, n) {
   const r = e.activeScheduledTonesRef.current.length,
     a = e.ctx.currentTime + t.offset;
-  let o = null,
+  let /** @type {import('../../ts/runtime/voiceAdmission').VoiceAdmissionHandle | null} */ o = null,
     i = 1,
     s = 1,
     l = ZMe(t.targetDestinations);
@@ -1304,7 +1304,7 @@ function twe(/** @type {Xen.ToneRuntime} */ e, /** @type {Xen.ToneRequest} */ t)
       c("scheduled-tone-oscillator", "voice-admitted", 1);
       const X = __XenAvalanche.route(e.ctx, __XenAvalanche.lane(t.options), e.getMainOutput(e.ctx)),
         Q = Math.pow(2, k.pitchBend / 12),
-        ne = (Te, rt, lt) => {
+        ne = (/** @type {OscillatorNode} */ Te, /** @type {number} */ rt, /** @type {number} */ lt) => {
           (Te.frequency.setValueAtTime(rt, lt),
             Math.abs(k.pitchBend) > 1e-4 &&
               Te.frequency.exponentialRampToValueAtTime(
@@ -1401,9 +1401,9 @@ function twe(/** @type {Xen.ToneRuntime} */ e, /** @type {Xen.ToneRequest} */ t)
         Ae.connect(ue),
         re.connect(ue),
         ue.connect(X));
-      let Ue = null,
-        Ye = null,
-        Ve = null;
+      let /** @type {DelayNode | null} */ Ue = null,
+        /** @type {GainNode | null} */ Ye = null,
+        /** @type {GainNode | null} */ Ve = null;
       (V > 0.002 &&
         ((Ue = Z(e.ctx.createDelay(1.6))),
         (Ye = Z(e.ctx.createGain())),

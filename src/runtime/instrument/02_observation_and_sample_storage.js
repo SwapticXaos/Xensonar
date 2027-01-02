@@ -909,8 +909,8 @@ const __XenLCR1A = (() => {
       graphRevision++;
       prevGraph = currentGraph;
     }
-    let outputContextSec = null,
-      outputPerfMs = null;
+    let /** @type {number | null} */ outputContextSec = null,
+      /** @type {number | null} */ outputPerfMs = null;
     if (ctx && typeof ctx.getOutputTimestamp === "function")
       try {
         const stamp = ctx.getOutputTimestamp();
@@ -924,7 +924,7 @@ const __XenLCR1A = (() => {
       master = meter("monitorTapAnalyserRef", perfMs);
     const gainValue = finite(trim?.gain?.value);
     const zeroGain = gainValue === 0;
-    let classification;
+    let /** @type {string} */ classification;
     if (!ctx || state !== "running") classification = "CONTEXT_NOT_RUNNING";
     else if (ownerState === "OWNER_NOT_CONNECTED" || ownerState === "OWNER_MISMATCH")
       classification = "MASTER_ROUTE_UNVERIFIED";
@@ -1357,7 +1357,7 @@ function YZ(e) {
       const I = vj(w);
       v.setAudioTapMonitor(I);
     },
-    beginTransientEvent: (M, v, w = 1) => e.transientRuntimeRef.current.beginEvent(M, v, w),
+    beginTransientEvent: (/** @type {string} */ M, /** @type {number} */ v, w = 1) => e.transientRuntimeRef.current.beginEvent(M, v, w),
     ensureCollectiveMemoryFx: (/** @type {AudioContext} */ M) => {
       const v = t.current;
       if (!Od(v.collectiveMemoryEnabled, v.collectiveMemoryUi)) return v.collectiveFxRef.current;
@@ -1666,7 +1666,7 @@ function __xenIsVerifiedNativeLiveContext(/** @type {BaseAudioContext} */ e) {
     window.__xenNativeAudioTransport === e._transport
   );
 }
-function v1(e, t) {
+function v1(/** @type {string} */ e, /** @type {number} */ t) {
   return IA({
     status: "unsupported",
     requestedAtMs: t,
@@ -1719,9 +1719,9 @@ async function eee(/** @type {BaseAudioContext} */ e) {
   if (!("audioWorklet" in e) || !e.audioWorklet || typeof e.audioWorklet.addModule != "function")
     return v1("audio-worklet-unavailable", t);
   if (typeof AudioWorkletNode > "u") return v1("audio-worklet-node-unavailable", t);
-  let n = null,
-    r = null,
-    a = null,
+  let /** @type {string | null} */ n = null,
+    /** @type {AudioWorkletNode | null} */ r = null,
+    /** @type {GainNode | null} */ a = null,
     timer = 0,
     cleaned = !1;
   const cleanup = () => {

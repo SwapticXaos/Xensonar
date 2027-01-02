@@ -65,7 +65,7 @@ function __f35646DraftSaver(capture, write, onState = () => {
     timer = null;
     if (!pending) return queue;
     pending = false;
-    let value;
+    let /** @type {import('../ts/forge/dualDonor').DualDonorSession | null} */ value;
     try {
       value = capture();
     } catch (e) {
@@ -517,7 +517,7 @@ function __F35634DualWorkbench({ activeSource, visible = true }) {
     if (!body) return;
     stopPreview();
     const result = body, epoch = ++bodyEpoch.current, asset = __f35636Asset(result, plan.name), currentWorkbench = __F341Workbench.export(), currentCombination = __F352Session.export();
-    let ticket = null, committed = false;
+    let /** @type {number | null} */ ticket = null, committed = false;
     bodyCapture.current = { key: bodyKey, ticket: epoch, recipe: plan };
     setTransferredKey(null);
     setBodyJob({ busy: true, progress: 0, label: "Preparing donor for Forge\u2026" });
@@ -773,7 +773,7 @@ function __F35634DualWorkbench({ activeSource, visible = true }) {
       void synthesize(plan, bodySettings, true);
       return;
     }
-    let recipe;
+    let /** @type {import('../ts/forge/dualDonor').DualDonorPlan} */ recipe;
     try {
       recipe = __f35637AutomaticRecipe(plan, sources);
     } catch (e) {
@@ -839,7 +839,7 @@ function __F35634DualWorkbench({ activeSource, visible = true }) {
       setLoading((old) => ({ ...old, [slot]: true }));
       (async () => {
         try {
-          let pcm;
+          let /** @type {import('../ts/forge/dualDonor').DonorRecording | null} */ pcm;
           if (descriptor.kind === "active") pcm = __f35634CurrentPCM(activeSource);
           else {
             const entry = await __DonorLibraryF36.donorLibrary.load(/** @type {string} */ (descriptor.id));

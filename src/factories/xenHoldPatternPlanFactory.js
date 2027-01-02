@@ -18,7 +18,7 @@ const memory=()=>__xenGetHoldPatternMemory();
 /* ---------- Grid model ---------- */
 function tuningLabel(id){try{return hc(id)?.label||String(id)}catch{return String(id)}}
 function modeLabel(id){try{return (yF.find(m=>m.value===id)?.label||String(id||'')).replace(/\s*\(.*\)$/,'')}catch{return String(id||'')}}
-function periodName(cents){return Math.abs(cents-1200)<1?'octave':Math.abs(cents-1901.955)<2?'tritave':Math.round(cents)+' ¢ period'}
+function periodName(/** @type {number} */ cents){return Math.abs(cents-1200)<1?'octave':Math.abs(cents-1901.955)<2?'tritave':Math.round(cents)+' ¢ period'}
 /* Native Grid = the tuning context a plan was made for. Restorable: it is exactly what the
    Live Room Grid owner stores (tuning, mode, mutes, offsets, root). */
 function nativeGrid(origin){
@@ -37,9 +37,9 @@ function nativeGrid(origin){
    inferred from the step count. A user may give any step its own label (e.g. a function name
    where it fits); labels belong to the plan and never change pitch or playback. */
 function gridTitle(g){const m=modeLabel(g.modeId);return tuningLabel(g.tuningId)+(m?' '+m:'')}
-const labelOf=(plan,i)=>{const l=plan?.labels?.[i];return typeof l==='string'?l.trim():''};
-function positionLabel(g,i,plan){const l=labelOf(plan,i);return 'step '+(i+1)+'/'+g.audible.length+(l?' “'+l+'”':'')}
-function suggestName(g,i,plan){const l=labelOf(plan,i);
+const labelOf=(plan,/** @type {number} */ i)=>{const l=plan?.labels?.[i];return typeof l==='string'?l.trim():''};
+function positionLabel(g,/** @type {number} */ i,plan){const l=labelOf(plan,i);return 'step '+(i+1)+'/'+g.audible.length+(l?' “'+l+'”':'')}
+function suggestName(g,/** @type {number} */ i,plan){const l=labelOf(plan,i);
  return (gridTitle(g)+' · step '+(i+1)+'/'+g.audible.length+' · '+Math.round(g.audible[i].cents)+'¢'+(l?' · '+l:'')).slice(0,80)}
 /* Deviation never blocks playing; it explains how the plan is projected. */
 function deviation(plan,origin){
@@ -76,7 +76,7 @@ function validatePlan(raw){
 }
 function createPlan(origin,name=''){const g=nativeGrid(origin);if(!g.audible.length)fail('The current Grid has no audible steps');
  return {version:1,name,enabled:true,nativeGrid:g,entries:g.audible.map(()=>null),labels:g.audible.map(()=>'')}}
-function setLabel(plan,pos,text){const labels=plan.nativeGrid.audible.map((_,i)=>labelOf(plan,i));labels[pos]=String(text||'').slice(0,40);return {...plan,labels}}
+function setLabel(plan,/** @type {number} */ pos,/** @type {string} */ text){const labels=plan.nativeGrid.audible.map((_,i)=>labelOf(plan,i));labels[pos]=String(text||'').slice(0,40);return {...plan,labels}}
 const withEntries=(plan,fn)=>{const entries=plan.entries.slice();fn(entries);return {...plan,entries}};
 function assign(plan,pos,pattern,source){const old=plan.entries[pos],lab=labelOf(plan,pos);
  const next=withEntries(plan,e=>{e[pos]={pattern:patternOnly(pattern),source:{kind:source?.kind||'copy',name:String(source?.name||'').slice(0,80)}}});
@@ -89,16 +89,16 @@ function reanchor(plan,origin){const g=nativeGrid(origin),n=plan.entries.length;
    An offset of +1 means "the next audible step of this Grid", whatever its size (19-EDO chromatic,
    Bohlen-Pierce, a sparse mode). Nothing assumes 7 steps, an octave or a tonal function.
    Pattern pitches are limited to ±1200 cents (Hold Pattern range); larger leaps fold by the period. */
-function stepCents(g,pos,k){const n=g.audible.length,t=pos+k,wrap=Math.floor(t/n),i=((t%n)+n)%n;
+function stepCents(g,/** @type {number} */ pos,/** @type {number} */ k){const n=g.audible.length,t=pos+k,wrap=Math.floor(t/n),i=((t%n)+n)%n;
  let c=g.audible[i].cents+wrap*g.periodCents-g.audible[pos].cents;
  while(c>1200)c-=g.periodCents;while(c<-1200)c+=g.periodCents;return Math.round(c*1000)/1000}
-function stepsPattern(g,pos,offsets,{bars=1}={}){
+function stepsPattern(g,/** @type {number} */ pos,/** @type {number[]} */ offsets,{bars=1}={}){
  const slots=offsets.length;return {slots,referenceBars:bars,muteSteps:offsets.map(()=>1),
   pitchCents:offsets.map(k=>stepCents(g,pos,k)),slotVolumes:offsets.map((_,i)=>i===0?1:.82),microtiming:offsets.map(()=>0)}}
-const split=(n,m)=>Array.from({length:m},(_,i)=>Math.round(i*n/m));
+const split=(n,/** @type {number} */ m)=>Array.from({length:m},(_,i)=>Math.round(i*n/m));
 const PRESETS=[
  {id:'pulse',label:'Pulse · 0',info:'Every step repeats only itself (4 slots). A neutral start to paint over.',
-  make:(g,p)=>stepsPattern(g,p,[0,0,0,0])},
+  make:(g,/** @type {number} */ p)=>stepsPattern(g,p,[0,0,0,0])},
  {id:'neighbours',label:'Neighbours · 0 +1 0 −1',info:'Each step alternates with its upper and lower audible neighbour in this Grid.',
   make:(g,p)=>stepsPattern(g,p,[0,1,0,-1])},
  {id:'run',label:'Run · 0 +1 +2 +3 +2 +1',info:'Three consecutive audible steps up and back.',
@@ -148,9 +148,9 @@ const FACTORY_PLANS=[
   info:'The chords of the key as pure (just) triads above each pressed degree: 4:5:6 major, 10:12:15 minor, a septimal 6:7:9 colour on vii.',
   degrees:['Just major · 4:5:6 sweep ↑↓','Just minor · 10:12:15 sweep ↑↓','Just minor · 10:12:15 sweep ↑↓','Just major · 4:5:6 sweep ↑↓','Just major · 4:5:6 sweep ↑↓','Just minor · 10:12:15 sweep ↑↓','Septimal minor · 6:7:9 sweep ↑↓']}
 ];
-function factoryPlan(id,origin){
+function factoryPlan(/** @type {string} */ id,origin){
  const fp=FACTORY_PLANS.find(x=>x.id===id);if(!fp)fail('Unknown factory plan');
- let mask;try{mask=xF(fp.mode,'12edo')}catch{mask=fp.mode==='aeolian'?[1,4,6,9,11]:[1,3,6,8,10]}
+ let /** @type {number[]} */ mask;try{mask=xF(fp.mode,'12edo')}catch{mask=fp.mode==='aeolian'?[1,4,6,9,11]:[1,3,6,8,10]}
  const g=nativeGrid({tuningId:'12edo',modeId:fp.mode,gridBaseHz:Number(origin?.gridBaseHz)>0?Number(origin.gridBaseHz):220,mainMutedDegrees:mask,mainStepOffsets:[]});
  if(g.audible.length!==fp.degrees.length)fail('Factory plan needs '+fp.degrees.length+' steps');
  const lib=memory().factory('keyboard');
@@ -158,12 +158,12 @@ function factoryPlan(id,origin){
  return validatePlan({version:1,name:fp.name,enabled:true,nativeGrid:g,entries,labels:ROMAN.slice()});
 }
 const factoryPlanOptions=()=>u.jsx('optgroup',{label:'Factory plans · every degree its own arpeggio',children:FACTORY_PLANS.map(fp=>u.jsx('option',{value:'factory:'+fp.id,title:fp.info,children:fp.name},fp.id))},'factory-plans');
-function fromPreset(id,origin,name){const pr=PRESETS.find(x=>x.id===id);if(!pr)fail('Unknown preset');
+function fromPreset(/** @type {string} */ id,origin,name){const pr=PRESETS.find(x=>x.id===id);if(!pr)fail('Unknown preset');
  const plan=createPlan(origin,name||pr.label+' · '+gridTitle(nativeGrid(origin)));
  return {...plan,entries:plan.nativeGrid.audible.map((_,i)=>({pattern:patternOnly(pr.make(plan.nativeGrid,i)),source:{kind:'preset',name:pr.label}}))}}
 
 /* ---------- Plan library (own DB; schema-independent from Hold Pattern Memory) ---------- */
-let opening=null;
+let /** @type {Promise<IDBDatabase> | null} */ opening=null;
 function open(){if(opening)return opening;
  opening=globalThis.__XenIDB.open(DB,1,{
   idb:globalThis.indexedDB||null,
@@ -173,11 +173,11 @@ function open(){if(opening)return opening;
   openErrorMessage:'Cannot open plan library',
   blockedMessage:'Plan library blocked by another tab'
  }).catch(e=>{opening=null;throw e});return opening}
-async function run(mode,op){const db=await open();return new Promise((resolve,reject)=>{let result,error=null;
+async function run(/** @type {IDBTransactionMode} */ mode,op){const db=await open();return new Promise((resolve,reject)=>{let result,error=null;
  const tx=db.transaction(STORE,mode),store=tx.objectStore(STORE),r=store.getAll();
  r.onsuccess=()=>{try{result=op(r.result.filter(x=>x?.schemaVersion===SCHEMA),store)}catch(e){error=e;try{tx.abort()}catch{}}};
  tx.oncomplete=()=>resolve(copy(result??null));tx.onabort=()=>reject(error||tx.error||Error('Plan transaction aborted'))})}
-const key=n=>n.normalize('NFKC').toLocaleLowerCase();
+const key=(/** @type {string} */ n)=>n.normalize('NFKC').toLocaleLowerCase();
 const cleanName=n=>{const v=String(n||'').trim();if(!v||v.length>80)fail('Name must have 1–80 characters');return v};
 const store={
  list:()=>run('readonly',rows=>rows.slice().sort((a,b)=>a.name.localeCompare(b.name))),
@@ -261,29 +261,29 @@ function PlanView({plan,origin,workingPattern,onPlanChange,onRestoreGrid,onEditP
  // A plan without any assigned step simply follows the Main Room Grid (nothing to lose).
  P.useEffect(()=>{if(plan&&dev.level!=='match'&&dev.level!=='none'&&!plan.entries.some(Boolean)&&!(plan.labels||[]).some(Boolean))onPlanChange(reanchor(plan,origin))},[dev.level]);
  P.useEffect(()=>{if(plan?.name)setPlanName(plan.name)},[plan?.name]);
- const change=(next,msg)=>{onPlanChange(next);if(msg)setMessage(msg)};
+ const change=(next,/** @type {string=} */ msg)=>{onPlanChange(next);if(msg)setMessage(msg)};
  const [pending,setPending]=P.useState(null);
  /* every action that would replace the active plan goes through guard(): unsaved changes ask "Save changes to …?" (Save / Discard / Cancel) */
  const guard=fn=>{if(plan&&planDirty(plan)){setPending({fn});return}fn()};
  const savePending=()=>perform(async()=>{const row0=plans.find(r=>r.id===savedId&&r.name===plan.name);
   if(row0){await store.overwrite(row0.id,plan,row0.revision)}
-  else{let nm=(plan.name||'Untitled plan').trim();const norm=x=>x.normalize('NFKC').toLowerCase();if(plans.some(r=>norm(r.name)===norm(nm))||FACTORY_PLANS.some(f=>norm(f.name)===norm(nm)))nm=(nm+' (edited)').slice(0,80);await store.saveAs(nm,{...plan,name:nm})}
+  else{let nm=(plan.name||'Untitled plan').trim();/** @param {string} x */ const norm=x=>x.normalize('NFKC').toLowerCase();if(plans.some(r=>norm(r.name)===norm(nm))||FACTORY_PLANS.some(f=>norm(f.name)===norm(nm)))nm=(nm+' (edited)').slice(0,80);await store.saveAs(nm,{...plan,name:nm})}
   await refresh();const fn=pending.fn;setPending(null);fn()});
- const patternFrom=id=>id==='working'?{pattern:workingPattern,name:'Working pattern',kind:'working'}:(()=>{const r=library.find(x=>x.id===id);return r?{pattern:r,name:r.name,kind:'library'}:null})();
+ const patternFrom=(/** @type {string} */ id)=>id==='working'?{pattern:workingPattern,name:'Working pattern',kind:'working'}:(()=>{const r=library.find(x=>x.id===id);return r?{pattern:r,name:r.name,kind:'library'}:null})();
  const assignTo=(pos,src)=>{if(!plan||!src)return;change(assign(plan,pos,src.pattern,{kind:src.kind,name:src.name}),positionLabel(grid,pos,plan)+' ← '+src.name)};
- const onDrop=(ev,pos)=>{ev.preventDefault();setDropAt(-1);const dt=ev.dataTransfer;
+ const onDrop=(/** @type {import('../ts/runtime/react').UiDragEvent<HTMLDivElement>} */ ev,pos)=>{ev.preventDefault();setDropAt(-1);const dt=ev.dataTransfer;
   const from=dt.getData(DND_POS);if(from!==''&&plan){const f=Number(from);if(plan.entries[f]){change(withEntries(plan,e=>{e[pos]=plan.entries[f]}),positionLabel(grid,pos,plan)+' ← copy of '+positionLabel(grid,f,plan))}return}
   perform(async()=>assignTo(pos,patternFrom(dt.getData(DND_PATTERN))))};
  /* Audition context: every step plays from ITS OWN pitch above one chosen root (stacked: step k sits at root × 2^(cents_k/1200), exactly where the key sounds in the Live Room).
     The root defaults to the plan's native Grid root and can be set here; it never changes the plan. */
  const [auditionRoot,setAuditionRoot]=P.useState(null);
  const rootHz=auditionRoot>0?auditionRoot:(grid?.gridBaseHz||220);
- const hzFor=pos=>{const g=grid;if(!g?.audible.length)return rootHz;return rootHz*Math.pow(2,g.audible[pos%g.audible.length].cents/1200)};
+ const hzFor=(/** @type {number} */ pos)=>{const g=grid;if(!g?.audible.length)return rootHz;return rootHz*Math.pow(2,g.audible[pos%g.audible.length].cents/1200)};
  const chain=P.useRef({token:0,timer:0});
  P.useEffect(()=>()=>{chain.current.token++;clearTimeout(chain.current.timer)},[]);
  const playAll=()=>{const c=chain.current,tk=++c.token;clearTimeout(c.timer);if(!plan||!n)return;
   const clock=(()=>{try{return __XenMainRoomSessionBridge.liveClock()}catch{return {bpm:108,beatsPerBar:4}}})();
-  const step=i=>{if(c.token!==tk||i>=n){if(c.token===tk)setLiveStep(-1);return}
+  const step=(/** @type {number} */ i)=>{if(c.token!==tk||i>=n){if(c.token===tk)setLiveStep(-1);return}
    const en=plan.entries[i],pat=en?en.pattern:workingPattern;setLiveStep(i);setSelected(i);onAudition(pat,hzFor(i));
    const cycle=(Number(pat.referenceBars)||1)*(clock.beatsPerBar||4)*60/(clock.bpm||108);c.timer=setTimeout(()=>step(i+1),Math.min(8000,cycle*1000+120))};
   step(0)};

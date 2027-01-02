@@ -89,6 +89,7 @@ function __createF341WorkbenchStore({recipe: recipe, selection: selection, resto
     return {
         defaults: defaults,
         presets: presets,
+        /** @type {{ id: import('../../ts/forge/dualDonor').AnalysisLayer; label: string; color: string; [detail: string]: any }[]} */
         layers: [ {
             id: "material",
             label: "Material window",

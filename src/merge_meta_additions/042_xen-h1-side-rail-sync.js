@@ -1,6 +1,6 @@
 (function(){
  'use strict';
- let watched=null,observer=null,frame=0;
+ let /** @type {HTMLElement | null} */ watched=null,/** @type {ResizeObserver | null} */ observer=null,frame=0;
  const refresh=()=>{
   frame=0;
   const strip=document.querySelector('[data-xensonar-performance-strip]');

@@ -18,11 +18,11 @@ const __F35638DonorBridge=(()=>{
    importStartSec:raw.importStartSec??0,importDurationSec:raw.importDurationSec??pcm.length/raw.sampleRate,
    waveformPreview:preview,stereoWidthPreview:stereo};
  }
- function entryFromAsset(raw,name,/** @type {any} */ selection=null){
+ function entryFromAsset(raw,/** @type {string} */ name,/** @type {any} */ selection=null){
   const clean=asset(raw),duration=clean.originalDuration;
   // Legacy F3.56.36/37 hybrids saved only fineLoopRange. The normal Material Intake
   // navigator also requires detailViewport; lacking it could crash React render.
-  const limit=(value,fallback)=>Number.isFinite(value)?Math.max(0,Math.min(duration,value)):fallback;
+  const limit=(value,/** @type {number} */ fallback)=>Number.isFinite(value)?Math.max(0,Math.min(duration,value)):fallback;
   const view=selection?.detailViewport??{startSec:0,durationSec:duration};
   const mask=selection?.fineLoopRange??{startSec:0,durationSec:duration};
   const from=limit(mask.startSec,0),to=Math.max(0.025,Math.min(duration-from,limit(mask.durationSec,duration)));

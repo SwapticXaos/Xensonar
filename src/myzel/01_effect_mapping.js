@@ -41,7 +41,7 @@ function myzelRandomEffectAssignments(nodes, random = Math.random) {
   const assignable = nodes.filter((node) => !node.isCustomResident).length;
   if (!assignable) return nodes.slice();
   // Use one random draw per selection, including the extra organ and each swap.
-  const randomIndex = (n) => {
+  const randomIndex = (/** @type {number} */ n) => {
     const value = random();
     return Math.max(0, Math.min(n - 1, Math.floor((Number.isFinite(value) ? value : 0) * n)));
   };
@@ -72,7 +72,7 @@ function myzelAssignEffectToNode(nodes, nodeId, effectType) {
   delete node.myzelEffectPresetId; // An explicit type takes precedence over a preset.
   return true;
 }
-function L6(e, t) {
+function L6(/** @type {string} */ e, /** @type {string} */ t) {
   return e.includes(`· ${t}`) ? e : `${e} · ${t}`;
 }
 /* xen-lazy:nodal */
@@ -183,13 +183,13 @@ const __XenPsyLabLazyRoom = P.lazy(() =>
 const __XenMultitrackLazyRoom = P.lazy(() =>
   Promise.resolve().then(() => ({ default: __xenLoadDeferred("multitrack").XenMultitrackRoom }))
 ); /* GNOME command helper: only prepares terminal text; browser cannot change OS policy. */
-const __xenTouchpadTypingCommand = (value) =>
+const __xenTouchpadTypingCommand = (/** @type {string} */ value) =>
   "gsettings set org.gnome.desktop.peripherals.touchpad disable-while-typing " + value;
 function __XenTouchpadTypingHelp() {
   const [selected, setSelected] = P.useState("false"),
     [copied, setCopied] = P.useState(false);
   const lastCopy = P.useRef(0);
-  const select = (value) => {
+  const select = (/** @type {string} */ value) => {
     ++lastCopy.current;
     setSelected(value);
     setCopied(false);
@@ -289,7 +289,7 @@ function __XenTouchpadDock() {
     children: [u.jsx(__XenTouchpadTypingHelp, {}), u.jsx(__XenHwKeyboardDock, {})]
   });
 }
-function __xenPrefixFilterGroups(groups, query) {
+function __xenPrefixFilterGroups(groups, /** @type {string} */ query) {
   const prefix = String(query || "")
     .trim()
     .toLowerCase();
@@ -644,7 +644,7 @@ function __PerformanceSoundLane({
   );
   const id = P.useId(),
     [eqOpen, setEqOpen] = P.useState(false);
-  const choose = (value) => {
+  const choose = (/** @type {string} */ value) => {
     if (!value) return;
     onSelect(value);
     __XenPerformanceCatalog.remember(lane, value);
@@ -811,12 +811,12 @@ const __XenLiveSampleProfiles = (() => {
   const capture = () =>
     /** @type {any} */ (Object.fromEntries(roles.map((role) => [role, { ...state[role] }])));
   return Object.freeze({
-    get: (role) => ({ ...state[roles.includes(role) ? role : "waveStarter"] }),
-    active: (role) => {
+    get: (/** @type {string} */ role) => ({ ...state[roles.includes(role) ? role : "waveStarter"] }),
+    active: (/** @type {string} */ role) => {
       const v = state[roles.includes(role) ? role : "waveStarter"];
       return v.pitchMode === "legacy" ? null : { ...v };
     },
-    set: (role, delta) => {
+    set: (/** @type {string} */ role, delta) => {
       if (!roles.includes(role)) throw Error("Unknown sample playback role");
       const requested = { ...state[role], ...delta };
       // A user edit to a legacy session must not be a silent, inaudible no-op.
@@ -830,7 +830,7 @@ const __XenLiveSampleProfiles = (() => {
       notify();
       return { ...state[role] };
     },
-    restore: (value) => {
+    /** @param {Record<"particle" | "keyboard" | "waveStarter", import('../ts/live/songPerformance').SamplePlaybackProfile> | null | undefined} value */ restore: value => {
       state = Object.fromEntries(
         roles.map((role) => [
           role,
@@ -873,14 +873,14 @@ function __xenLiveSampleDuration({ bufferDuration, playbackRate, profile }) {
 
 const __XenP36SessionSampleLength = (() => {
   let live = new Map();
-  const sampleId = (role, preset) => {
+  const sampleId = (/** @type {import('../ts/live/songPerformance').InstrumentRole | string} */ role, /** @type {string} */ preset) => {
     if (typeof preset !== "string" || !preset) return null;
     const native = role === "particle" ? particleSound(preset) : $w(preset);
     return native?.kind === "sample" && typeof native.sampleId === "string" && native.sampleId
       ? native.sampleId
       : null;
   };
-  const activate = (sources) => {
+  const activate = (/** @type {Xen.SongSources | null} */ sources) => {
     const next = new Map();
     for (const [role, key, identity] of [
       ["particle", "particle", "particlePreset"],
@@ -895,7 +895,7 @@ const __XenP36SessionSampleLength = (() => {
     }
     live = next;
   };
-  const cap = (role, id) => {
+  const cap = (/** @type {string} */ role, /** @type {string | undefined} */ id) => {
     const record = live.get(role);
     return record && record.id === id ? record.length : null;
   };
@@ -965,7 +965,7 @@ const __XenP36InstrumentFillTransfer = (() => {
       .map((b) => b.toString(16).padStart(2, "0"))
       .join("");
   }
-  async function build(snapshot, role, selectedPresetId = null) {
+  async function build(/** @type {import('../ts/live/sessionStore').SessionSnapshot} */ snapshot, /** @type {string} */ role, selectedPresetId = null) {
     if (!roles.has(role)) throw Error("Unsupported instrument role.");
     const sid = snapshot?.loadedId,
       row = snapshot?.saved?.find((x) => x.id === sid);
@@ -1070,7 +1070,7 @@ const __XenSessionInstrumentView = (() => {
   }
   const empty = (reason = "Not saved in this Session") =>
     Object.freeze({ id: null, name: "—", reason });
-  function nameFrom(id, entries, includeCurrent = false, /** @type {string | null} */ lane = null) {
+  function nameFrom(/** @type {string} */ id, entries, includeCurrent = false, /** @type {string | null} */ lane = null) {
     if (!id) return "—";
     const rows = __XenPerformanceCatalog.groups(entries, includeCurrent, [], lane);
     const match = rows.flatMap((row) => row.entries).find((row) => row.value === id);
@@ -1177,7 +1177,7 @@ const __XenSessionInstrumentView = (() => {
           : src?.keyboard?.keyboardHoldSoundPreset;
     return typeof chosen === "string" && chosen ? chosen : (project(snapshot)?.[role]?.id ?? null);
   }
-  function groups(role) {
+  function groups(/** @type {string} */ role) {
     const pool = role === "particle" ? catalogs.particle : catalogs.wave;
     return __XenPerformanceCatalog.groups(
       pool,
@@ -1186,7 +1186,7 @@ const __XenSessionInstrumentView = (() => {
       role
     );
   }
-  function options(role) {
+  function options(/** @type {string} */ role) {
     return groups(role)
       .flatMap((g) =>
         g.entries.map((row) => ({ id: String(row.value), name: String(row.label), group: g.label }))
@@ -1194,7 +1194,7 @@ const __XenSessionInstrumentView = (() => {
       .filter((item) => item.id);
   }
 
-  async function preview(role, id) {
+  async function preview(/** @type {string} */ role, id) {
     if (!roles.includes(role) || !options(role).some((item) => item.id === id))
       throw Error("Sound not found in current catalog.");
     const fn = previewers[role];
@@ -1263,7 +1263,7 @@ const __XenOSQRSilentEdit = (() => {
     const row = __XenOneShotAssignments.read(request.sessionId)[request.role]?.[request.index];
     return row?.kind === request.kind && row.id === request.sourceId ? row : null;
   };
-  const notify = (request, status) => {
+  const notify = (request, /** @type {string} */ status) => {
     for (const field of Object.keys(request.patch))
       try {
         request.callbacks.get(field)?.(status);
@@ -1303,7 +1303,7 @@ const __XenOSQRSilentEdit = (() => {
     }, 180);
     return true;
   };
-  async function process(key, revision) {
+  async function process(/** @type {string} */ key, /** @type {number} */ revision) {
     const request = pending.get(key);
     if (!request || request.revision !== revision) return;
     const current = matches(request);
@@ -1371,7 +1371,7 @@ function __XenFillSafeSlider({ sessionId, role, index, item, field, label, min, 
     dragging = P.useRef(false),
     pending = P.useRef(false),
     lastSubmitted = P.useRef(/** @type {number | null} */ (null));
-  const show = (value, suffix = "") => {
+  const show = (/** @type {number} */ value, suffix = "") => {
     if (range.current) range.current.value = String(value);
     if (display.current)
       display.current.textContent = (field === "pitch" ? value + " st" : value.toFixed(2)) + suffix;
@@ -1531,7 +1531,7 @@ function __XenFillDock() {
       max: Math.max(minimum, Math.min(780, Math.round(window.innerHeight * 0.82)))
     };
   };
-  const setResizeHeight = (raw) => {
+  const setResizeHeight = (/** @type {number} */ raw) => {
     const dock = fillDockRef.current,
       knob = resizeHandleRef.current;
     if (!dock || !knob) return null;
@@ -1666,8 +1666,8 @@ function __XenFillDock() {
     prewarmFingerprints.current = next;
     if (!changed.length) return;
     let cancelled = false,
-      idle = null,
-      timer = null,
+      /** @type {number | null} */ idle = null,
+      /** @type {number | null} */ timer = null,
       tries = 0;
     const ready = () => {
       if (cancelled) return;
@@ -1707,7 +1707,7 @@ function __XenFillDock() {
     const close = (event) => {
       if (!menuRef.current?.contains(event.target)) setMenu(null);
     };
-    const esc = (event) => {
+    const esc = (/** @type {KeyboardEvent} */ event) => {
       if (event.key === "Escape") setMenu(null);
     };
     document.addEventListener("pointerdown", close, true);
@@ -1739,7 +1739,7 @@ function __XenFillDock() {
     for (const row of [...(slots.drum || []), ...(slots.melodic || [])])
       void __XenOneShotAudio.prepare(row).catch(() => {});
   };
-  const lane = (role, title) =>
+  const lane = (/** @type {string} */ role, /** @type {string} */ title) =>
     u.jsxs("div", {
       className: "xen-fill-live-lane",
       children: [

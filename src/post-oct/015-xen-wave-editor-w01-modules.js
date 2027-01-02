@@ -8,11 +8,11 @@
   const OPERATION_TYPES=Object.freeze(['cut','delete','rippleDelete','trim','crop','silence','clear','reverse','invert','normalize','gain','amplify','fadeIn','fadeOut','dcRemove','insertSilence','insert','pasteInsert','overwrite','pasteOverwrite','replace','pasteReplace','mix','mixPaste','moveMix','moveInsert','toMono','mono','toStereo','stereo','swapChannels','split','trimSilence','stripSilence']);
   const VERSION = 1, DEFAULT_HISTORY_BYTES = 64 * 1024 * 1024, MAX_AUTO_HISTORY_BYTES = 512 * 1024 * 1024, DESKTOP_MAX_AUTO_HISTORY_BYTES = 1536 * 1024 * 1024;
   const MAX_FRAMES = 0x1fffffff;
-  const finite = (v, fallback = 0) => Number.isFinite(Number(v)) ? Number(v) : fallback;
-  const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
-  const frame = (v, lo, hi) => clamp(Math.round(finite(v)), lo, hi);
+  const finite = (/** @type {number | undefined} */ v, fallback = 0) => Number.isFinite(Number(v)) ? Number(v) : fallback;
+  /** @param {number} v @param {number} lo @param {number} hi */ const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
+  const frame = (/** @type {number | undefined} */ v, /** @type {number} */ lo, /** @type {number} */ hi) => clamp(Math.round(finite(v)), lo, hi);
   const uid = () => 'wave-' + Date.now().toString(36) + '-' + (root.crypto?.randomUUID?.() || Math.random().toString(36).slice(2));
-  const fail = (message, code = 'WAVE_INVALID') => { const e = new Error(message); e.code = code; throw e; };
+  const fail = (/** @type {string} */ message, code = 'WAVE_INVALID') => { const e = new Error(message); e.code = code; throw e; };
   function pcm(a) {
     if (!a || typeof a.length !== 'number') fail('PCM channel data is missing.');
     const out = new Float32Array(a.length);
@@ -56,7 +56,7 @@
   }
   const equalRange = (a,b) => a.start === b.start && a.end === b.end;
   let audioStateSeq = 0;
-  const nextAudioStateId = docId => `${docId}:s${++audioStateSeq}`;
+  const nextAudioStateId = (/** @type {string} */ docId) => `${docId}:s${++audioStateSeq}`;
   function create(source, options = {}) {
     if (!source) fail('An imported audio source is required.');
     const wrapper = source.sourceAsset ? source : null;
@@ -113,7 +113,7 @@
     const viewport = view(doc,typeof start === 'object' ? start : {start,end});
     return equalRange(doc.viewport,viewport) ? doc : {...doc,viewport};
   }
-  function selectedChannels(/** @type {Xen.WaveDocument} */ doc, value) {
+  function selectedChannels(/** @type {Xen.WaveDocument} */ doc, /** @type {string} */ value) {
     if (value == null || value === 'all' || value === 'both' || value === 'linked') return doc.channels.map((_,i) => i);
     const v = value === 'L' || value === 'left' ? [0] : value === 'R' || value === 'right' ? [1] : Array.isArray(value) ? value : [value];
     const indices = [...new Set(v.map(Number))];
@@ -149,14 +149,15 @@
      A redo step (future) keeps `after`. The missing side is copied from the document right before the step is applied (fillSide).
      Half the undo memory, half the copies per edit, and a whole-file edit of a long file fits the budget again (it needed 2x before).
      Steps from older saves (both sides, no `stored`) keep working. */
-  function oneSide(/** @type {import('../ts/wave/wave').WaveHistoryEntry} */ entry, keep) {
+  /** @template {import('../ts/wave/wave').WaveHistoryEntry} Entry @param {Entry} entry @param {string} keep @returns {Entry} */
+  function oneSide(entry, keep) {
     if (entry.gain) return entry;
     const drop = keep === 'before' ? 'after' : 'before';
     return {...entry, stored:keep, patches:entry.patches.map(p => p.segments ? {...p,segments:p.segments.map(part => ({...part,[drop]:null}))} : {...p,[drop]:null})};
   }
-  function fillSide(/** @type {Xen.WaveDocument} */ doc, /** @type {import('../ts/wave/wave').WaveHistoryEntry} */ entry, side) {
+  function fillSide(/** @type {Xen.WaveDocument} */ doc, /** @type {import('../ts/wave/wave').WaveHistoryEntry} */ entry, /** @type {string} */ side) {
     if (entry.gain || !entry.stored || entry.stored === side) return entry;
-    const take = (c, a, n) => { const ch = doc.channels[c]; return ch ? (a === 0 && n === ch.length ? ch : ch.slice(a, a + n)) : null; };
+    const take = (/** @type {number} */ c, a, n) => { const ch = doc.channels[c]; return ch ? (a === 0 && n === ch.length ? ch : ch.slice(a, a + n)) : null; };
     return {...entry, patches:entry.patches.map(p => {
       if (!p.segments) return {...p,[side]:take(p.channel, entry.start, side === 'after' ? entry.insert : entry.remove)};
       return {...p,segments:p.segments.map(part => {
@@ -184,13 +185,13 @@
     next.history = limitedHistory(doc.history, oneSide({ ...entry, beforeStateId: prevStateId, afterStateId: nextStateId }, 'before'));
     return next;
   }
-  function changedMetadata(/** @type {Xen.WaveDocument} */ doc, nextFrames, start, removed, inserted) {
-    const map = x => x <= start ? x : x >= start+removed ? x + inserted-removed : start+Math.min(inserted,x-start);
+  function changedMetadata(/** @type {Xen.WaveDocument} */ doc, /** @type {number} */ nextFrames, /** @type {number} */ start, /** @type {number} */ removed, /** @type {number} */ inserted) {
+    const map = (/** @type {number} */ x) => x <= start ? x : x >= start+removed ? x + inserted-removed : start+Math.min(inserted,x-start);
     const temp = {...doc,frames:nextFrames};
     const viewport = view(temp,{start:map(doc.viewport.start),end:map(doc.viewport.end)});
     return {viewport,markers:doc.markers.map(map).filter(x=>x>=0&&x<=nextFrames)};
   }
-  function commit(/** @type {Xen.WaveDocument} */ doc, /** @type {Float32Array[]} */ nextChannels, start, remove, insert, label, options = {}) {
+  function commit(/** @type {Xen.WaveDocument} */ doc, /** @type {Float32Array[]} */ nextChannels, /** @type {number} */ start, /** @type {number} */ remove, /** @type {number} */ insert, /** @type {string} */ label, options = {}) {
     const frames = nextChannels[0].length;
     for(const c of nextChannels)if(c.length!==frames)fail('Committed channels have different frame counts.');
     const before = {frames:doc.frames,selection:{...doc.selection},viewport:{...doc.viewport},markers:doc.markers.slice(),channelCount:doc.channels.length};
@@ -213,7 +214,7 @@
     const entry = {label,start,remove,insert,before,after,patches};
     return pushHistory(doc,next,entry);
   }
-  function splice(/** @type {Xen.WaveDocument} */ doc, start, remove, /** @type {Float32Array[]} */ inserts, label, options) {
+  function splice(/** @type {Xen.WaveDocument} */ doc, /** @type {number} */ start, /** @type {number} */ remove, /** @type {Float32Array[]} */ inserts, /** @type {string} */ label, options) {
     const length = inserts[0].length;
     const channels = doc.channels.map((c,i) => spliceChannel(c,start,remove,inserts[i]));
     return commit(doc,channels,start,remove,length,label,options);
@@ -223,7 +224,7 @@
   // for >110 dB accuracy and ~15-20x speedup over per-sample trig loops.
   const SINC_PHASES = 512;
   const sincTableCache = new Map();
-  function getSincTable(cutoff) {
+  function getSincTable(/** @type {number} */ cutoff) {
     const key = cutoff.toFixed(6);
     let entry = sincTableCache.get(key);
     if (entry) return entry;
@@ -252,7 +253,7 @@
     sincTableCache.set(key, entry);
     return entry;
   }
-  function resampleChannel(input, fromRate, toRate) {
+  function resampleChannel(input, /** @type {number} */ fromRate, /** @type {number} */ toRate) {
     if (fromRate === toRate) return input.slice();
     const length = Math.round(input.length * toRate / fromRate);
     if (length > MAX_FRAMES) fail('Resampled clipboard is too large.');
@@ -318,7 +319,7 @@
     if (!operation || typeof operation.type !== 'string') fail('Edit operation is missing a type.');
     const op=operation,type=EDIT_ALIASES[op.type]||op.type, r=range(doc,op.range), n=r.end-r.start;
     const chosen=selectedChannels(doc,op.channels), all=doc.channels.map((_,i)=>i);
-    const silent = count => doc.channels.map(()=>new Float32Array(count));
+    const silent = (/** @type {number} */ count) => doc.channels.map(()=>new Float32Array(count));
     // GM01: ONE atomic cut-and-mix, with a pre-edit source snapshot. Keep
     // the document clock, untouched channels, existing levels and redo/undo.
     if(type==='moveMix'){
@@ -411,7 +412,7 @@
           });
         }
       }
-      const mapFrame=pos=>{
+      const mapFrame=(/** @type {number} */ pos)=>{
         if(pos>=F)return F;
         for(const s of slices)if(pos>=s.srcStart&&pos<s.srcStart+s.length)return s.dstStart+(pos-s.srcStart);
         return clamp(pos,0,F);
@@ -617,7 +618,7 @@
    * 2. Asymmetric real-handle placement (uses real post-A / pre-B audio near file edges; pitch-period / mirrored fallback if both edges lack handles).
    * 3. Stereo-linked NCC phase-coherent cut-point search (±6 ms, 0 ms timing drift) + anti-phase intersection tightening.
    * 4. Correlation-adaptive constant-loudness C¹ raised-cosine curve (equal-gain at r=+1 ↔ equal-power at r=0). */
-  function smartSpliceSeam(/** @type {Float32Array[]} */ srcChannels, /** @type {Float32Array[]} */ outChannels, sampleRate, opts) {
+  function smartSpliceSeam(/** @type {Float32Array[]} */ srcChannels, /** @type {Float32Array[]} */ outChannels, /** @type {number} */ sampleRate, opts) {
     if (!Array.isArray(srcChannels) || !srcChannels.length || !Array.isArray(outChannels) || outChannels.length !== srcChannels.length) return null;
     const sr = Math.max(1, Number(sampleRate) || 44100);
     const srcLen = srcChannels[0].length, outLen = outChannels[0].length;
@@ -631,7 +632,7 @@
 
     const chCount = srcChannels.length;
     const invCh = 1 / chCount;
-    const monoSrc = idx => {
+    const monoSrc = (/** @type {number} */ idx) => {
       if (idx < 0 || idx >= srcLen) return 0;
       let s = 0;
       for (let c = 0; c < chCount; c++) s += srcChannels[c][idx];
@@ -691,11 +692,11 @@
       }
     }
 
-    let extA = null, extB = null;
+    let /** @type {Float32Array[] | null} */ extA = null, /** @type {Float32Array[] | null} */ extB = null;
     if (useExtrap) {
       const needPostA = Math.max(0, (hiReal + L) - availPostA);
       const needPreB = Math.max(0, -loReal - availPreB);
-      const findPeriod = (edgeIdx, dir) => {
+      const findPeriod = (/** @type {number} */ edgeIdx, /** @type {number} */ dir) => {
         const avail = dir < 0 ? Math.min(prevLen + availPostA, edgeIdx) : Math.min(currLen + availPreB, srcLen - edgeIdx);
         const minT = Math.max(16, Math.round(sr * 0.002));
         const maxT = Math.min(Math.round(sr * 0.020), Math.floor(avail * 0.45));
@@ -728,7 +729,7 @@
           const canPeriod = T > 0 && anchor - T >= 0;
           const err = canPeriod ? (ch[anchor] - ch[anchor - T]) : 0;
           for (let k = 0; k < needPostA; k++) {
-            let v;
+            let /** @type {number} */ v;
             if (canPeriod) v = ch[srcLen - T + (k % T)] + err * (1 - (k + 1) / (needPostA + 1));
             else v = ch[Math.max(0, anchor - k)];
             buf[k] = v > lim ? lim : v < -lim ? -lim : v;
@@ -747,7 +748,7 @@
           const canPeriod = T > 0 && T < srcLen;
           const err = canPeriod ? (ch[0] - ch[T]) : 0;
           for (let d = 1; d <= needPreB; d++) {
-            let v;
+            let /** @type {number} */ v;
             if (canPeriod) {
               const off = (T - (d % T)) % T;
               v = ch[off] + err * (1 - d / (needPreB + 1));
@@ -761,20 +762,20 @@
       }
     }
 
-    const sampleA = (c, t) => {
+    const sampleA = (/** @type {number} */ c, /** @type {number} */ t) => {
       const idx = prevSrcEnd + t;
       if (idx >= 0 && idx < srcLen) return srcChannels[c][idx];
       if (extA && idx >= srcLen) { const k = idx - srcLen; return k < extA[c].length ? extA[c][k] : 0; }
       return 0;
     };
-    const sampleB = (c, t) => {
+    const sampleB = (/** @type {number} */ c, /** @type {number} */ t) => {
       const idx = currSrcStart + t;
       if (idx >= 0 && idx < srcLen) return srcChannels[c][idx];
       if (extB && idx < 0) { const d = -idx; return d <= extB[c].length ? extB[c][d - 1] : 0; }
       return 0;
     };
-    const monoA = t => { let s = 0; for (let c = 0; c < chCount; c++) s += sampleA(c, t); return s * invCh; };
-    const monoB = t => { let s = 0; for (let c = 0; c < chCount; c++) s += sampleB(c, t); return s * invCh; };
+    const monoA = (/** @type {number} */ t) => { let s = 0; for (let c = 0; c < chCount; c++) s += sampleA(c, t); return s * invCh; };
+    const monoB = (/** @type {number} */ t) => { let s = 0; for (let c = 0; c < chCount; c++) s += sampleB(c, t); return s * invCh; };
 
     const idealRaw = isTransient ? (-L + Math.min(Math.floor(L * 0.15), Math.round(sr * 0.001))) : -Math.floor(L / 2);
     const ideal = Math.max(loReal, Math.min(hiReal, idealRaw));
@@ -786,7 +787,7 @@
 
     let bestStart = ideal, bestScore = -Infinity, bestR = 0;
     const maxDist = Math.max(1, searchHi - searchLo);
-    const evalCandidate = ws => {
+    const evalCandidate = (/** @type {number} */ ws) => {
       let dot = 0, ea = 0, eb = 0;
       for (let j = 0; j < L; j += evalStride) {
         const a = monoA(ws + j), b = monoB(ws + j);
@@ -861,7 +862,7 @@
     }
     return { winStart: bestStart, length: L, r: rExact, isTransient, usedExtrapolation: useExtrap };
   }
-  function validPermutationSlices(slices, totalFrames) {
+  function validPermutationSlices(slices, /** @type {number} */ totalFrames) {
     if (!Array.isArray(slices) || !slices.length || !Number.isSafeInteger(totalFrames) || totalFrames <= 0) return null;
     const norm = [];
     for (const sl of slices) {
@@ -881,7 +882,7 @@
     if (pos !== totalFrames) return null;
     return byDst;
   }
-  function applyHistory(/** @type {Xen.WaveDocument} */ doc, /** @type {import('../ts/wave/wave').WaveHistoryEntry} */ entry, backwards) {
+  function applyHistory(/** @type {Xen.WaveDocument} */ doc, /** @type {import('../ts/wave/wave').WaveHistoryEntry} */ entry, /** @type {boolean} */ backwards) {
     if(entry.gain===true){
       const to=backwards?entry.before:entry.after;
       const mult=backwards?(1/entry.factor):entry.factor;
@@ -1025,7 +1026,7 @@
     if(sameChannels){
       const oldBits=doc.channels.map(ch=>new Uint32Array(ch.buffer,ch.byteOffset,ch.length));
       const newBits=channels.map(ch=>new Uint32Array(ch.buffer,ch.byteOffset,ch.length));
-      const sampleEqual=(a,b)=>{
+      const sampleEqual=(/** @type {number} */ a,/** @type {number} */ b)=>{
         for(let c=0;c<oldBits.length;c++)if(oldBits[c][a]!==newBits[c][b])return false;
         return true;
       };
@@ -1077,13 +1078,13 @@
      400 ms blocks every 100 ms, absolute gate -70 LUFS, relative gate -10 LU. Loudness range after EBU Tech 3342 (3 s blocks, -20 LU gate,
      10th to 95th percentile). True peak: 4x oversampled with 12 taps per phase (the positions that cannot carry the peak are skipped).
      A mono signal counts as ONE channel (a mono file played on two speakers is 3 dB louder than this number). */
-  function kWeighting(fs) {
+  function kWeighting(/** @type {number} */ fs) {
     const shelf=(()=>{const f0=1681.974450955533,G=3.999843853973347,Q=.7071752369554196,K=Math.tan(Math.PI*f0/fs),Vh=Math.pow(10,G/20),Vb=Math.pow(Vh,.4996667741545416),a0=1+K/Q+K*K;
       return [(Vh+Vb*K/Q+K*K)/a0,2*(K*K-Vh)/a0,(Vh-Vb*K/Q+K*K)/a0,2*(K*K-1)/a0,(1-K/Q+K*K)/a0];})();
     const high=(()=>{const f0=38.13547087602444,Q=.5003270373238773,K=Math.tan(Math.PI*f0/fs),a0=1+K/Q+K*K;return [1,-2,1,2*(K*K-1)/a0,(1-K/Q+K*K)/a0];})();
     return {shelf,high};
   }
-  const LUFS=energy=>energy>0?-.691+10*Math.log10(energy):-Infinity;
+  const LUFS=(/** @type {number} */ energy)=>energy>0?-.691+10*Math.log10(energy):-Infinity;
   /** Oversampling filter for the true peak, built once. @type {Float64Array | null} */
   loudness.fir = null;
   function loudness(channelsIn, sampleRate, inputRange) {
@@ -1103,7 +1104,7 @@
         if(++at===hop){if(k<subs)energy[k++]+=acc;acc=0;at=0;}
       }
     }
-    const windowed=size=>{const out=[];if(subs<size)return out;let sum=0;for(let i=0;i<size;i++)sum+=energy[i];out.push(sum/(size*hop));for(let i=size;i<subs;i++){sum+=energy[i]-energy[i-size];out.push(Math.max(0,sum)/(size*hop));}return out;};
+    const windowed=(/** @type {number} */ size)=>{const out=[];if(subs<size)return out;let sum=0;for(let i=0;i<size;i++)sum+=energy[i];out.push(sum/(size*hop));for(let i=size;i<subs;i++){sum+=energy[i]-energy[i-size];out.push(Math.max(0,sum)/(size*hop));}return out;};
     const momentary=windowed(4),short=windowed(30),ABS=Math.pow(10,(-70+.691)/10);
     let integrated=LUFS(whole/n),gated=false;
     if(momentary.length) {
@@ -1115,7 +1116,7 @@
     if(short.length) {
       let sum=0,m=0;for(const e of short)if(e>ABS){sum+=e;m++;}
       if(m){const rel=sum/m*.01,kept=[];for(const e of short)if(e>ABS&&e>rel)kept.push(LUFS(e));kept.sort((a,b)=>a-b);
-        if(kept.length>1){const q=f=>kept[Math.min(kept.length-1,Math.max(0,Math.round(f*(kept.length-1))))];range=q(.95)-q(.1);}}
+        if(kept.length>1){const q=(/** @type {number} */ f)=>kept[Math.min(kept.length-1,Math.max(0,Math.round(f*(kept.length-1))))];range=q(.95)-q(.1);}}
     }
     const maxOf=list=>{let m=0;for(const e of list)if(e>m)m=e;return LUFS(m);};
     // true peak: phase 0 of the 4x filter is the sample itself, phases 1-3 lie between sample i and i+1
@@ -1128,9 +1129,9 @@
         for(let p=0;p<3;p++){let sum=0;const off=p*12;for(let m=0;m<12;m++){const j=i-5+m;if(j>=start&&j<end)sum+=c[j]*fir[off+m];}if(sum<0)sum=-sum;if(sum>truePeak)truePeak=sum;}
       }
     }
-    let correlation=null;
+    let /** @type {number | null} */ correlation=null;
     if(count>1){let lr=0,ll=0,rr=0;const L=channels[0],R=channels[1];for(let i=start;i<end;i++){lr+=L[i]*R[i];ll+=L[i]*L[i];rr+=R[i]*R[i];}correlation=ll>0&&rr>0?lr/Math.sqrt(ll*rr):null;}
-    const dB=v=>v>0?20*Math.log10(v):-Infinity;
+    const dB=(/** @type {number} */ v)=>v>0?20*Math.log10(v):-Infinity;
     return {frames:n,duration:n/fs,integrated,momentaryMax:momentary.length?maxOf(momentary):integrated,shortTermMax:short.length?maxOf(short):null,range,samplePeak,samplePeakDb:dB(samplePeak),truePeak,truePeakDb:dB(truePeak),correlation,gated};
   }
   /* MTW-03: the cut point nearest to `at` where the signal (sum of the given channels) crosses zero: a boundary index i means "between sample i-1 and i".
@@ -1138,7 +1139,7 @@
   function zeroCrossing(channelsIn, at, radius) {
     const channels=Array.isArray(channelsIn)?channelsIn:[channelsIn],n=channels[0]?.length||0,f=clamp(Math.round(finite(at)),0,n),r=Math.max(1,Math.round(finite(radius,256)));
     if(f===0||f===n||!n)return f;
-    const mid=i=>{let s=0;for(const c of channels)s+=c[i];return s;};
+    const mid=(/** @type {number} */ i)=>{let s=0;for(const c of channels)s+=c[i];return s;};
     let quiet=f,quietCost=Infinity;
     for(let d=0;d<=r;d++)for(const i of d?[f-d,f+d]:[f]) {
       if(i<=0||i>=n){if(i===0||i===n)return i;continue;}
@@ -1150,8 +1151,8 @@
   function metadata(/** @type {Xen.WaveDocument} */ doc) {
     return {version:VERSION,id:doc.id,revision:doc.revision,audioStateId:doc.audioStateId,original:doc.original,selection:doc.selection,viewport:doc.viewport,markers:doc.markers,history:doc.history};
   }
-  let sharedZeroSide=null;
-  function zeroSide(frames){if(!sharedZeroSide||sharedZeroSide.length!==frames)sharedZeroSide=new Float32Array(frames);return sharedZeroSide}
+  let /** @type {Float32Array | null} */ sharedZeroSide=null;
+  function zeroSide(/** @type {number} */ frames){if(!sharedZeroSide||sharedZeroSide.length!==frames)sharedZeroSide=new Float32Array(frames);return sharedZeroSide}
   function materialize(doc, priorSource = {}) { return drainSteps(materializeSteps(doc, priorSource)); }
   function* materializeSteps(/** @type {Xen.WaveDocument} */ doc, priorSource = {}) {
     const wrapper=priorSource.sourceAsset ? priorSource : null;

@@ -6,7 +6,7 @@ function __xenHoldF(){return typeof __XenHoldInterval==='undefined'?2:__XenHoldI
 const __XenPsyLab=(()=>{
  const KEY='xensonar.psylab.instruments.v1',PREFIX='psylab:';
  const FACTORY_NAMES=['Liquid Bell','Escher Staircase','Barber Spiral','Chaos Insect','Crystal Cave','Deep Fold Drone','Tritave Ghost','Alien Choir','Velvet Choir','Glass Kalimba','Analog Brass Pad','Breath Flute','Acid Zap Pluck','Nebula Cloud'];
- let raw=null,cache=[],readAt=0,cursor=null,raf=0,wheel=1,prevHz=0,arrowAt=-1e9,lastTick=0,octPos=0,sustaining=false,exprLast=1;const deferred=new Set();/* PSY-SUS-01: notes whose key / mouse / gate ended while the Sustain key (´) is held: they keep sounding until it is released *//* PSY-OCT-01: Backspace (octave hold) as a fast glide, 0 = played pitch .. 1 = one octave up */const followers=new Map();
+ let /** @type {string | null} */ raw=null,cache=[],readAt=0,cursor=null,raf=0,wheel=1,prevHz=0,arrowAt=-1e9,lastTick=0,octPos=0,sustaining=false,exprLast=1;const deferred=new Set();/* PSY-SUS-01: notes whose key / mouse / gate ended while the Sustain key (´) is held: they keep sounding until it is released *//* PSY-OCT-01: Backspace (octave hold) as a fast glide, 0 = played pitch .. 1 = one octave up */const followers=new Map();
  function tick(){raf=0;if(!followers.size||!cursor){prevHz=0;return}
   const h=host(false),now=performance.now(),dt=Math.min(.1,Math.max(.001,(now-lastTick)/1000||.016));lastTick=now;
   const hz=cursor.hz(),arrows=cursor.arrows(),focus=cursor.focusHz?cursor.focusHz():0;
@@ -17,7 +17,7 @@ const __XenPsyLab=(()=>{
   const oTarget=cursor.octave?.()===true?Math.log2(__xenHoldF()):0;/* octPos = glide position in octaves (log2 of the factor) */octPos+=(oTarget-octPos)*(1-Math.exp(-dt/.04));if(Math.abs(oTarget-octPos)<.002)octPos=oTarget;const oct=Math.pow(2,octPos);
   /* PSY-EXPR-01: B / Left Alt (keyboard expression, Pedal or Knob) = output gain of the Keyboard lane, same mapping as the classic keyboard sound (1 + expression x 2.35), capped at x2 because a Psy Lab voice has less headroom */
   const eg=exprGain();if(h&&Math.abs(eg-exprLast)>.003){exprLast=eg;h.gain('keyboard',eg)}
-  if(h)for(const f of followers.values()){let target;
+  if(h)for(const f of followers.values()){let /** @type {number} */ target;
    if(f.mode==='cursor'){if(!(focus>0))continue;
     /* PSY-GRID-01: with Snap the note sits on the Grid tone the screen shows (direct step, like the pad of Room V); free (no Snap) it glides in the log-frequency domain */
     if(cursor.snap?.()===true)f.pos=Math.log2(focus);else f.pos+=(Math.log2(focus)-f.pos)*k;target=Math.pow(2,f.pos)}
@@ -26,33 +26,33 @@ const __XenPsyLab=(()=>{
    /* PSY-X: every held Psy Lab note (mouse or keyboard) follows the cursor's X continuously, like the pad of Room V */
    if(cursor.grad){const g=cursor.grad(),m=law(g.tOn,g.tMode,g.x/g.width);if(Math.abs(m-(f.macro??-1))>.004){f.macro=m;h.macro(f.lane,m)}}}
   raf=requestAnimationFrame(tick)}
- const isId=id=>typeof id==='string'&&id.startsWith(PREFIX);
+ const isId=(/** @type {string} */ id)=>typeof id==='string'&&id.startsWith(PREFIX);
  const exprGain=()=>{const e=cursor?.expression?.();return Number.isFinite(e)?Math.max(.12,Math.min(2,1+e*2.35)):1};
  if(typeof window!=='undefined')window.addEventListener('blur',()=>sustain(false));
  if(typeof document!=='undefined')document.addEventListener('visibilitychange',()=>{if(document.hidden)sustain(false)});
- function sustain(on){on=!!on;if(on===sustaining)return;sustaining=on;if(!on){const h=host(false);for(const k of deferred){const i=k.indexOf(':');h?.stop(k.slice(0,i),k.slice(i+1),true)}deferred.clear()}}
+ function sustain(/** @type {boolean} */ on){on=!!on;if(on===sustaining)return;sustaining=on;if(!on){const h=host(false);for(const k of deferred){const i=k.indexOf(':');h?.stop(k.slice(0,i),k.slice(i+1),true)}deferred.clear()}}
  /* PSY-X: how far the Live Room's X position (0 left .. 1 right) pushes the Psy Lab pad regulator, following the shape the timbre gradient is set to (rises to the right, falls, peaks in the middle, peaks at the edges); disabled / none = 0 (no push) */
- const law=(on,mode,u)=>{if(!on)return 0;u=Number.isFinite(u)?Math.max(0,Math.min(1,u)):0;switch(mode){case'sitar_rise':case'psy_rise':case'wire_to_psy':return u;case'psy_to_wire':return 1-u;case'center_shine':return 1-Math.abs(2*u-1);case'edge_tension':return Math.abs(2*u-1);default:return 0}};
+ const law=(/** @type {boolean} */ on,mode,/** @type {number} */ u)=>{if(!on)return 0;u=Number.isFinite(u)?Math.max(0,Math.min(1,u)):0;switch(mode){case'sitar_rise':case'psy_rise':case'wire_to_psy':return u;case'psy_to_wire':return 1-u;case'center_shine':return 1-Math.abs(2*u-1);case'edge_tension':return Math.abs(2*u-1);default:return 0}};
  /* menus are rebuilt on many renders: storage is read at most once per second */
- function entries(){const now=Date.now();if(cache.length&&now-readAt<1000)return cache;readAt=now;let s=null;try{s=localStorage.getItem(KEY)}catch{}
+ function entries(){const now=Date.now();if(cache.length&&now-readAt<1000)return cache;readAt=now;let /** @type {string | null} */ s=null;try{s=localStorage.getItem(KEY)}catch{}
   if(s!==raw||!cache.length){raw=s;cache=FACTORY_NAMES.map(n=>({value:PREFIX+'factory:'+n,label:n,hint:'Psy Lab · factory · Live: EQ, Loop-Rec, Particles & Hold Gate-Chop',originLabel:'Psy Lab'}));
    try{const d=s?JSON.parse(s):null;if(d?.format==='xensonar.psylab'&&Array.isArray(d.user))for(const q of d.user.slice(0,500))if(q&&typeof q.id==='string'&&typeof q.name==='string'&&q.id)cache.push({value:PREFIX+q.id,label:String(q.name).slice(0,60),hint:'Psy Lab · saved · Live: EQ, Loop-Rec, Particles & Hold Gate-Chop',originLabel:'Psy Lab'})}catch{}}
   return cache}
  /* LIVE-LANE-01: no watcher for the stems any more: a Psy Lab lane engine enters the lane input of the Live Room like every synth; stems and Loop-Rec see it there */
  let loaded=null;const host=(create=true)=>{if(loaded||!create)return loaded;try{loaded=__xenLoadDeferred('psylab').LiveHost}catch(e){loaded=null}return loaded};
  const chopTimers=new Map();
- const clearChop=k=>{const t=chopTimers.get(k);if(t){clearTimeout(t);chopTimers.delete(k)}};
+ const clearChop=(/** @type {string} */ k)=>{const t=chopTimers.get(k);if(t){clearTimeout(t);chopTimers.delete(k)}};
  const pointerCleanups=new Map();
- const clearPointerCleanup=k=>{const fn=pointerCleanups.get(k);if(fn){pointerCleanups.delete(k);try{fn()}catch{}}};
+ const clearPointerCleanup=(/** @type {string} */ k)=>{const fn=pointerCleanups.get(k);if(fn){pointerCleanups.delete(k);try{fn()}catch{}}};
  const api=Object.freeze({PREFIX,isId,entries,host,FACTORY_NAMES,
   /* the first Psy Lab note must not wait for the module: load and create the lane's engine as soon as the sound is chosen */
-  warm(lane,id){const h=host();if(h&&isId(id))h.prepare(lane,id)},
+  warm(/** @type {string} */ lane,/** @type {string} */ id){const h=host();if(h&&isId(id))h.prepare(lane,id)},
   /* ROOM5-12: glissando. The shell registers the cursor of the Live Room (frequency of the cursor, arrow keys held); a held Psy Lab note then glides with the cursor:
      Wave Starter note (left mouse held) = the cursor's pitch (drag, or arrow keys); Keyboard notes = their key pitch x the arrow-key glide (a pitch wheel driven by Up / Down).
      The loop runs only while such a note exists (WARM: one requestAnimationFrame per frame, nothing per audio block). */
   bindCursor(c){cursor=c},cursorHz(){return cursor?cursor.hz():0},
   arrowKey(){arrowAt=performance.now()},
-  glide(lane,keyId,baseHz,mode){
+  glide(/** @type {string} */ lane,/** @type {string} */ keyId,/** @type {number} */ baseHz,/** @type {string} */ mode){
    if(!followers.size){octPos=cursor?.octave?.()===true?Math.log2(__xenHoldF()):0;prevHz=cursor?cursor.hz():0;arrowAt=-1e9}/* PSY-OCT-01: Backspace already held = the note starts an octave up */
    const f={lane,keyId,base:baseHz,oct0:cursor?.laneOct?.(lane)??1,mode,last:baseHz*Math.pow(2,octPos),pos:Math.log2(baseHz)};followers.set(lane+':'+keyId,f);
    if(!raf)raf=requestAnimationFrame(tick)},
@@ -60,8 +60,8 @@ const __XenPsyLab=(()=>{
   law,
   sustain,
   isSustaining:()=>sustaining,
-  start(lane,keyId,id,hz,vel,macro){const h=host();const k=lane+':'+keyId;clearChop(k);clearPointerCleanup(k);deferred.delete(k);if(h&&lane==='keyboard'){exprLast=exprGain();h.gain(lane,exprLast,true)}return !!h&&h.start(lane,keyId,id,lane==='particle'?hz:followers.size?hz*Math.pow(2,octPos):cursor?.octave?.()===true?hz*__xenHoldF():hz,vel,macro)},
-  chopGate(lane,keyId,id,hz,vel,gateMs,macro,opts){
+  start(/** @type {string} */ lane,/** @type {string} */ keyId,/** @type {string} */ id,/** @type {number} */ hz,/** @type {number} */ vel,macro){const h=host();const k=lane+':'+keyId;clearChop(k);clearPointerCleanup(k);deferred.delete(k);if(h&&lane==='keyboard'){exprLast=exprGain();h.gain(lane,exprLast,true)}return !!h&&h.start(lane,keyId,id,lane==='particle'?hz:followers.size?hz*Math.pow(2,octPos):cursor?.octave?.()===true?hz*__xenHoldF():hz,vel,macro)},
+  chopGate(/** @type {string} */ lane,/** @type {string} */ keyId,/** @type {string} */ id,/** @type {number} */ hz,/** @type {number} */ vel,gateMs,/** @type {number | null | undefined} */ macro,opts){
    const h=host();if(!h)return false;
    const k=lane+':'+keyId;clearChop(k);clearPointerCleanup(k);deferred.delete(k);
    const isPreview=opts?.isPreview===true;
@@ -73,10 +73,10 @@ const __XenPsyLab=(()=>{
    if(ok)chopTimers.set(k,setTimeout(()=>{chopTimers.delete(k);h.stop(lane,keyId,true)},ms));
    return ok;
   },
-  stop(lane,keyId,fast,pointerTap){const key=lane+':'+keyId;clearChop(key);clearPointerCleanup(key);followers.delete(key);if(!followers.size)wheel=1;const h=host(false);if(!fast&&sustaining&&lane!=='particle'&&h?.has(lane,keyId)){deferred.add(key);return}deferred.delete(key);h?.stop(lane,keyId,fast===true,pointerTap===true)},
-  allOff(lane){for(const k of[...chopTimers.keys()])if(!lane||k.startsWith(lane+':'))clearChop(k);for(const k of[...pointerCleanups.keys()])if(!lane||k.startsWith(lane+':'))clearPointerCleanup(k);for(const k of[...followers.keys()])if(!lane||k.startsWith(lane+':'))followers.delete(k);if(!followers.size)wheel=1;const h=host(false);if(sustaining&&lane!=='particle'&&h){for(const k of h.keys(lane))deferred.add(k);return}for(const k of[...deferred])if(!lane||k.startsWith(lane+':'))deferred.delete(k);h?.allOff(lane)},
+  stop(/** @type {string} */ lane,/** @type {string} */ keyId,/** @type {boolean=} */ fast,/** @type {boolean=} */ pointerTap){const key=lane+':'+keyId;clearChop(key);clearPointerCleanup(key);followers.delete(key);if(!followers.size)wheel=1;const h=host(false);if(!fast&&sustaining&&lane!=='particle'&&h?.has(lane,keyId)){deferred.add(key);return}deferred.delete(key);h?.stop(lane,keyId,fast===true,pointerTap===true)},
+  /** @param {string | undefined} lane */ allOff(lane){for(const k of[...chopTimers.keys()])if(!lane||k.startsWith(lane+':'))clearChop(k);for(const k of[...pointerCleanups.keys()])if(!lane||k.startsWith(lane+':'))clearPointerCleanup(k);for(const k of[...followers.keys()])if(!lane||k.startsWith(lane+':'))followers.delete(k);if(!followers.size)wheel=1;const h=host(false);if(sustaining&&lane!=='particle'&&h){for(const k of h.keys(lane))deferred.add(k);return}for(const k of[...deferred])if(!lane||k.startsWith(lane+':'))deferred.delete(k);h?.allOff(lane)},
   /* a lane that leaves Psy Lab gives its engine back (the chunk is not loaded just to do that) */
-  drop(lane){for(const k of[...chopTimers.keys()])if(!lane||k.startsWith(lane+':'))clearChop(k);for(const k of[...pointerCleanups.keys()])if(!lane||k.startsWith(lane+':'))clearPointerCleanup(k);for(const k of[...followers.keys()])if(!lane||k.startsWith(lane+':'))followers.delete(k);for(const k of[...deferred])if(!lane||k.startsWith(lane+':'))deferred.delete(k);const h=host(false);h?.drop(lane);if(!lane||(sustaining&&!(h?.status?.().lanes?.length)&&globalThis.__XenLiveHolds?.snapshot?.().sustain!==true))sustaining=false},
+  /** @param {string} lane */ drop(lane){for(const k of[...chopTimers.keys()])if(!lane||k.startsWith(lane+':'))clearChop(k);for(const k of[...pointerCleanups.keys()])if(!lane||k.startsWith(lane+':'))clearPointerCleanup(k);for(const k of[...followers.keys()])if(!lane||k.startsWith(lane+':'))followers.delete(k);for(const k of[...deferred])if(!lane||k.startsWith(lane+':'))deferred.delete(k);const h=host(false);h?.drop(lane);if(!lane||(sustaining&&!(h?.status?.().lanes?.length)&&globalThis.__XenLiveHolds?.snapshot?.().sustain!==true))sustaining=false},
   /* Power off: every Psy Lab voice, sustain latch, and tail stops at once */
   panic(){sustaining=false;for(const k of[...chopTimers.keys()])clearChop(k);for(const k of[...pointerCleanups.keys()])clearPointerCleanup(k);followers.clear();deferred.clear();wheel=1;host(false)?.panic()}});
  /* MOD-SYNTH-01: Register Psy Lab into the unified SynthRegistry (Wave Starter, Keyboard, Particles, Thunder/Hold Gate-Chop) */
@@ -120,7 +120,7 @@ const __XenPsyLab=(()=>{
        const pk='wave:'+kid;
        clearPointerCleanup(pk);
        const detach=()=>{window.removeEventListener('mouseup',end,true);window.removeEventListener('blur',end)};
-       const end=event=>{pointerCleanups.delete(pk);detach();api.stop('wave',kid,false,event.type==='mouseup')};
+       const end=(/** @type {MouseEvent | FocusEvent} */ event)=>{pointerCleanups.delete(pk);detach();api.stop('wave',kid,false,event.type==='mouseup')};
        pointerCleanups.set(pk,detach);
        window.addEventListener('mouseup',end,true);window.addEventListener('blur',end);
       }
@@ -146,12 +146,12 @@ const __XenPsyLab=(()=>{
 /* Performance shortcuts read the canonical catalog. History stores IDs only. */
 const __XenPerformanceCatalog=(()=>{
  const key='xensonar-performance-recent-sounds-v1',lanes=['particle','wave','keyboard'],listeners=new Set();
- const valid=id=>typeof id==='string'&&id.length>0&&id.length<240;
+ const valid=(/** @type {string} */ id)=>typeof id==='string'&&id.length>0&&id.length<240;
  function read(){let saved;try{saved=JSON.parse(localStorage.getItem(key)||'{}')}catch{}return Object.freeze(Object.fromEntries(lanes.map(lane=>[lane,Object.freeze([...new Set(Array.isArray(saved?.[lane])?saved[lane].filter(valid):[])].slice(0,7))])))}
  let /** @type {Readonly<Record<string, any>>} */ state=read(),regRev=0;
  function notifyAll(){for(const fn of listeners)try{fn()}catch{}}
  function publish(next){if(lanes.every(lane=>next[lane].join('\0')===state[lane].join('\0')))return;state=next;notifyAll()}
- function remember(lane,id){if(!lanes.includes(lane)||!valid(id)||state[lane][0]===id)return;publish(Object.freeze({...state,[lane]:Object.freeze([id,...state[lane].filter(x=>x!==id)].slice(0,7))}));try{localStorage.setItem(key,JSON.stringify(state))}catch{}}
+ function remember(/** @type {string} */ lane,/** @type {string} */ id){if(!lanes.includes(lane)||!valid(id)||state[lane][0]===id)return;publish(Object.freeze({...state,[lane]:Object.freeze([id,...state[lane].filter(x=>x!==id)].slice(0,7))}));try{localStorage.setItem(key,JSON.stringify(state))}catch{}}
  window.addEventListener('storage',event=>{if(event.key===key||event.key===null)publish(read())});
  if(typeof __XenSynthRegistry!=='undefined'){
   __XenSynthRegistry.subscribe(()=>{regRev++;state=Object.freeze({...state,__regRev:regRev});notifyAll()});
@@ -184,7 +184,7 @@ const __XenPerformanceCatalog=(()=>{
  }
  // C11 Entrophon and Wave main outputs currently aggregate voices. Do not
  // route that whole mix to the last triggering particle's private panner.
- function canPan(lane,id){
+ function canPan(/** @type {string} */ lane,/** @type {string} */ id){
   if(typeof __XenSynthRegistry!=='undefined')return __XenSynthRegistry.canPan(lane,id);
   if(typeof id!=='string'||id==='entrophon'||id.startsWith('entrophon:')||id.startsWith('psylab:'))return false;
   return id.startsWith('nodal:')||id.startsWith('sample:')||lane==='particle';

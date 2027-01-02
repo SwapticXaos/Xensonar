@@ -8,8 +8,8 @@
  const kinds=['keyboard','wave','particle','rootFollow'];
  const completed=[],playback=[],active=new Map();
  let enabled=(()=>{try{return new URLSearchParams(globalThis.location?.search||'').get('xenDiag')==='1'||globalThis.localStorage?.getItem('xensonar.looprec.diag')==='1'}catch{return false}})(),lastTakeId=null,serial=0;
- const bounded=(arr,item,max)=>{arr.push(item);if(arr.length>max)arr.shift()};
- const clean=v=>Number.isFinite(v)?Math.round(v*1e6)/1e6:null;
+ const bounded=(arr,item,/** @type {number} */ max)=>{arr.push(item);if(arr.length>max)arr.shift()};
+ const clean=(/** @type {number} */ v)=>Number.isFinite(v)?Math.round(v*1e6)/1e6:null;
  const clock=()=>Date.now();
  function tap(ctx,node){
   if(!ctx?.createAnalyser||!ctx?.createGain||!ctx?.destination)return null;
@@ -75,7 +75,7 @@
   bounded(playback,r,12);
   let meter;try{meter=tap(ctx,source)}catch(error){r.meterStatus='failed';r.meterError=String(error?.message??error);return()=>{}}
   if(!meter){r.meterStatus='unavailable';return()=>{}};
-  const a=stat();let timer=null,closed=false;
+  const a=stat();let /** @type {number | null} */ timer=null,closed=false;
   function stop(){if(closed)return;closed=true;clearInterval(timer);r.endedAt=clock();Object.assign(r,pack(a));meter.close()}
   const started=clock();timer=setInterval(()=>{
    if(ctx.state==='closed'||clock()-started>18000){stop();return}
@@ -91,7 +91,7 @@
    recentCaptures:completed.map(r=>structuredCloneSafe(r)),recentPlayback:playback.map(r=>structuredCloneSafe(r)),activeCaptureCount:active.size,
    limitations:['Source RMS/peak are sampled side-chain observations, not a full PCM stem or guaranteed exhaustive evidence.','Material-output side-chain peak does not establish pitch fidelity; compare the raw WAV and audible output.']}}
  function structuredCloneSafe(v){return JSON.parse(JSON.stringify(v))}
- function download(blob,name){const url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download=name;a.style.display='none';document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),20000)}
+ function download(/** @type {Blob} */ blob,/** @type {string} */ name){const url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download=name;a.style.display='none';document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),20000)}
  function report(){const id=lastTakeId;let rec=null;
   try{rec=globalThis.__XenLoopRecDiagnostics??null}catch{}
   return{...snapshot(),loopRec:rec,voice:id&&typeof __XenMaterialVoiceMix!=='undefined'?__XenMaterialVoiceMix.get(id):null,

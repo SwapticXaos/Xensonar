@@ -608,7 +608,7 @@ function __F3564TransportTrim({ isPlaying, restartPreview }) {
     __F3564Master.getSnapshot,
     __F3564Master.getSnapshot
   );
-  const slider = (label, name, min, max, step, display) =>
+  const slider = (/** @type {string} */ label, /** @type {'volume' | 'tuning'} */ name, /** @type {number} */ min, /** @type {number} */ max, /** @type {number} */ step, /** @type {string} */ display) =>
     u.jsxs("label", {
       className: "f3564-trim-row",
       children: [
@@ -1843,9 +1843,9 @@ function xi({
 }
 const Jk = 0.05,
   Yb = 0.001,
-  r0 = (e, t, n) => Math.max(t, Math.min(n, e)),
+  r0 = (/** @type {number} */ e, /** @type {number} */ t, /** @type {number} */ n) => Math.max(t, Math.min(n, e)),
   P6e = (/** @type {Xen.SourceAsset} */ e) => (e.sampleRate <= 0 ? 0 : e.monoSamples.length / e.sampleRate),
-  O_ = (e, t) => {
+  O_ = (e, /** @type {number} */ t) => {
     const n = Math.max(Jk, Math.min(Math.max(Jk, t), e.durationSec)),
       r = r0(e.startSec, 0, Math.max(0, t - n));
     return { startSec: r, durationSec: Math.min(n, Math.max(Jk, t - r)) };
@@ -1894,7 +1894,7 @@ class I6e {
   isPlaying() {
     return this.playing;
   }
-  _resetClockAnchor(startCtxSec) {
+  _resetClockAnchor(/** @type {number} */ startCtxSec) {
     const p = performance.now() * 0.001,
       lead =
         this.ctx && Number.isFinite(startCtxSec)
@@ -1950,7 +1950,7 @@ class I6e {
     this._clkSmoothElapsed = next;
     return next;
   }
-  _exactPlaybackPositionSec(atCtxSec) {
+  _exactPlaybackPositionSec(/** @type {number} */ atCtxSec) {
     if (!this.playing || !this.ctx || this.playbackLoopDurationSec <= 0) return null;
     const nowSec = Number.isFinite(atCtxSec) ? atCtxSec : this.ctx.currentTime,
       t = Math.max(0, nowSec - this.playbackStartedAtCtxSec);
@@ -2337,12 +2337,12 @@ function __xenRawLoopBuffer(/** @type {BaseAudioContext} */ ctx, /** @type {Xen.
 /* LOOP-SEAM-04: cache repaired seam buffers (and clean-seam verdicts) per AudioBuffer + exact sample bounds [a, b] so repeat Taktometer seeks
    inside the same mask start directly on the clean loop buffer without a 120 ms post-start mid-playback swap. */
 const __xenSeamRegionCache = new WeakMap();
-function __xenSeamRegionGet(/** @type {AudioBuffer} */ full, a, b) {
+function __xenSeamRegionGet(/** @type {AudioBuffer} */ full, /** @type {number} */ a, /** @type {number} */ b) {
   if (!full) return null;
   const m = __xenSeamRegionCache.get(full);
   return m ? m.get(a + ":" + b) || null : null;
 }
-function __xenSeamRegionSet(/** @type {AudioBuffer} */ full, a, b, entry) {
+function __xenSeamRegionSet(/** @type {AudioBuffer} */ full, /** @type {number} */ a, /** @type {number} */ b, entry) {
   if (!full) return;
   let m = __xenSeamRegionCache.get(full);
   if (!m) {
@@ -2399,7 +2399,7 @@ class SeamlessLoopPlayer extends I6e {
     this.__seamAsset = null;
     return super.stop();
   }
-  __seamSchedule(ms) {
+  __seamSchedule(/** @type {number} */ ms) {
     clearTimeout(this.__seamTimer);
     this.__seamTimer = setTimeout(() => {
       try {
@@ -2490,7 +2490,7 @@ class SeamlessLoopPlayer extends I6e {
     if (!(ld > 0)) return false;
     const regionLs = /** @type {number} */ (region && Number.isFinite(region.__seamStartSec) ? region.__seamStartSec : ls);
     const rate = old.playbackRate?.value || 1;
-    const calcPos = (t) => {
+    const calcPos = (/** @type {number} */ t) => {
       const el = Math.max(0, (t - this.playbackStartedAtCtxSec) * rate),
         a0 = Math.max(0, Math.min(this.playbackInitialAbsoluteSec - ls, ld));
       return ls + ((a0 + el) % ld);

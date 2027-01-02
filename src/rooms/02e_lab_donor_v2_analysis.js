@@ -686,7 +686,7 @@ async function IWe(/** @type {Xen.Props<'spectralData' | 'materialExport'>} */ e
   }
 }
 
-function az(e, t) {
+function az(/** @type {string} */ e, /** @type {string} */ t) {
   return __XenTs_donorV2Analysis.sanitizeDonorExportName(e, t);
 }
 
@@ -876,7 +876,7 @@ function EWe(e) {
  * 6. Forge Canvas Keyboard Shortcut Binding (`FWe`) & Buffer Clone (`LWe`)
  * ========================================================================== */
 
-function FWe(e, /** @type {Xen.MaterialExport} */ t, n = "legacy", r = "classic") {
+function FWe(/** @type {boolean} */ e, /** @type {Xen.MaterialExport} */ t, n = "legacy", r = "classic") {
   const __forgeShown = P.useContext(__ForgeWorkspaceVisibility);
   P.useEffect(() => {
     /* FORGE-SLEEP-01: parked Spectral Forge owns no key (letters, Space = play, Ctrl+Z/Y). */

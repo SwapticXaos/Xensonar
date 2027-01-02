@@ -1,7 +1,7 @@
 /* A sustained Emilia audition is offline work. Run its original PCM renderer
    and calibration in a disposable worker; a newer request owns the only job. */
 function createEmiliaPreviewWorker(/** @type {Record<string, any>} */ {kernelFactory,renderPCM,recipeTrim,audibleHz,engine,createWorker}){
- let active=null,url=null,disposed=false;
+ let active=null,/** @type {string | null} */ url=null,disposed=false;
  const abort=()=>new DOMException('Emilia preview superseded','AbortError');
  function source(){return /* @xen-minify-worklet */ `
  const __XenNodalDSP=(${kernelFactory.toString()})();
@@ -25,7 +25,7 @@ function createEmiliaPreviewWorker(/** @type {Record<string, any>} */ {kernelFac
     if(createWorker)worker=createWorker(source());
     else{if(!url){url=URL.createObjectURL(new Blob([source()],{type:'text/javascript'}));if(typeof window!=='undefined')window.addEventListener?.('pagehide',()=>{if(url){try{URL.revokeObjectURL(url)}catch{}url=null;}},{once:true});}worker=new Worker(url);}
     const job={worker,reject};active=job;
-    const finish=(error,result)=>{if(active!==job)return;active=null;worker.terminate();error?reject(error):resolve(result)};
+    const finish=(/** @type {Error | null} */ error,result)=>{if(active!==job)return;active=null;worker.terminate();error?reject(error):resolve(result)};
     worker.onmessage=({data})=>data.error?finish(Error(data.error)):finish(null,data.result);
     worker.onerror=event=>finish(Error('Emilia preview worker: '+event.message));
     worker.postMessage(args);
@@ -39,7 +39,7 @@ function createEmiliaPreviewWorker(/** @type {Record<string, any>} */ {kernelFac
    receives a frozen raster snapshot and runs support plan, track curves and
    stereo PCM inside one worker while __f447HearingJobs keeps job ownership. */
 function createEmiliaCarrierWorker({kernelFactory,supportSource,paintedTracks,audibleHz,curve,carrierTracks,renderPCM,recipeTrim,engine,offlineJob}){
- let cachedScript=null;
+ let /** @type {string | null} */ cachedScript=null;
  function getScript(){
   if(cachedScript)return cachedScript;
   const support=typeof supportSource==='function'?supportSource():String(supportSource||'');

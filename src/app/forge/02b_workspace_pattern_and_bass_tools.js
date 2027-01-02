@@ -40,10 +40,10 @@ function $n(/** @type {Xen.LoopComposer} */ e) {
     ...nodalComposerSourceFields(e)
   };
 }
-function Bo(e, t) {
+function Bo(e, /** @type {string} */ t) {
   return e.tracks.find((n) => n.id === t) ?? e.tracks[0];
 }
-function XL(/** @type {Xen.LoopComposer} */ e, t, n, r, a) {
+function XL(/** @type {Xen.LoopComposer} */ e, /** @type {number} */ t, /** @type {number} */ n, /** @type {string=} */ r, /** @type {(string | null)=} */ a) {
   return e.notes
     .filter((o) => wa(e, o) === t && n >= cn(e, o) && n < cn(e, o) + yr(e, o))
     .sort((o, i) => {
@@ -60,7 +60,7 @@ function XL(/** @type {Xen.LoopComposer} */ e, t, n, r, a) {
       return yr(e, o) !== yr(e, i) ? yr(e, o) - yr(e, i) : cn(e, o) - cn(e, i);
     });
 }
-function uE(/** @type {Xen.LoopComposer} */ e, t, n) {
+function uE(/** @type {Xen.LoopComposer} */ e, /** @type {number} */ t, /** @type {number} */ n) {
   return XL(e, t, n).length;
 }
 function dE(e) {
@@ -72,7 +72,7 @@ function T7(/** @type {Xen.LoopComposer} */ e, /** @type {Xen.ComposerNote} */ t
   const a = cn(e, t);
   return a + yr(e, t) >= n.startUnit && a <= n.endUnit;
 }
-function L7(/** @type {Xen.LoopComposer} */ e, t, n = e.bars) {
+function L7(/** @type {Xen.LoopComposer} */ e, /** @type {string} */ t, n = e.bars) {
   const r = x7(t),
     a = $n({ ...e, bars: Da(n) });
   return (
@@ -127,10 +127,10 @@ const D7 = __XenTs_melodicWorkspaceArchive.MELODIC_LOOP_PROJECTS_STORAGE_KEY,
 function Wd(e) {
   return __XenTs_melodicWorkspaceArchive.cloneMelodicNoteList(e);
 }
-function Bi(e) {
+function Bi(/** @type {import('../../ts/runtime/melodicWorkspaceArchive').PatternVariantsMap} */ e) {
   return __XenTs_melodicWorkspaceArchive.clonePatternVariants(e);
 }
-function Di(e) {
+function Di(/** @type {import('../../ts/runtime/melodicWorkspaceArchive').PatternLinksMap} */ e) {
   return __XenTs_melodicWorkspaceArchive.clonePatternLinks(e);
 }
 function dR(e, t) {
@@ -142,10 +142,10 @@ function eB() {
 function mR() {
   return __XenTs_melodicWorkspaceArchive.createLinkedToAPatternLinks();
 }
-function tB(e) {
+function tB(/** @type {string[]} */ e) {
   return __XenTs_melodicWorkspaceArchive.createIndependentPatternLinksMap(e);
 }
-function nB(e) {
+function nB(/** @type {string[]} */ e) {
   return __XenTs_melodicWorkspaceArchive.createLinkedToAPatternLinksMap(e);
 }
 function rB(/** @type {Xen.LoopComposer} */ e) {
@@ -160,7 +160,7 @@ function O7(e, t, n) {
 function KS(e, t, n, /** @type {import('../../ts/runtime/melodicWorkspaceArchive').PatternPresetId} */ r) {
   return __XenTs_melodicWorkspaceArchive.resolveTrackPatternNotes(e, t, n, r);
 }
-function _7(/** @type {Xen.LoopComposer} */ e, t, n) {
+function _7(/** @type {Xen.LoopComposer} */ e, /** @type {import('../../ts/runtime/melodicWorkspaceArchive').PatternVariantsMap} */ t, /** @type {import('../../ts/runtime/melodicWorkspaceArchive').PatternLinksMap} */ n) {
   return __XenTs_melodicWorkspaceArchive.applyPatternVariantsToComposer(e, t, n, $n, cn);
 }
 function hO(e, t) {
@@ -169,10 +169,10 @@ function hO(e, t) {
 function kM(e) {
   return __XenTs_melodicWorkspaceArchive.syncEditedPatternVariants(e, cn);
 }
-function oB(e) {
+function oB(/** @type {number} */ e) {
   return B7(e, void 0, "oriental");
 }
-function z7(e) {
+function z7(/** @type {number} */ e) {
   const t = oB(e),
     n = {
       id: JL,
@@ -387,10 +387,10 @@ function $Ee(e) {
 function Xo(e, t) {
   return __XenTs_melodicWorkspaceArchive.findWorkspaceArchiveSectionPayload(e, t);
 }
-function Ck(e, t) {
+function Ck(e, /** @type {readonly ["gridLibrary", "customRasterPresets", "customRasterPresetLibrary", "customRasterPresetLibraryV1"] | readonly ["bassClipLibrary", "bassPatternLibrary", "bassPatterns", "bassPatternLibraryV1"] | readonly ["residentConstellations", "room3ResidentConstellations"]} */ t) {
   return __XenTs_melodicWorkspaceArchive.findWorkspaceArchiveTopLevelField(e, t);
 }
-function Bn(e, t, n) {
+function Bn(/** @type {string} */ e, t, /** @type {string | undefined} */ n) {
   return __XenTs_melodicWorkspaceArchive.createWorkspaceArchiveSection(e, t, n);
 }
 const sB = [
@@ -479,7 +479,7 @@ function YEe(e) {
     audioIdentitySource: e.audioIdentitySource ?? null
   });
 }
-async function JEe(e) {
+async function JEe(/** @type {Xen.MaterialEntry[]} */ e) {
   const entries = [];
   for (const n of e) {
     // P3.16: one audio read/encoding at a time, never Promise.all over large Blobs.
@@ -750,12 +750,12 @@ async function X7(e) {
     .slice(0, pR);
   return (hR(a), a[0]);
 }
-async function Y7(e) {
+async function Y7(/** @type {string} */ e) {
   const t = await Uhe(mh, e, "Failed to load forge project");
   if (!t) throw new Error("Project not found");
   return t;
 }
-async function jd(e) {
+async function jd(/** @type {string} */ e) {
   return (await Y7(e)).snapshot;
 }
 async function pFe(e) {
@@ -807,7 +807,7 @@ function bFe(e) {
     spectralSnapshotByteLength: d.byteLength
   };
 }
-function yFe(e, t) {
+function yFe(/** @type {string[]} */ e, /** @type {number | undefined} */ t) {
   const n = [];
   let r = 0;
   for (const l of e) {
@@ -824,14 +824,14 @@ function yFe(e, t) {
     s = new Float32Array(a.buffer.slice(0, i));
   return typeof t == "number" && t >= 0 && t < s.length ? s.slice(0, t) : s;
 }
-function SFe(e, t) {
+function SFe(/** @type {string} */ e, /** @type {number | undefined} */ t) {
   const n = window.atob(e),
     r = new Uint8Array(n.length);
   for (let o = 0; o < n.length; o += 1) r[o] = n.charCodeAt(o);
   const a = new Float32Array(r.buffer);
   return typeof t == "number" && t >= 0 && t < a.length ? a.slice(0, t) : a;
 }
-function vFe(e, t) {
+function vFe(e, /** @type {number | undefined} */ t) {
   return __XenTs_spectralForgeCanvas.coerceFloat32Array(e, t);
 }
 function J7(e) {
@@ -1070,7 +1070,7 @@ async function fE(e) {
 async function aQ(e) {
   (XS(), fR(nh.entries.filter((t) => t.id !== e)), await IFe(e));
 }
-function vO(e) {
+function vO(/** @type {Float32Array} */ e) {
   const t = new Uint8Array(e.buffer, e.byteOffset, e.byteLength).slice();
   return {
     format: "float32-base64-chunks",
@@ -1079,7 +1079,7 @@ function vO(e) {
     base64Parts: OF(t.buffer)
   };
 }
-function TFe(e, t) {
+function TFe(/** @type {string[]} */ e, /** @type {number} */ t) {
   const n = [];
   let r = 0;
   for (const l of e) {
@@ -1096,7 +1096,7 @@ function TFe(e, t) {
     s = new Float32Array(a.buffer.slice(0, i));
   return typeof t == "number" && t >= 0 && t < s.length ? s.slice(0, t) : s;
 }
-function IM(e, t) {
+function IM(e, /** @type {number} */ t) {
   return vt(e)
     ? e.format === "float32-base64-chunks" && Array.isArray(e.base64Parts)
       ? TFe(
@@ -1275,7 +1275,7 @@ class ph {
   _smudgeScratch;
   /** @type {import('../../ts/forge/spectralForgeCanvas').SpectralCanvasScratch | undefined} */
   _blurScratch;
-  constructor(width, height) {
+  /** @param {number} width @param {number} height */ constructor(width, height) {
     this.width = width;
     this.height = height;
     this.data = new Float32Array(width * height);
@@ -1288,13 +1288,13 @@ class ph {
   get(x, y) {
     return __XenTs_spectralForgeCanvas.getCell(this, x, y);
   }
-  set(x, y, value) {
+  /** @param {number} x @param {number} y @param {number} value */ set(x, y, value) {
     __XenTs_spectralForgeCanvas.setCell(this, x, y, value);
   }
   getGrain(x, y) {
     return __XenTs_spectralForgeCanvas.getGrainCell(this, x, y);
   }
-  setGrain(x, y, value) {
+  setGrain(/** @type {number} */ x, /** @type {number} */ y, /** @type {number} */ value) {
     __XenTs_spectralForgeCanvas.setGrainCell(this, x, y, value);
   }
   add(x, y, delta) {

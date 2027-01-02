@@ -12,9 +12,9 @@ const DB='xensonar-xmem-melodic-repository-pilot-v1';
 const LEGACY='xensonar-melodic-loop-projects-v1';
 const RECORDS='records',CONTROL='control',HEAD='head';
 const MAX_COUNT=5000,MAX_CHARS=16*1024*1024;
-const fail=s=>{throw Error('XMEM-02D1: '+s)};
+const fail=(/** @type {string} */ s)=>{throw Error('XMEM-02D1: '+s)};
 const clone=v=>JSON.parse(JSON.stringify(v));
-const digest=async text=>{
+const digest=async (/** @type {string} */ text)=>{
  if(!globalThis.crypto?.subtle)fail('WebCrypto SHA-256 required');
  const d=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(text));
  return Array.from(new Uint8Array(d),x=>x.toString(16).padStart(2,'0')).join('');

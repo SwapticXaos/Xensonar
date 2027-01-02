@@ -5,7 +5,7 @@
  * geometry helpers, and workspace serialization defaults shared across Forge rooms.
  */
 
-function CEe(e) {
+function CEe(/** @type {string} */ e) {
   const t = `#${e}`,
     n = Array.from(document.querySelectorAll(t));
   if (n.length === 1) return n[0];
@@ -81,7 +81,7 @@ window.__XenBoot?.mark("react-mount-requested");
 // TS-MOD-19: Bar/segment/guide math, material track classifiers, pitch-line/note
 // coordinate geometry, viewport layout, movement mapping, and ML-SAMPLE-REV01 helpers
 // live in src/ts/runtime/melodicLoopDomain.ts (__XenTs_melodicLoopDomain).
-const Da = (e) => __XenTs_melodicLoopDomain.clampPatternBars(e, __xenMaxPatternBars),
+const Da = (/** @type {number} */ e) => __XenTs_melodicLoopDomain.clampPatternBars(e, __xenMaxPatternBars),
   {
     clampSegmentCount: cc,
     buildUniformSegmentMarkers: yu,
@@ -95,7 +95,7 @@ const Da = (e) => __XenTs_melodicLoopDomain.clampPatternBars(e, __xenMaxPatternB
     MELODIC_TRACK_IDS: ag,
     isMaterialBaseTrackId: l7
   } = __XenTs_melodicLoopDomain,
-  Zp = (e, t, beatsPerBar = 4) => _mldLoopDur(e, t, beatsPerBar, __xenMaxPatternBars);
+  Zp = (/** @type {number} */ e, /** @type {number} */ t, beatsPerBar = 4) => _mldLoopDur(e, t, beatsPerBar, __xenMaxPatternBars);
 /* xen-lazy:canonical */
 
 /* xen-lazy:canonical */
@@ -113,7 +113,7 @@ const { isMaterialNote: fs, isMaterialFragmentNote: u7 } = __XenTs_melodicLoopDo
 /* xen-lazy:canonical */
 
 /* xen-lazy:canonical */
-function am(e) {
+function am(/** @type {string} */ e) {
   return hc(e)?.periodFamily === "tritave" ? "tritave" : "octave";
 }
 const {
@@ -145,7 +145,7 @@ const {
   qS = EEe,
   aS = FEe,
   OEe = 0;
-function om(e) {
+function om(/** @type {Xen.ComposerNote=} */ e) {
   return OEe;
 }
 const QS = (e, t) => __XenTs_melodicLoopDomain.normalizeMelodicNote(e, t, ai);
@@ -197,7 +197,7 @@ const il = {
     clap: "#c084fc",
     perc: "#34d399"
   };
-function iR(e, t, n) {
+function iR(/** @type {string} */ e, t, /** @type {boolean} */ n) {
   return {
     useCustom: n,
     presetSource: e,
@@ -211,7 +211,7 @@ function iR(e, t, n) {
   };
 }
 /** An empty pattern. @returns {Xen.DrumGrid} */
-function zL(e = il.barsInterpretation, t = 16, n) {
+function zL(e = il.barsInterpretation, t = 16, /** @type {number[]=} */ n) {
   const r = No(t),
     a = kL(il.drumPattern, e, r, n ?? _S(r));
   return iR(il.drumPattern, a, !1);
@@ -250,7 +250,7 @@ function im(/** @type {Xen.DrumGrid} */ e) {
   };
 }
 /** The same pattern at another length or resolution. */
-function wg(/** @type {Xen.DrumGrid} */ e, t, n = e.segmentsPerBar, r = e.segmentMarkers) {
+function wg(/** @type {Xen.DrumGrid} */ e, /** @type {number} */ t, n = e.segmentsPerBar, r = e.segmentMarkers) {
   const a = Math.max(1, Math.round(t || 1)),
     o = No(n || 16),
     i = a * o,
@@ -286,8 +286,8 @@ function __mlTransposeStoredLines(/** @type {Xen.LoopComposer} */ e) {
   });
 }
 /* Names the grid the stored lines really lie on, or "unknown" when none in the library fits. */
-function __mlTuningOfLines(/** @type {import('../../ts/runtime/melodicLoopDomain').PitchLineLike[]} */ lines, baseHz) {
-  const fits = (id) => {
+function __mlTuningOfLines(/** @type {import('../../ts/runtime/melodicLoopDomain').PitchLineLike[]} */ lines, /** @type {number} */ baseHz) {
+  const fits = (/** @type {string} */ id) => {
     const known = sR(id, baseHz);
     return (
       known.length === lines.length &&
@@ -306,7 +306,7 @@ function th(/** @type {Xen.LoopComposer} */ e) {
   return { nextPitchLines: r, nextPitchSteps: a, nextNotes: o, validSelectedNoteId: i };
 }
 const VL = __XenTs_melodicLoopDomain.computePitchLaneViewportLayout;
-function sR(e, t) {
+function sR(/** @type {string} */ e, /** @type {number} */ t) {
   const n = Math.max(30, Math.min(1200, Number.isFinite(t) ? t : 220)),
     r = am(e),
     a = AF(e),
@@ -499,7 +499,7 @@ const cE = {
     }
   }
 };
-function x7(e) {
+function x7(/** @type {string} */ e) {
   return cE[e ?? "jazz"] ?? cE.jazz;
 }
 /** The tracks every new loop starts with.
@@ -610,7 +610,7 @@ function US(e) {
 // Built-in scores (02a) come first; every other composition preset uses the typed phrase motifs.
 /** Notes of a pattern preset for one track.
  * @returns {Xen.ComposerNote[]} */
-function lR(trackId, /** @type {import('../../ts/runtime/melodicWorkspaceArchive').PatternPresetId} */ patternPresetId, /** @type {Xen.LoopComposer} */ composer) {
+function lR(/** @type {string} */ trackId, /** @type {import('../../ts/runtime/melodicWorkspaceArchive').PatternPresetId} */ patternPresetId, /** @type {Xen.LoopComposer} */ composer) {
   return /** @type {any[]} */ (__xenHasBuiltinCompositionScore(composer.compositionPresetId)
     ? __xenBuildBuiltinCompositionNotes(composer.compositionPresetId, trackId, patternPresetId, composer)
     : buildTrackPatternNotes(trackId, patternPresetId, composer));
@@ -659,7 +659,7 @@ function cR(e = il.barsInterpretation) {
 }
 /** A clean copy of a track; missing settings get their defaults.
  * @returns {Xen.ComposerTrack} */
-function uR(/** @type {Partial<Xen.ComposerTrack> & { id: string }} */ e, t) {
+function uR(/** @type {Partial<Xen.ComposerTrack> & { id: string }} */ e, /** @type {number} */ t) {
   const n =
       Vp.find((a) => a.id === e.id) ??
       MELODIC_EXTRA_TRACKS.find((a) => a.id === e.id) ??
@@ -688,7 +688,7 @@ function __xenAnchorRateToSlider(rate) {
 function __mlNormalizeSamplePlaybackSettings(/** @type {import('../../ts/runtime/melodicLoopDomain').SamplePlaybackSettings | null | undefined} */ value) {
   return __XenTs_melodicLoopDomain.normalizeSamplePlaybackSettings(value);
 }
-function __xenSampleTailFadeSec(durationSec, hardness) {
+function __xenSampleTailFadeSec(/** @type {number} */ durationSec, /** @type {number} */ hardness) {
   return __XenTs_melodicLoopDomain.computeSampleTailFadeSec(durationSec, hardness);
 }
 function __xenSampleLengthSliderToSec(position) {
@@ -700,7 +700,7 @@ function __xenSampleSecToLengthSlider(seconds) {
 function __mlSampleAudibleBudget(input) {
   return __XenTs_melodicLoopDomain.computeSampleAudibleBudget(input);
 }
-function __mlApplyTapeRateEnvelope(/** @type {AudioParam} */ param, baseRate, fields, noteStart, nominalDur) {
+function __mlApplyTapeRateEnvelope(/** @type {AudioParam} */ param, /** @type {number} */ baseRate, fields, /** @type {number} */ noteStart, /** @type {number} */ nominalDur) {
   if (!fields?.length) {
     param.setValueAtTime(baseRate, noteStart);
     return;

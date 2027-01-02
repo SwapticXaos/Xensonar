@@ -3,7 +3,7 @@
    Library writes commit before UI/audio state; a failed write preserves work. */
 const __Fractalia=(()=>{
  const core=createFractaliaInstrumentCore(),MACHINE='fractalia-self-carrier',STORAGE='xensonar.fractalia.f4',LIBRARY='xensonar.fractalia.instruments.v4',SLOTS='xensonar.fractalia.compare.f433';
- const listeners=new Set(),jobs=createFractaliaCompileJobs(args=>(args.captureResolution?createFractaliaInstrumentCore({resolution:args.captureResolution}):core).compile(args));let recipe=core.settings(),revision=0,lastAtlas=null,lastOverlay=null,lastError=null,warning='',library=[],unreadEntries=[],libraryDamaged=false;
+ const listeners=new Set(),jobs=createFractaliaCompileJobs(args=>(args.captureResolution?createFractaliaInstrumentCore({resolution:args.captureResolution}):core).compile(args));let recipe=core.settings(),revision=0,lastAtlas=null,lastOverlay=null,/** @type {string | null} */ lastError=null,warning='',library=[],unreadEntries=[],libraryDamaged=false;
  try{const raw=JSON.parse(localStorage.getItem(LIBRARY)||localStorage.getItem('xensonar.fractalia.instruments.v3')||localStorage.getItem('xensonar.fractalia.instruments.v2')||'[]');if(!Array.isArray(raw))throw Error('Invalid library');
   library=raw.flatMap(item=>{try{const r=core.importInstrument(item),id=String(item.id);if(!id||id==='undefined')throw Error();return [{id,name:r.name,schema:'xensonar.fractalia-instrument',version:r.version,engine:r.engine,recipe:core.settings({...r,instrumentId:id})}]}catch{unreadEntries.push(item);warning='Some unsupported entries cannot be opened. They are retained in the library.';return []}});
  }catch{libraryDamaged=true;warning='The saved instrument library could not be read. The previous storage has been retained.'}
@@ -73,6 +73,7 @@ const __Fractalia=(()=>{
   const atlas=await jobs.request(key,{...data,grid,durationSec,instrument:r,captureResolution},{check,onProgress,signal,priority});
   check();lastAtlas=atlas;onProgress?.(1);return atlas;
  }
+ /** @param {{ grid: any, durationSec: number, previewPitchRatio?: number, instrument?: any, onProgress?: ((part: number) => void) | null, signal?: AbortSignal, diagnostics?: any, preparedDonorKey?: string }} request */
  async function renderCarrier({grid,durationSec,previewPitchRatio=1,instrument=recipe,onProgress,signal,diagnostics,preparedDonorKey}){
   // Resolve a valid purple Sound Material mask lazily, before fixing the render identity.
   // In Fractalia this is material acquisition, not a command to change listening modes.

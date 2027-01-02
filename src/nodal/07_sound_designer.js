@@ -9,7 +9,7 @@ let __NodalPendingEditTarget = null;
 /** @type {import('../ts/nodal/soundDesigner').PendingDesign['libraryEntry']} */
 let __NodalPendingLibraryEntry = null;
 const __NodalOrgans = {sub: {label: 'Sub', color: '#eead79', glyph: '∿'}, resonator: {label: 'Resonator', color: '#78d9d0', glyph: '◎'}, formant: {label: 'Formant', color: '#d8b2e8', glyph: '◖'}, fold: {label: 'Fold', color: '#ff8e83', glyph: '⋀'}, drive: {label: 'Drive', color: '#e4bc6b', glyph: '◈'}, tilt: {label: 'Tilt', color: '#a4c7f0', glyph: '╱'}};
-function __xenNodalOrganSigil(/** @type {import('../ts/runtime/react').ElementFactory} */ h, role, color) {
+function __xenNodalOrganSigil(/** @type {import('../ts/runtime/react').ElementFactory} */ h, /** @type {import('../ts/nodal/instrument').NodalRole} */ role, /** @type {string} */ color) {
   switch (role) {
     case 'sub':
       return h('path', {d:'M-16 0 C-10 -15 -3 -15 0 0 S10 15 16 0', fill:'none', stroke:color, strokeWidth:3.4, strokeLinecap:'round'});
@@ -72,7 +72,7 @@ function nodalOpenStarter(id='prism') {
    like nodal:factory:troodle: resolved by key, never stored in a song bank, available in the Melodic Loop sound menu and the library manager. */
 /** @type {Map<string, Xen.NodalInstrument>} */
 const __xenNodalFactoryCache = new Map();
-function __xenNodalFactoryInstrument(key) {
+function __xenNodalFactoryInstrument(/** @type {string} */ key) {
   const match = typeof key === 'string' && /^nodal:factory:([a-z0-9-]+)$/.exec(key);
   if (!match) return null;
   if (match[1] === 'troodle') return __XenNodalBuiltinTroodle;
@@ -89,8 +89,8 @@ function __xenNodalFactoryInstrument(key) {
 function __xenSeedBuiltinSounds() {
   const storage = typeof localStorage === 'undefined' ? null : localStorage; if (!storage) return {nodal: 0, entrophon: 0};
   const result = {nodal: 0, entrophon: 0};
-  const run = (flag, library, items, key) => {
-    let done = null; try { done = storage.getItem(flag); } catch { return; }
+  const run = (/** @type {string} */ flag, library, items, /** @type {string} */ key) => {
+    let /** @type {string | null} */ done = null; try { done = storage.getItem(flag); } catch { return; }
     if (done) return;
     for (const make of items) { try { library.save(make()); result[key]++; } catch (error) { if (/full/i.test(String(error && error.message))) break; } }
     try { storage.setItem(flag, '1'); } catch {}

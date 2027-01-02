@@ -29,7 +29,7 @@ function __xenConfirmLibraryDeletion(_legacyPrompt,entry,impact,options={}){
   header.append(eyebrow,title);
   const body=document.createElement('div');body.className='xen-library-delete-body';body.id='xen-library-delete-details';
   const question=document.createElement('strong');question.textContent='Delete from the library and all sessions?';
-  const makeParagraph=(content,className='')=>{const p=document.createElement('p');p.textContent=content;if(className)p.className=className;body.append(p)};
+  const makeParagraph=(/** @type {string} */ content,className='')=>{const p=document.createElement('p');p.textContent=content;if(className)p.className=className;body.append(p)};
   body.append(question);
   const places=[];
   if(impact?.savedProjectCount)places.push(impact.savedProjectCount+' saved'+(impact.savedProjectCount===1?' session project':' session projects'));
@@ -53,7 +53,7 @@ function __xenConfirmLibraryDeletion(_legacyPrompt,entry,impact,options={}){
   const approve=document.createElement('button');approve.type='button';approve.className='xen-library-delete-approve';approve.textContent='Delete everywhere';
   actions.append(cancel,approve);dialog.append(header,body,actions);
   let settled=false;
-  const finish=answer=>{if(settled)return;settled=true;
+  const finish=(/** @type {boolean} */ answer)=>{if(settled)return;settled=true;
    window.removeEventListener('keydown',intercept,true);
    dialog.close();dialog.remove();__xenLibraryDeleteDialogOpen=false;
    if(trigger?.isConnected&&typeof trigger.focus==='function')trigger.focus({preventScroll:true});
@@ -82,7 +82,7 @@ async function __xenDeleteLibraryEntry(entry,commit,ask){
   let used=null;try{used=await globalThis.__XenMultitrackInbox?.usage?.(entry.id)}catch{}
   const n=(used?.clips||0)+(used?.inbox||0);
   if(n>0){
-   /* always the visible dialog: a remembered 'do not ask again' must never skip this warning */const wrapped=(prompt,e,impact)=>__xenConfirmLibraryDeletion(prompt,e,{...impact,multitrackClipCount:n});
+   /* always the visible dialog: a remembered 'do not ask again' must never skip this warning */const wrapped=(/** @type {string} */ prompt,/** @type {import('../ts/live/quickRack').LibraryRef} */ e,/** @type {import('../ts/live/sessionStore').LibraryImpact} */ impact)=>__xenConfirmLibraryDeletion(prompt,e,{...impact,multitrackClipCount:n});
    wrapped.alwaysConfirm=true;ask=wrapped;
   }
  }
@@ -121,7 +121,7 @@ const __XenStarterQuickRepaired=(()=>{
  }catch(error){console.warn('[xensonar][starter-sessions] Quickrack profile upgrade failed:',error);return false}
 })();
 /* Restore the newer bass defaults without overwriting renamed/reordered user lanes. */
-function __xenStarterLegacyBass(items){
+function __xenStarterLegacyBass(/** @type {import('../ts/live/quickRack').LibraryRef[]} */ items){
  const old=[['preset:forge_fractured','RhythmForge · Fractured · Default'],
   ['preset:psy_classic','PsyBass · Classic Offbeat'],['preset:psy_rolling','PsyBass · Rolling']];
  const bass=Array.isArray(items)?items.filter(e=>e.kind==='bass'):[];
@@ -250,9 +250,9 @@ async function __xenMetaTrashRemove(/** @type {Xen.SessionItem} */ entry){
 /* META-ORD-01 Global: no Meta-only shadow order. Every commit goes through
    the actual native library owner (or a shared Grid catalog function). */
 const __XenMetaGlobalOrder=(()=>{
- const unique=ids=>[...new Set(ids.filter(x=>typeof x==='string'&&x.length))];
+ const unique=(/** @type {string[]} */ ids)=>[...new Set(ids.filter(x=>typeof x==='string'&&x.length))];
  const same=(a,b)=>a.length===b.length&&a.every((id,i)=>id===b[i]);
- async function commit(kind,visibleIds,draggedId,targetId,operation){
+ async function commit(/** @type {string} */ kind,visibleIds,draggedId,targetId,operation){
   if(!__XenSongKinds.includes(kind)||!['swap','insert-before','insert-after'].includes(operation))throw Error('Invalid library reorder');
   const current=__xenMetaLibraryEntries(kind),full=unique(current.map(row=>row.id));
   const allowed=new Set(full),visible=unique(visibleIds).filter(id=>allowed.has(id));
@@ -287,7 +287,7 @@ const __XenMetaGlobalOrder=(()=>{
    $y({...state,orderedIds:[...next,...state.orderedIds.filter(id=>!allowed.has(id))]});
    if(!same(Yl().orderedIds.filter(id=>allowed.has(id)),next))throw Error('Drum owner did not confirm order');
   }else if(kind==='bass'){
-   const preset=id=>id.startsWith('preset:');
+   const preset=(/** @type {string} */ id)=>id.startsWith('preset:');
    if(preset(draggedId)!==preset(targetId))throw Error('Bass presets and saved clips are separate native lists');
    if(preset(draggedId)){
     const ids=next.filter(preset),old=full.filter(preset);
@@ -967,7 +967,7 @@ const __XenMetaEditE4=(()=>{
   if(token!==generation)return fail('superseded','XEN_EDIT_SUPERSEDED','A newer Edit operation is active.');
   if(route?.status!=='ready'||route.editor!=='spectral-forge'||!route.capability?.editContinuousField)
    return fail('not-applicable','XEN_EDIT_FIELD_NOT_APPLICABLE','Not a compatible continuous field.');
-  let payload=null,built=null,/** @type {import('../ts/live/editRoute').EditSourceOwner | null} */ owner=null;
+  let /** @type {import('../ts/runtime/rflBankAndMaterialSelection').RootFollowEntryConfig | undefined | import('../ts/forge/carrierField').CarrierIntegralField | null} */ payload=null,/** @type {import('../ts/live/editRoute').CarrierConversion | null} */ built=null,/** @type {import('../ts/live/editRoute').EditSourceOwner | null} */ owner=null;
   if(sessionKind==='rootFollow'&&route.sourceOwner==='root-follow-bank'&&route.diagnosticsCode==='XEN_EDIT_DERIVED_FIELD'){
    let /** @type {import('../ts/runtime/rflBankAndMaterialSelection').RootFollowBankState | null | undefined} */ bank;try{bank=await owners.readBank()}catch{return fail('unavailable','XEN_EDIT_FIELD_BANK','Bank unavailable.');}
    if(token!==generation)return fail('superseded','XEN_EDIT_SUPERSEDED','A newer Edit operation is active.');
@@ -995,7 +995,7 @@ const __XenMetaEditE4=(()=>{
  async function consumeValidated(owners=/** @type {import('../ts/live/editRoute').CarrierOwners} */ (/** @type {any} */ ({}))){
   const current=pending;if(!current)return null;pending=null;
   if(current.expiresAt<Date.now())return {status:'stale',reason:'Edit request expired.'};
-  let payload=null;
+  let /** @type {import('../ts/runtime/rflBankAndMaterialSelection').RootFollowEntryConfig | undefined | import('../ts/forge/carrierField').CarrierIntegralField | null} */ payload=null;
   try{
    if(current.owner==='root-follow-bank'){
     const bank=await owners.readBank();payload=bank?.memberIds?.includes(current.entryId)?bank.entryConfigs?.[current.entryId]:null;
@@ -1063,7 +1063,7 @@ const __XenMetaEditE4Project=(()=>{
  async function consumeValidated(owners=/** @type {Pick<import('../ts/live/editRoute').EditOwners, 'inspectSource' | 'readProject'>} */ (/** @type {any} */ ({}))){
   const current=pending;if(!current)return null;pending=null;
   if(current.token!==generation||current.expiresAt<Date.now())return {status:'stale',reason:'Project Edit request expired or was superseded.'};
-  let route,record;
+  let /** @type {import('../ts/live/editRoute').EditRoute | undefined | null} */ route,/** @type {import('../ts/live/editRoute').SavedProject | undefined | null} */ record;
   try{
    route=await owners.inspectSource(current.query);
    if(current.token!==generation||!compatible(route)||route.sourceId!==current.projectId)return {status:'stale',reason:'Source representation or project binding changed.'};
@@ -1137,7 +1137,7 @@ function __xenMetaDropTarget(/** @type {Xen.ClientPoint} */ event,/** @type {imp
  const lane=board.querySelector('[data-xen-meta-column="'+targetKind+'"]');if(!lane)return null;
  const check=copy?{ok:true}:cross?(sourceInSession?__xenMetaLaneCompatibility(session.entry,targetKind):
   {ok:false,reason:'Add a library source to its own lane before moving it.'}):{ok:true};
- let swapWith=null,swapReason=null;
+ let swapWith=null,/** @type {undefined | string | null} */ swapReason=null;
  if(cross&&sourceInSession&&event.shiftKey&&hoveredTile){
   const other=__XenMetaSessions.snapshot().items.find(row=>row.kind===targetKind&&(row.instanceId||row.id)===hoveredTile.dataset.xenQuickId);
   if(other){
@@ -1168,7 +1168,7 @@ function __xenMetaRenderDropMarker(/** @type {import('../ts/live/metaMenu').Lane
 }
 function __xenMetaCommitDrop(/** @type {import('../ts/live/metaMenu').DragSession & { metaTarget: import('../ts/live/metaMenu').LaneDrop }} */ session){
  const target=session.metaTarget;
- const notify=message=>window.dispatchEvent(new CustomEvent('xensonar:meta-drag-note',{detail:{message}}));
+ const notify=(/** @type {string} */ message)=>window.dispatchEvent(new CustomEvent('xensonar:meta-drag-note',{detail:{message}}));
  if(target?.invalidReason){notify('Cross-lane move blocked: '+target.invalidReason+' · Session unchanged.');return false;}
  if(session.source.hasAttribute('data-xen-meta-item')){
   const entry=__XenMetaSessions.snapshot().items.find(e=>e.kind===session.entry.kind&&(e.instanceId||e.id)===session.source.dataset.xenQuickId);
@@ -1203,7 +1203,7 @@ function __xenMetaCommitDrop(/** @type {import('../ts/live/metaMenu').DragSessio
    Capture only the native quick-palette fields, not whole session / material payloads. */
 function __xenMetaQuickRackPayload(/** @type {import('../ts/live/metaMenu').DragSession | null | undefined} */ session){
  const raw=session?.entry;if(!raw||!__XenQuick.icons[raw.kind]||typeof raw.id!=='string')return null;
- let owned=null;
+ let /** @type {undefined | import('../ts/live/quickRack').LibraryRef | null} */ owned=null;
  if(session.source?.hasAttribute?.('data-xen-meta-item')){
   const id=session.source.dataset.xenQuickId;
   owned=__XenMetaSessions.snapshot().items.find(item=>item.kind===raw.kind&&(item.instanceId||item.id)===id);
@@ -1215,7 +1215,7 @@ function __xenMetaQuickRackPayload(/** @type {import('../ts/live/metaMenu').Drag
   ...(source.kind==='grid'&&source.gridProfile?{gridProfile:JSON.parse(JSON.stringify(source.gridProfile))}:{})};
 }
 function __xenMetaQuickRackCommit(/** @type {import('../ts/live/metaMenu').DragSession} */ session){
- const notice=message=>window.dispatchEvent(new CustomEvent('xensonar:meta-drag-note',{detail:{message}}));
+ const notice=(/** @type {string} */ message)=>window.dispatchEvent(new CustomEvent('xensonar:meta-drag-note',{detail:{message}}));
  const payload=__xenMetaQuickRackPayload(session);
  if(!payload){notice('Quick Rack: original session item unavailable; nothing changed.');return false;}
  try{
@@ -1415,10 +1415,10 @@ function __XenMetaEditor({onClose}){
 
 /* M8 — bounded discovery of archive sessions. No persistence reads/writes,
    no material payload copies and no unbounded option trees. */
-function __xenM8SessionResults(saved,query,limit=48){
+function __xenM8SessionResults(saved,/** @type {string} */ query,limit=48){
  const rows=Array.isArray(saved)?saved:[];
  const maximum=Math.max(0,Math.min(48,Math.floor(Number(limit)||0)));
- const fold=value=>String(value??'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLocaleLowerCase();
+ const fold=(/** @type {string} */ value)=>String(value??'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLocaleLowerCase();
  const needle=fold(query).trim();
  if(!needle)return {entries:rows.slice(0,maximum),more:rows.length>maximum};
  const entries=[];
@@ -1485,7 +1485,7 @@ function __XenQuickSaveDialog({onClose}){
  const nameRef=P.useRef(/** @type {HTMLInputElement | null} */ (null));
  P.useEffect(()=>{nameRef.current?.focus({preventScroll:true})},[]);
  const selectedRow=state.saved.find(e=>e.id===selected);
- const submit=action=>{
+ const submit=(/** @type {string} */ action)=>{
    const success=action==='new'?__XenMetaSessions.saveFromQuickAsNew(name,includeMainRoomSettings):__XenMetaSessions.updateSavedFromQuick(selected,name,includeMainRoomSettings);
    if(success)onClose();else setMessage(__XenMetaSessions.snapshot().error||'Unable to save session.');
  };

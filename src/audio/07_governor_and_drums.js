@@ -108,7 +108,7 @@ function PCe(e) {
 
   const t = e.c11CorePlanReady;
   const n = t ? null : e.c11CorePlanReason || "c11-core-plan";
-  let r = null;
+  let /** @type {string | null} */ r = null;
   if (e.activeWaveAux) r = "wave-aux-routing";
   else if (e.waveGradientAmount > 1e-4) r = "gradient-modulation";
   else if (e.overtonesEnabled) r = "extra-overtone-layer";
@@ -153,7 +153,7 @@ function WCe() {
 }
 
 /** Clamps cursor (x, y) into the [0..width] x [0..height] playfield bounds. */
-function qCe(e, t, n, r) {
+function qCe(e, t, /** @type {number} */ n, /** @type {number} */ r) {
   return { x: clampNum(e, 0, n), y: clampNum(t, 0, r) };
 }
 
@@ -166,7 +166,7 @@ function QCe(e, t, n, r, a, o) {
 }
 
 /** Resolves playfield Y coordinate, optionally snapping to the active microtonal grid. */
-function UCe(e, t, n, r) {
+function UCe(/** @type {number} */ e, /** @type {number} */ t, /** @type {Xen.LiveParams} */ n, r) {
   n = __xenLiveGridParams(n);
   const a = clampNum(e, 0, t);
   return n.lockCursorToGrid
@@ -174,7 +174,7 @@ function UCe(e, t, n, r) {
     : a;
 }
 
-function KCe(e, /** @type {Xen.Ref<any>} */ t, /** @type {Xen.Ref<string>} */ n, r, a = "auto") {
+function KCe(/** @type {number} */ e, /** @type {Xen.Ref<any>} */ t, /** @type {Xen.Ref<string>} */ n, /** @type {number} */ r, a = "auto") {
   if (Number.isFinite(e)) {
     t.current = clampNum(e, 0, r);
     n.current = a;
@@ -199,13 +199,13 @@ function $Ce(e) {
   }
 }
 
-function XCe(e, t, /** @type {Xen.Ref<any>} */ n, /** @type {Xen.Ref<string>} */ r, a, o, i = "mouse") {
+function XCe(e, t, /** @type {Xen.Ref<any>} */ n, /** @type {Xen.Ref<string>} */ r, /** @type {number} */ a, /** @type {number} */ o, i = "mouse") {
   n.current = qCe(e, t, a, o);
   r.current = i;
   return n.current;
 }
 
-function YCe(e, /** @type {Xen.LiveParams} */ t, n, r) {
+function YCe(/** @type {number} */ e, /** @type {Xen.LiveParams} */ t, /** @type {number} */ n, r) {
   return UCe(e, n, t, r);
 }
 
@@ -225,7 +225,7 @@ const JCe = {
   recurrence: 0.5,
 };
 
-function eR(e) {
+function eR(/** @type {string} */ e) {
   return e === "forge_rooted" || e === "forge_braided" || e === "forge_fractured";
 }
 
@@ -238,7 +238,7 @@ function ZCe(e) {
 }
 
 /** Creates an empty multi-lane step matrix (`bars * segmentsPerBar` steps per drum lane). */
-function kL(e, t, n = 16, r) {
+function kL(/** @type {string} */ e, /** @type {number} */ t, n = 16, /** @type {number[]} */ r) {
   const a = Math.max(1, Math.round(t));
   const o = No(n);
   const i = a * o;
@@ -254,13 +254,13 @@ function kL(e, t, n = 16, r) {
   };
 }
 
-function B9(e, t, n) {
+function B9(e, /** @type {number} */ t, n) {
   const r = e.laneSteps[n.laneId] ?? [];
   r[t] = Math.max(r[t] ?? 0, n.intensity);
   e.laneSteps[n.laneId] = r;
 }
 
-const Zn = (e, t, n = "exact", r = 1) => ({
+const Zn = (/** @type {string} */ e, /** @type {number} */ t, n = "exact", r = 1) => ({
   laneId: e,
   intensity: t,
   timing: n,
@@ -271,7 +271,7 @@ const Zn = (e, t, n = "exact", r = 1) => ({
  * Returns the static 16th-note drum hits scheduled on step `t` (0..15) for pattern `e`.
  * Each hit carries intensity, micro-timing class ("early" | "exact" | "late"), and level scale.
  */
-function PL(e, t) {
+function PL(/** @type {string} */ e, /** @type {number} */ t) {
   if (e === "trip_hop") {
     return [
       ...(t === 0 || t === 10 ? [Zn("kick", 1, "exact", 1)] : []),
@@ -356,7 +356,7 @@ function e2e(e, t, n = 16, r) {
   return a;
 }
 
-function Nf(e, t, n) {
+function Nf(e, /** @type {number} */ t, n) {
   B9(e, t, n);
 }
 
@@ -545,7 +545,7 @@ const Gb = {
 /** LRU-cached tanh saturation curves for drum waveshapers. */
 const n2e = new ML(64, (e) => globalThis.__XenCurves.tanh(e, 1024, false));
 
-function hk(e) {
+function hk(/** @type {number} */ e) {
   return n2e.get(clampNum(e, 0.5, 8));
 }
 
@@ -562,7 +562,7 @@ function r2e(/** @type {BaseAudioContext} */ e) {
 }
 
 /** Fast linear-attack / exponential-decay-target gain envelope for metallic and clap bursts. */
-const fk = (/** @type {GainNode} */ e, t, n, r, a) => {
+const fk = (/** @type {GainNode} */ e, t, /** @type {number} */ n, /** @type {number} */ r, /** @type {number} */ a) => {
   const o = Math.max(2e-4, n);
   e.gain.cancelScheduledValues(t);
   e.gain.setValueAtTime(1e-4, t);
@@ -621,7 +621,7 @@ const __xenDrumExpansionModels = Object.freeze({
 });
 
 /** Resolves an expansion voice recipe modulated by the live style controls (`edge`, `snap`, `air`, `decayScale`). */
-function __xenExtraRecipe(kit, voice, style, level) {
+function __xenExtraRecipe(/** @type {string} */ kit, /** @type {string} */ voice, /** @type {import('../ts/runtime/drumEqAndBeatLibrary').BeatDrumStyle} */ style, /** @type {number} */ level) {
   const p = __xenDrumExpansionModels[kit]?.[voice];
   if (!p) return null;
 
@@ -681,13 +681,13 @@ const __xenFmStepCurves = new ML(32, (steps) => {
  *   - `modal`: inharmonic sine-partial bank weighted by `1 / (1 + i)^0.9` with progressive high-partial damping
  *   - `fm`: 2-operator sine FM with exponentially decaying modulation index and optional staircase bit-quantizer
  */
-function __xenRenderExtended(/** @type {BaseAudioContext} */ ctx, /** @type {AudioNode} */ out, when, spec) {
+function __xenRenderExtended(/** @type {BaseAudioContext} */ ctx, /** @type {AudioNode} */ out, /** @type {number} */ when, spec) {
   // All oscillators are finite; no timer, long-lived node or live DSP loop.
   const d = spec.durationSec;
   const lv = spec.level;
   const b = spec.brightness;
 
-  const amp = (/** @type {GainNode} */ gain, max, end) => {
+  const amp = (/** @type {GainNode} */ gain, /** @type {number} */ max, /** @type {number} */ end) => {
     const a = Math.max(1e-5, max);
     gain.gain.setValueAtTime(1e-5, when);
     gain.gain.linearRampToValueAtTime(a, when + spec.attackSec);
@@ -791,18 +791,18 @@ function __xenRenderExtended(/** @type {BaseAudioContext} */ ctx, /** @type {Aud
  * Supports all 6 lanes (kick, snare, hat_closed, hat_open, clap, perc), hi-hat choke groups,
  * per-lane EQ routing, Hall/Echo auxiliary sends, and swing-scheduled pattern steps.
  */
-function __drumLegacySynth(/** @type {BaseAudioContext} */ e, t, sharedNoise, primeFilters = false, eqContext = e) {
+function __drumLegacySynth(/** @type {BaseAudioContext} */ e, /** @type {import('../ts/live/drumBodies').DrumBus} */ t, /** @type {AudioBuffer=} */ sharedNoise, primeFilters = false, eqContext = e) {
   const n = sharedNoise ?? r2e(e);
-  const initFilter = (/** @type {AudioParam} */ param, value, time) => {
+  const initFilter = (/** @type {AudioParam} */ param, /** @type {number} */ value, time) => {
     if (primeFilters) param.value = value;
     param.setValueAtTime(value, time);
   };
 
   let voiceEQ = null;
-  let r = null; // Active open-hat gain node for closed-hat choke
+  let /** @type {GainNode | null} */ r = null; // Active open-hat gain node for closed-hat choke
 
   /** Routes voice output `g` through optional lane EQ, Hall/Echo sends, and stereo panner. */
-  const a = (g, y, x) => {
+  const a = (/** @type {BiquadFilterNode | GainNode} */ g, /** @type {number} */ y, /** @type {number} */ x) => {
     const target = voiceEQ ? __f52DrumEQBus(eqContext, t, voiceEQ.lane, voiceEQ.config, x) : t;
     /* DRUM-HALL-01 + DRUM-ECHO-LANES-01: offline stem renders and the cold live path send the hit
        to the long hall (Last Drum Hit · Hall) and, for a ticked lane, to the rack's echo input. */
@@ -852,7 +852,7 @@ function __drumLegacySynth(/** @type {BaseAudioContext} */ e, t, sharedNoise, pr
   };
 
   /** Kick: pitched body oscillator + high-passed noise click -> tanh shaper -> swept low-pass. */
-  const s = (g, y, x, A) => {
+  const s = (/** @type {number} */ g, /** @type {number} */ y, /** @type {string} */ x, /** @type {import('../ts/runtime/drumEqAndBeatLibrary').BeatDrumStyle} */ A) => {
     const M = Gb[x];
     const v = e.createOscillator();
     const w = e.createGain();
@@ -898,7 +898,7 @@ function __drumLegacySynth(/** @type {BaseAudioContext} */ e, t, sharedNoise, pr
   };
 
   /** Snare: pitched shell oscillator + band-passed/high-passed snare wire noise -> tanh shaper. */
-  const l = (g, y, x, A) => {
+  const l = (/** @type {number} */ g, /** @type {number} */ y, /** @type {string} */ x, /** @type {import('../ts/runtime/drumEqAndBeatLibrary').BeatDrumStyle} */ A) => {
     const M = Gb[x];
     const v = e.createOscillator();
     const w = e.createGain();
@@ -946,7 +946,7 @@ function __drumLegacySynth(/** @type {BaseAudioContext} */ e, t, sharedNoise, pr
   };
 
   /** Hi-hat (closed / open): triple-filtered noise + detuned metallic oscillator pair (0.43 / 0.57) + choke. */
-  const c = (g, y, x, A, M = !1) => {
+  const c = (/** @type {number} */ g, /** @type {number} */ y, /** @type {string} */ x, /** @type {import('../ts/runtime/drumEqAndBeatLibrary').BeatDrumStyle} */ A, M = !1) => {
     const v = Gb[x];
     const w = i();
     const R = e.createBiquadFilter();
@@ -1017,7 +1017,7 @@ function __drumLegacySynth(/** @type {BaseAudioContext} */ e, t, sharedNoise, pr
   };
 
   /** Clap: staggered multi-burst high-passed noise flames spaced by `clapSpacing`. */
-  const d = (g, y, x, A) => {
+  const d = (/** @type {number} */ g, /** @type {number} */ y, /** @type {string} */ x, /** @type {import('../ts/runtime/drumEqAndBeatLibrary').BeatDrumStyle} */ A) => {
     const M = Gb[x];
     Array.from({ length: M.clapBursts }, (v, w) => w).forEach((v) => {
       const w = v * M.clapSpacing;
@@ -1043,7 +1043,7 @@ function __drumLegacySynth(/** @type {BaseAudioContext} */ e, t, sharedNoise, pr
   };
 
   /** Perc: resonant bandpass-filtered pitch-drop oscillator. */
-  const p = (g, y, x, A) => {
+  const p = (/** @type {number} */ g, /** @type {number} */ y, /** @type {string} */ x, /** @type {import('../ts/runtime/drumEqAndBeatLibrary').BeatDrumStyle} */ A) => {
     const M = Gb[x];
     const v = e.createOscillator();
     const w = e.createBiquadFilter();
@@ -1071,7 +1071,7 @@ function __drumLegacySynth(/** @type {BaseAudioContext} */ e, t, sharedNoise, pr
   };
 
   /** Triggers one drum lane hit, delegating to `__xenRenderExtended` if the kit defines a model. */
-  const f = (g, y, x, A, M, eqRef) => {
+  const f = (/** @type {string} */ g, /** @type {number} */ y, /** @type {number} */ x, /** @type {string} */ A, M, /** @type {(import('../ts/live/drumBodies').DrumLaneRoute | undefined | null)=} */ eqRef) => {
     const v = tO(M);
     const w = clampNum(x, 0, 1.5);
     if (w <= 1e-4) return;

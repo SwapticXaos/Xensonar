@@ -157,7 +157,7 @@ const __XenEQ = (() => {
     devices = new Set(),
     routes = new WeakMap(),
     deviceKeys = new WeakMap();
-  const clamp = (v, lo, hi, f = 0) => Math.max(lo, Math.min(hi, Number.isFinite(+v) ? +v : f));
+  const clamp = (v, /** @type {number} */ lo, /** @type {number} */ hi, f = 0) => Math.max(lo, Math.min(hi, Number.isFinite(+v) ? +v : f));
   /** @returns {Required<Xen.EqDefinition>} */
   const neutral = () => ({
     a: Array(360).fill(0),
@@ -170,7 +170,7 @@ const __XenEQ = (() => {
     enabled: true,
     manualCenters: []
   });
-  const cleanCurve = (c) =>
+  const cleanCurve = (/** @type {number[] | undefined} */ c) =>
     Array.from({ length: 360 }, (_, i) =>
       clamp(Array.isArray(c) ? c[Math.round((i * (c.length - 1)) / 359)] : 0, -1, 1)
     );
@@ -196,8 +196,8 @@ const __XenEQ = (() => {
     };
   }
   let /** @type {Readonly<Record<string, any>>} */ state = Object.freeze({}),
-    timer = null,
-    pending = null,
+    /** @type {number | null} */ timer = null,
+    /** @type {number | null} */ pending = null,
     version = 0;
   // Audio-control priorities are independent of immediate canonical UI state.
   // Painting is a low-priority 240 ms latest-only stream; morph gestures get the next
@@ -207,7 +207,7 @@ const __XenEQ = (() => {
   // Pointer and keyboard lifecycles explicitly own the cheap morph path.
   // Programmatic scalar changes retain the existing debounce/cache semantics.
   const morphGestures = new Set();
-  function finishMorphHot(key) {
+  function finishMorphHot(/** @type {string} */ key) {
     releaseLiveKey(key);
     requestAudioFrame();
   }
@@ -216,10 +216,10 @@ const __XenEQ = (() => {
   function requestAudioFrame() {
     if (pending === null) pending = requestAnimationFrame(refresh);
   }
-  function audioIntent(key) {
+  function audioIntent(/** @type {string} */ key) {
     return audioKinds.get(get(key)) || "standard";
   }
-  function stageAudio(key, kind) {
+  function stageAudio(/** @type {string} */ key, /** @type {string} */ kind) {
     const previous = audioHolds.get(key);
     if (kind === "paint") audioCounters.paintEdits++;
     if (kind === "morph") audioCounters.morphEdits++;
@@ -327,7 +327,7 @@ const __XenEQ = (() => {
   const empty = Object.freeze(neutral());
   const runtimeState = new Map();
   const get = (key) => runtimeState.get(key) || state[key] || empty;
-  function runtime(key, value) {
+  function runtime(/** @type {string} */ key, value) {
     if (!/^avalanche:/.test(key)) throw Error("Invalid runtime EQ owner");
     const cfg = /** @type {Xen.EqDefinition & { holdDepth?: number }} */ (clean(value));
     cfg.holdDepth = clamp(value?.holdDepth, 0, 1, 1);
@@ -344,7 +344,7 @@ const __XenEQ = (() => {
     if (pending === null) pending = requestAnimationFrame(refresh);
   }
   // HOLD-EQ-01: atomic, transient EQ depth + A/B morph; one RAF, no persisted curves.
-  function runtimeHoldMorph(key, morph, depth) {
+  function runtimeHoldMorph(/** @type {string} */ key, /** @type {number | undefined | null} */ morph, /** @type {number | undefined} */ depth) {
     if (!/^avalanche:/.test(key)) throw Error("Invalid hold EQ runtime owner");
     const prev = runtimeState.get(key);
     if (!prev) return;
@@ -356,22 +356,22 @@ const __XenEQ = (() => {
     runtimeState.set(key, next);
     requestAudioFrame();
   }
-  function selected(kind) {
+  function selected(/** @type {string} */ kind) {
     return (
       __XenQuick.adapters.get(kind)?.selected ??
       __XenQuick.snapshot().selectedByKind?.[kind] ??
       "default"
     );
   }
-  const keyFor = (kind, id) => kind + ":" + (id || selected(kind));
-  function staticPresentation(key) {
+  const keyFor = (/** @type {string} */ kind, id) => kind + ":" + (id || selected(kind));
+  function staticPresentation(/** @type {string} */ key) {
     return (
       /^(particle|wave|keyboard):instrument$/.test(key) ||
       /^oneShot:/.test(key) ||
       /^waveOffline:/.test(key)
     );
   }
-  function asPresentation(key, value) {
+  function asPresentation(/** @type {string} */ key, value) {
     const cfg = clean(value);
     return staticPresentation(key) ? { ...cfg, morph: 0 } : cfg;
   }
@@ -421,7 +421,7 @@ const __XenEQ = (() => {
     timer = setTimeout(flush, 300);
     for (const fn of listeners) fn();
   }
-  function dropOffline(key) {
+  function dropOffline(/** @type {string} */ key) {
     if (typeof key !== "string" || !key.startsWith("waveOffline:")) return;
     if (!Object.prototype.hasOwnProperty.call(state, key)) return;
     const next = { ...state };
@@ -431,9 +431,9 @@ const __XenEQ = (() => {
     activeGestures.delete(key);
     notify();
   }
-  function set(key, patch) {
+  function set(/** @type {string} */ key, patch) {
     const prev = get(key),
-      has = (field) => Object.prototype.hasOwnProperty.call(patch, field);
+      has = (/** @type {string} */ field) => Object.prototype.hasOwnProperty.call(patch, field);
     // Scalar-only gestures must never recopy 720 canonical curve samples.
     // Canvas edits own the supplied array; untouched lanes retain their exact identity.
     const cfg = {
@@ -479,7 +479,7 @@ const __XenEQ = (() => {
   }
   // Band Paint writes the *canonical* 360-sample curve as steps. No lowpass,
   // spline, gesture averaging or hidden smoothing. Adaptive mode can later read it.
-  function rasterStroke(key, lane, fromBand, toBand, fromValue, toValue) {
+  function rasterStroke(key, /** @type {string} */ lane, /** @type {number} */ fromBand, /** @type {number} */ toBand, /** @type {number} */ fromValue, /** @type {number} */ toValue) {
     if (lane !== "a" && lane !== "b") return false;
     const cfg = get(key);
     if (cfg.mode !== "raster") return false;
@@ -498,7 +498,7 @@ const __XenEQ = (() => {
     set(key, { [lane]: next });
     return true;
   }
-  function startGesture(key, kind = "paint") {
+  function startGesture(/** @type {string} */ key, kind = "paint") {
     activeGestures.add(key);
     if (kind === "morph") {
       morphGestures.add(key);
@@ -506,7 +506,7 @@ const __XenEQ = (() => {
       requestAudioFrame();
     }
   }
-  function endGesture(key) {
+  /** @param {string} key */ function endGesture(key) {
     if (!activeGestures.delete(key)) return;
     if (morphGestures.delete(key)) {
       finishMorphHot(key);
@@ -586,7 +586,7 @@ const __XenEQ = (() => {
       ...template(__XenTroodleFactoryEQ)
     }
   ];
-  function persistPattern(name, value) {
+  function persistPattern(/** @type {string} */ name, value) {
     const label = typeof name === "string" ? name.trim().slice(0, 64) : "";
     if (!label) return { ok: false, error: "Enter a pattern name" };
     if (savedPatterns.length >= PATTERN_MAX)
@@ -602,15 +602,15 @@ const __XenEQ = (() => {
     signalLibrary();
     return { ok: true, id };
   }
-  function savePattern(key, name) {
+  function savePattern(key, /** @type {string} */ name) {
     return persistPattern(name, get(key));
   }
-  function saveFrozenPattern(name) {
+  function saveFrozenPattern(/** @type {string} */ name) {
     return frozenPattern
       ? persistPattern(name, frozenPattern)
       : { ok: false, error: "Nothing frozen" };
   }
-  function applyPattern(id, key) {
+  function applyPattern(/** @type {string} */ id, /** @type {string} */ key) {
     const item =
       id === __XenTroodleFactoryEQId
         ? __XenTroodleFactoryEQ
@@ -632,14 +632,14 @@ const __XenEQ = (() => {
     signalLibrary();
     return { ok: true };
   }
-  function sample(curve, x) {
+  function sample(curve, /** @type {number} */ x) {
     const p = clamp(x, 0, 1) * 359,
       i = Math.floor(p),
       f = p - i;
     return curve[i] * (1 - f) + curve[Math.min(359, i + 1)] * f;
   }
-  const db = (value, cfg) => (value >= 0 ? value * cfg.high : -value * cfg.low);
-  function target(cfg, x) {
+  const db = (/** @type {number} */ value, cfg) => (value >= 0 ? value * cfg.high : -value * cfg.low);
+  function target(cfg, /** @type {number} */ x) {
     return cfg.enabled
       ? (cfg.holdDepth ?? 1) *
           (db(sample(cfg.a, x), cfg) * (1 - cfg.morph) + db(sample(cfg.b, x), cfg) * cfg.morph)
@@ -656,14 +656,14 @@ const __XenEQ = (() => {
     FIT_Q = [0.9, 2, 3.5, 5, 9, 18],
     fitBanks = new Map(),
     planCache = new WeakMap();
-  function peakCoefficients(frequency, gain, q, sampleRate) {
+  function peakCoefficients(/** @type {number} */ frequency, /** @type {number} */ gain, /** @type {number} */ q, /** @type {number} */ sampleRate) {
     const A = Math.pow(10, gain / 40),
       w = (2 * Math.PI * frequency) / sampleRate,
       c = Math.cos(w),
       alpha = Math.sin(w) / (2 * q);
     return [1 + alpha * A, -2 * c, 1 - alpha * A, 1 + alpha / A, -2 * c, 1 - alpha / A];
   }
-  function magnitudeDb(co, pt) {
+  function magnitudeDb(/** @type {number[]} */ co, pt) {
     const [b0, b1, b2, a0, a1, a2] = co;
     const nr = b0 + b1 * pt.c1 + b2 * pt.c2,
       ni = -b1 * pt.s1 - b2 * pt.s2;
@@ -671,7 +671,7 @@ const __XenEQ = (() => {
       di = -a1 * pt.s1 - a2 * pt.s2;
     return 10 * Math.log10(Math.max(1e-30, (nr * nr + ni * ni) / (dr * dr + di * di)));
   }
-  function* fitBankSteps(sampleRate) {
+  function* fitBankSteps(/** @type {number} */ sampleRate) {
     if (fitBanks.has(sampleRate)) return fitBanks.get(sampleRate);
     const top = Math.min(20000, sampleRate * 0.45),
       ratio = top / 20;
@@ -703,7 +703,7 @@ const __XenEQ = (() => {
     while (!next.done) next = steps.next();
     return next.value;
   }
-  function bandResponse(frequency, q, gain, bank) {
+  function bandResponse(frequency, q, /** @type {number} */ gain, bank) {
     const co = peakCoefficients(frequency, gain, q, bank.sampleRate);
     return Float64Array.from(bank.points, (pt) => magnitudeDb(co, pt));
   }
@@ -713,7 +713,7 @@ const __XenEQ = (() => {
   // Raster geometry is invariant for each (sample rate, band count) pair.
   // Reuse frequency/Q/center trig; only gains vary during brush and morph.
   const rasterGeometries = new Map();
-  function rasterGeometry(sampleRate, n) {
+  function rasterGeometry(/** @type {number} */ sampleRate, n) {
     const key = sampleRate + ":" + n;
     if (rasterGeometries.has(key)) return rasterGeometries.get(key);
     const top = Math.min(20000, sampleRate * 0.45),
@@ -732,7 +732,7 @@ const __XenEQ = (() => {
     rasterGeometries.set(key, result);
     return result;
   }
-  function rasterPlan(cfg, sampleRate, provisional) {
+  function rasterPlan(cfg, /** @type {number} */ sampleRate, /** @type {boolean} */ provisional) {
     const n = cfg.bands,
       { anchors, freq, centers, coParams } = rasterGeometry(sampleRate, n);
     const goals = anchors.map((x) => target(cfg, x));
@@ -751,14 +751,14 @@ const __XenEQ = (() => {
       return smoothQ + (edgeQ - smoothQ) * edge * edge;
     });
     const gains = goals.slice();
-    const coefficients = (j) => {
+    const coefficients = (/** @type {number} */ j) => {
       const { cos, sinHalf } = coParams[j],
         alpha = sinHalf / qs[j],
         A = Math.pow(10, gains[j] / 40);
       return [1 + alpha * A, -2 * cos, 1 - alpha * A, 1 + alpha / A, -2 * cos, 1 - alpha / A];
     };
     const coeff = Array.from({ length: n }, (_, j) => coefficients(j));
-    function at(i) {
+    function at(/** @type {number} */ i) {
       let value = 0;
       for (let j = 0; j < n; j++)
         if (Math.abs(gains[j]) > 1e-8) value += magnitudeDb(coeff[j], centers[i]);
@@ -1113,7 +1113,7 @@ const __XenEQ = (() => {
     fitRunning = null,
     fitSequence = 0;
   const FIT_CACHE_MAX = 12;
-  function fitFingerprint(cfg, rate) {
+  function fitFingerprint(cfg, /** @type {number} */ rate) {
     // Exact numeric fingerprint: never deduplicate nearby but different drawings.
     // JSON serialization occurs only on settle, never on the pointer hotpath.
     return JSON.stringify([
@@ -1303,7 +1303,7 @@ const __XenEQ = (() => {
   function startFitWorker() {
     if (fitWorker) return fitWorker;
     if (!fitWorkerFailed) {
-      let url = null,
+      let /** @type {string | null} */ url = null,
         spawned = null;
       try {
         if (typeof globalThis.__XenWorker?.spawn === "function") {
@@ -1508,7 +1508,7 @@ const __XenEQ = (() => {
   // additional filters, or allocations on the AudioWorklet hotpath.
   const manualBaseCfg = new Map(),
     manualPlans = new WeakMap();
-  function autoCfg(cfg, sourceKey) {
+  function autoCfg(/** @type {Required<Xen.EqDefinition>} */ cfg, /** @type {string} */ sourceKey) {
     if (!cfg.manualCenters?.some(Number.isFinite)) return cfg;
     const key = String(sourceKey),
       old = manualBaseCfg.get(key);
@@ -1525,7 +1525,7 @@ const __XenEQ = (() => {
     manualBaseCfg.set(key, { cfg, base });
     return base;
   }
-  function shiftedPlan(planValue, cfg, rate) {
+  function shiftedPlan(planValue, /** @type {Required<Xen.EqDefinition>} */ cfg, /** @type {number} */ rate) {
     if (!cfg.manualCenters?.some(Number.isFinite) || planValue.mode !== "adaptive")
       return planValue;
     const old = manualPlans.get(cfg);
@@ -1565,7 +1565,7 @@ const __XenEQ = (() => {
   // otherwise compute only the bounded fast response without a Worker job.
   // A WeakMap keeps transient editor snapshots collectible.
   const displayPlans = new WeakMap();
-  function peekPlan(cfg, rate = 48000, sourceKey = "preview") {
+  function peekPlan(/** @type {Required<Xen.EqDefinition>} */ cfg, rate = 48000, sourceKey = "preview") {
     const base = autoCfg(cfg, sourceKey);
     return shiftedPlan(peekAutoPlan(base, rate, sourceKey), cfg, rate);
   }
@@ -1586,7 +1586,7 @@ const __XenEQ = (() => {
     displayPlans.set(cfg, { rate, plan: response });
     return response;
   }
-  function releaseLiveKey(key) {
+  /** @param {string} key */ function releaseLiveKey(key) {
     for (const [name, entry] of liveEntries) {
       if (name.startsWith(String(key) + "@")) {
         if (entry.delay) clearTimeout(entry.delay);
@@ -1615,7 +1615,7 @@ const __XenEQ = (() => {
     deviceKeys.set(d, key);
     if (previous !== undefined) releaseUnownedKey(previous);
   }
-  function smooth(/** @type {AudioParam} */ param, value, /** @type {BaseAudioContext} */ ctx, initial) {
+  function smooth(/** @type {AudioParam} */ param, /** @type {number} */ value, /** @type {BaseAudioContext} */ ctx, /** @type {boolean} */ initial) {
     if (initial) {
       param.value = value;
       return;
@@ -1639,10 +1639,10 @@ const __XenEQ = (() => {
       disposed = false,
       lastTargets = null,
       liveBackend = null,
-      liveGate = null,
-      upgradeTimer = null;
+      /** @type {GainNode | null} */ liveGate = null,
+      /** @type {number | null} */ upgradeTimer = null;
     let backendState = "native",
-      backendError = null;
+      /** @type {string | null} */ backendError = null;
     const retiring = new Set();
     function disconnectPath(path) {
       if (path.timer) {
@@ -1902,7 +1902,7 @@ const __XenEQ = (() => {
     }
     return d;
   }
-  function route(ctx, kind, /** @type {GainNode} */ destination, /** @type {string | null} */ id = null) {
+  function route(/** @type {AudioContext | BaseAudioContext} */ ctx, /** @type {string} */ kind, /** @type {GainNode} */ destination, /** @type {string | null} */ id = null) {
     let targets = routes.get(ctx);
     if (!targets) {
       targets = new WeakMap();
@@ -1936,7 +1936,7 @@ const __XenEQ = (() => {
   }
   /* PAN-BAL-02: read-only access to the post-EQ output of an existing route, so a second
    * listener (RFL forge send) can tap the one shared RFL chain instead of building a duplicate. */
-  function routeOutput(/** @type {BaseAudioContext} */ ctx, kind, destination, id = null) {
+  function routeOutput(/** @type {BaseAudioContext} */ ctx, /** @type {string} */ kind, destination, id = null) {
     const d = routes
       .get(ctx)
       ?.get(destination)
@@ -1973,7 +1973,7 @@ const __XenEQ = (() => {
   // Keep a bounded cache rather than growing one entry per arbitrary canvas size.
   const responseGeometries = new Map(),
     RESPONSE_GEOMETRY_MAX = 8;
-  function responseGeometry(sampleRate, count) {
+  function responseGeometry(/** @type {number} */ sampleRate, /** @type {number} */ count) {
     const key = sampleRate + ":" + count,
       cached = responseGeometries.get(key);
     if (cached) {
@@ -2058,7 +2058,7 @@ const __XenEQ = (() => {
       })
     };
   }
-  const field = (curve) => {
+  const field = (/** @type {number[]} */ curve) => {
     const value = Zr(null);
     value.deformation.curve = [...curve];
     value.deformation.interior = [...curve];
@@ -2074,7 +2074,7 @@ const __XenEQ = (() => {
   window.addEventListener("blur", flush);
   return {
     bindings,
-    dropRuntime: (key) => {
+    dropRuntime: (/** @type {string} */ key) => {
       runtimeState.delete(key);
       releaseLiveKey(key);
     },

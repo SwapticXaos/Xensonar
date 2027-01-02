@@ -82,7 +82,7 @@ function __xenStarterDemoComposer(project,pattern){
  state.tracks=state.tracks.map(track=>({...track,patternPresetId:pattern}));
  return /** @type {any} */ (_7(state,project.patternVariants,project.patternLinks));
 }
-function __xenStarterIsDirectSynth(id){
+function __xenStarterIsDirectSynth(/** @type {string} */ id){
  const cfg=Yp().entryConfigs[id];
  return cfg?.sourceKind==='synth'&&cfg?.renderMode==='direct'&&
         Array.isArray(cfg?.synthPattern?.notes)&&cfg.synthPattern.notes.length>0;

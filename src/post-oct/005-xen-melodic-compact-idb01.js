@@ -6,13 +6,13 @@
 const DB='xensonar-melodic-compact-v1';
 const SCHEMA=1, PACK=1;
 const sourceKinds=['nodalInstruments','entrophonInstruments','customInstruments'];
-let dbPromise=null, bootPromise=null, state='hydrating', error='',revision=0,workRevision=0;
-let storedProjects=[],projectView=[],working=null,workingRefs=new Set(),saveTimer=null,saveChain=Promise.resolve(),dirtyWorking=null,writeFailed=false;
+let /** @type {Promise<IDBDatabase> | null} */ dbPromise=null, bootPromise=null, state='hydrating', error='',revision=0,workRevision=0;
+let storedProjects=[],projectView=[],working=null,workingRefs=new Set(),/** @type {number | null} */ saveTimer=null,saveChain=Promise.resolve(),dirtyWorking=null,writeFailed=false;
 const clone=x=>JSON.parse(JSON.stringify(x));
 const equal=(a,b)=>JSON.stringify(a,(_key,v)=>v&&typeof v==='object'&&!Array.isArray(v)?Object.fromEntries(Object.entries(v).sort(([x],[y])=>x.localeCompare(y))):v)===JSON.stringify(b,(_key,v)=>v&&typeof v==='object'&&!Array.isArray(v)?Object.fromEntries(Object.entries(v).sort(([x],[y])=>x.localeCompare(y))):v);
-function fail(message){throw Error('Melodic IDB: '+message)}
-function check(v,msg){if(!v)fail(msg)}
-async function hash(value){
+function fail(/** @type {string} */ message){throw Error('Melodic IDB: '+message)}
+function check(/** @type {SubtleCrypto | boolean} */ v,/** @type {string} */ msg){if(!v)fail(msg)}
+async function hash(/** @type {string} */ value){
  check(globalThis.crypto?.subtle,'WebCrypto SHA-256 unavailable; saving refused');
  const bytes=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(value));
  return Array.from(new Uint8Array(bytes),v=>v.toString(16).padStart(2,'0')).join('');
@@ -32,7 +32,7 @@ function open(){
  }).catch(e=>{dbPromise=null;throw e});
  return dbPromise;
 }
-function transaction(db,stores,mode,run){
+function transaction(db,/** @type {string[]} */ stores,/** @type {string} */ mode,run){
  return new Promise((resolve,reject)=>{
   let tx,result,reason=null,done=false;
   try{

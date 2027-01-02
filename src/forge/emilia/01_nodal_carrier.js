@@ -2,7 +2,7 @@
    Rendering, audition and export share the versioned Nodal kernel. No ball/live owner. */
 const __Emilia = (() => {
   const MACHINE='emilia-nodal-carrier', ENGINE='emilia-hx-reciprocal-v4', STORAGE='xensonar.forge.emilia-hx-reciprocal.v4', MAX_NODES=7;
-  const clamp=(v,a,b)=>Math.max(a,Math.min(b,Number.isFinite(v)?v:a));
+  const clamp=(/** @type {number} */ v,/** @type {number} */ a,/** @type {number} */ b)=>Math.max(a,Math.min(b,Number.isFinite(v)?v:a));
   const listeners=new Set();let revision=0,serial=0,preview=null,previewEpoch=0;
   let previewRenderer=null;
   const DEFAULT_CHARACTER=Object.freeze({grit:.78,core:.32,width:.56,tone:0,resonance:0,motion:.16,space:.22});
@@ -88,12 +88,12 @@ const __Emilia = (() => {
   const editNode=(input,id,patch)=>modify(input,m=>({nodes:m.nodes.map(n=>n.id===id?{...n,...patch,label:patch.role?__NodalOrgans[patch.role]?.label:n.label}:n)}));
   function createNode(input,role='resonator'){
     const r=normalized(input);if(r.model.nodes.length>=MAX_NODES)return r;if(!__XenNodalModel.roles.includes(role))throw Error('Unknown organ');
-    let id;do{id='emilia-added-'+(++serial)}while(r.model.nodes.some(n=>n.id===id));
+    let /** @type {string} */ id;do{id='emilia-added-'+(++serial)}while(r.model.nodes.some(n=>n.id===id));
     return modify(r,m=>({nodes:[...m.nodes,{id,label:__NodalOrgans[role].label,role,x:.35+(m.nodes.length%3)*.16,y:.3+(m.nodes.length%2)*.27,ratio:1,cents:0,radius:.32,strength:.8,excitation:.7,pickup:.8,muted:false}]}));
   }
   const removeNode=(input,id)=>modify(input,(/** @type {Xen.NodalInstrument} */ m)=>m.nodes.length<=1?{}:{nodes:m.nodes.filter(n=>n.id!==id),blockedEdges:m.blockedEdges.filter(e=>!e.includes(id))});
   const changeRole=(input,id,role)=>editNode(input,id,{role});
-  const curve=(values,t,fallback=0)=>{if(!values?.length)return fallback;const p=clamp(t,0,1)*(values.length-1),a=Math.floor(p);return values[a]+(values[Math.min(a+1,values.length-1)]-values[a])*(p-a)};
+  const curve=(values,/** @type {number} */ t,fallback=0)=>{if(!values?.length)return fallback;const p=clamp(t,0,1)*(values.length-1),a=Math.floor(p);return values[a]+(values[Math.min(a+1,values.length-1)]-values[a])*(p-a)};
   function carrierTracks(grid,durationSec,pitchRatio=1){
     const doc=typeof __f333ReadCarrier==='function'?__f333ReadCarrier(grid):null;
     if(doc){
@@ -154,11 +154,11 @@ const __Emilia = (() => {
     const tail=Math.min(1.8,Math.max(.11,.12+Math.max(...plan.nodes.map(n=>n.decaySec))*.045+(recipe.character?.space??0)*.42));
     const cancelled=()=>{if(signal?.aborted||isCancelled?.())throw new DOMException('Emilia render cancelled','AbortError')};
     let lastYield=Date.now(),voices=0;
-    const makeVoice=(hz,expression)=>{voices++;return __XenNodalDSP.voice(plan,{frequency:hz,held:true,velocity:.84,gain:.68,expression,
+    const makeVoice=(/** @type {number} */ hz,/** @type {number} */ expression)=>{voices++;return __XenNodalDSP.voice(plan,{frequency:hz,held:true,velocity:.84,gain:.68,expression,
       offlineDurationSec:durationSec+tail+.5,attackSec:.004,releaseSec:tail},sampleRate)};
     for(let ti=0;ti<tracks.length;ti++){
       let active=null,gap=0,lastGain=0;const tails=[];
-      const gainAt=typeof tracks[ti].gainAt==='function'?t=>tracks[ti].gainAt(t):t=>tracks[ti].at(t)?.gain??0;
+      const gainAt=typeof tracks[ti].gainAt==='function'?(/** @type {number} */ t)=>tracks[ti].gainAt(t):t=>tracks[ti].at(t)?.gain??0;
       for(let start=0;start<frames;start+=block){
         const count=Math.min(block,frames-start),at=(start+count*.5)/sampleRate,sample=tracks[ti].at(at),gain=clamp(sample?.gain??0,0,1),hz=__carrierAudibleHz(sample?.hz,sampleRate);
         const sounding=gain>.000001;
@@ -187,7 +187,7 @@ const __Emilia = (() => {
       cancelled();onProgress?.((ti+1)/tracks.length);
     }
     // Bounded master protection, not whole-figure peak normalization.
-    const protect=x=>Math.abs(x)<=.76?x:Math.sign(x)*(.76+.20*Math.tanh((Math.abs(x)-.76)/.20));
+    const protect=(/** @type {number} */ x)=>Math.abs(x)<=.76?x:Math.sign(x)*(.76+.20*Math.tanh((Math.abs(x)-.76)/.20));
     const edge=Math.min(40,Math.floor(frames/2));
     for(let i=0;i<frames;i++){if(!Number.isFinite(left[i])||!Number.isFinite(right[i]))throw Error('Invalid Emilia output');const fade=i<edge?i/edge:i>=frames-edge?(frames-1-i)/edge:1;left[i]=protect(left[i])*fade;right[i]=protect(right[i])*fade;}
     cancelled();return{left,right,sampleRate,voices,engine:ENGINE};
@@ -196,7 +196,7 @@ const __Emilia = (() => {
   const lastRenderTimings=()=>lastTimings?{...lastTimings}:null;
   function snapshotGrid(/** @type {Xen.SpectralGrid} */ grid){
     const width=grid.width,height=grid.height,len=width*height;
-    let data;
+    let /** @type {Float32Array} */ data;
     if(grid.data instanceof Float32Array&&grid.data.length>=len)data=grid.data.slice(0,len);
     else{
       data=new Float32Array(len);
@@ -277,7 +277,7 @@ const __Emilia = (() => {
       void refreshPreview(recipe,state,epoch);
     },delay);
   }
-  async function refreshPreview(recipe,state,epoch){
+  async function refreshPreview(recipe,state,/** @type {number} */ epoch){
     try{
       if(recipe.model.nodes.every(n=>n.muted))throw Error('Unmute at least one node to preview the sound.');
       const /** @type {AudioContext} */ ctx=state.ctx;

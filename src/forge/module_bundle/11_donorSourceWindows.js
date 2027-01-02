@@ -6,7 +6,7 @@ const median = (values) => {
 const a = values.filter(Number.isFinite).sort((x, y) => x - y);
 return a.length ? a[Math.floor(a.length / 2)] : 0;
 };
-const robustTolerance = (values, center, floor) => Math.max(floor, 4.5 * median(values.map(x => Math.abs(x - center))));
+const robustTolerance = (values, center, /** @type {number} */ floor) => Math.max(floor, 4.5 * median(values.map(x => Math.abs(x - center))));
 const isDesktopHiRes = () => !!(typeof globalThis !== 'undefined' && globalThis.__XenDesktop?.isDesktop);
 function envelopeDistance(a, b) {
 const x = a.formantEnvelope, y = b.formantEnvelope;
@@ -48,7 +48,7 @@ const center = median(distances), shapeTolerance = center + robustTolerance(dist
 const accepted = pool.filter((x, i) => Math.abs(x.frame.aperiodicity - air) <= airTolerance && distances[i] <= shapeTolerance);
 const ids = new Set(accepted.map(x => x.i));
 const rejected = pool.filter(x => !ids.has(x.i)).map(x => x.i);
-const levelAt = (sample) => levels[Math.max(0, Math.min(levels.length - 1, Math.round(sample / levelHop)))] || 1e-7;
+const levelAt = (/** @type {number} */ sample) => levels[Math.max(0, Math.min(levels.length - 1, Math.round(sample / levelHop)))] || 1e-7;
 const windows = [];
 for (let k = 0; k < accepted.length;) {
 const first = k;

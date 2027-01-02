@@ -24,7 +24,7 @@ const __XenHwKeyboard=(()=>{
   {id:'enter',label:'Wave Starter (Enter)',code:'Enter',key:'Enter'},{id:'detach',label:'Detach the foundation (Space)',code:'Space',key:' '}]);
  const CURVES=Object.freeze({linear:1,soft:.5,hard:2});
  const NAMES=['C','C#','D','D#','E','F','F#','G','G#','A','A#','B'];
- const noteName=n=>NAMES[((n%12)+12)%12]+(Math.floor(n/12)-1);
+ const noteName=(/** @type {number} */ n)=>NAMES[((n%12)+12)%12]+(Math.floor(n/12)-1);
  const VEL0=Object.freeze({curve:'linear',min:1,max:127,floor:.15,top:1,bright:.5});
  const DEFAULT_ASSIGNS=Object.freeze([Object.freeze({src:'cc',num:64,ch:0,code:'Equal',key:'´',shift:false,label:'Sustain (the ´ key)'})]);
  /* HWKB-03 · Official Lumatone SysEx constants (F0 00 21 50 <board 0..5> <cmd> <status/data…> F7) */
@@ -35,9 +35,9 @@ const __XenHwKeyboard=(()=>{
  const LUMA_COLORS=Object.freeze({root:[0xF5,0xA6,0x23],window:[0x2E,0xC4,0xB6],open:[0x1B,0x49,0x65],muted:[0x12,0x0E,0x1A],held:[0xFF,0x4D,0xB8]});
  const LUMA0=Object.freeze({sysex:false,ledSync:false,includeMuted:false,outputId:''});
  const DEFAULTS=Object.freeze({deviceId:'',channel:0,root:48,offset:0,preset:'c3',layout:'linear',blockSize:56,blockFirstNote:0,blockFirstChannel:1,vel:VEL0,assigns:DEFAULT_ASSIGNS,luma:LUMA0});
- const clampInt=(v,lo,hi,d)=>{v=Math.round(Number(v));return Number.isFinite(v)?Math.max(lo,Math.min(hi,v)):d};
- const clampNum=(v,lo,hi,d)=>{v=Number(v);return Number.isFinite(v)?Math.max(lo,Math.min(hi,v)):d};
- const str=(v,n,d='')=>typeof v==='string'?v.slice(0,n):d;
+ const clampInt=(/** @type {number} */ v,/** @type {number} */ lo,/** @type {number} */ hi,/** @type {number} */ d)=>{v=Math.round(Number(v));return Number.isFinite(v)?Math.max(lo,Math.min(hi,v)):d};
+ const clampNum=(v,/** @type {number} */ lo,/** @type {number} */ hi,/** @type {number} */ d)=>{v=Number(v);return Number.isFinite(v)?Math.max(lo,Math.min(hi,v)):d};
+ const str=(v,/** @type {number} */ n,d='')=>typeof v==='string'?v.slice(0,n):d;
  const cleanVel=v=>{const min=clampInt(v?.min,1,126,1),max=Math.max(min+1,clampInt(v?.max,2,127,127));return{curve:v?.curve==='fixed'||Object.hasOwn(CURVES,v?.curve)?v.curve:'linear',min,max,floor:clampNum(v?.floor,0,1,.15),bright:clampNum(v?.bright,0,1,.5),top:clampNum(v?.top,.1,1.5,1)}};
  const cleanAssign=a=>a&&['cc','note','pc'].includes(a.src)&&typeof a.code==='string'&&a.code?{src:a.src,num:clampInt(a.num,0,127,0),ch:clampInt(a.ch,0,16,0),code:a.code.slice(0,40),key:str(a.key,20,'Unidentified'),shift:!!a.shift,label:str(a.label,60)}:null;
  const cleanLuma=v=>({sysex:!!v?.sysex,ledSync:v?.ledSync===true&&v?.ledOptIn===true,ledOptIn:v?.ledOptIn===true,includeMuted:!!v?.includeMuted,outputId:str(v?.outputId,200)});
@@ -48,22 +48,22 @@ const __XenHwKeyboard=(()=>{
  /* one profile per device name (ids are not stable between browsers), so two keyboards keep their own first key, layout, velocity curve and controls */
  const cleanProfiles=p=>{const out={};if(p&&typeof p==='object')for(const k of Object.keys(p).slice(0,16)){const {deviceId,...rest}=clean(p[k]);out[k.slice(0,120)]=rest}return out};
  const load=()=>{try{const raw=typeof localStorage!=='undefined'?localStorage.getItem(KEY):null;if(!raw)return{cfg:clean(DEFAULTS),profiles:{}};const j=JSON.parse(raw);return{cfg:clean(j),profiles:cleanProfiles(j?.profiles)}}catch{return{cfg:clean(DEFAULTS),profiles:{}}}};
- let {cfg,profiles}=load(),enabled=false,status='off',access=null,/** @type {string | boolean} */ learning=false,errorText='',lastErr=null,permState='',lastControl=null,sysexGranted=false;
+ let {cfg,profiles}=load(),enabled=false,status='off',/** @type {MIDIAccess | null} */ access=null,/** @type {string | boolean} */ learning=false,errorText='',lastErr=null,permState='',lastControl=null,sysexGranted=false;
  const held=new Map(),attached=new Map(),listeners=new Set(),gains=new Map(),brights=new Map(),ctl=new Map(),lumaMap=new Map(),ledCache=new Map();
  // The displayed mapping changes only after a complete keyboard read.
  const blankBoard=()=>({notes:null,channels:null,types:null,red:null,green:null,blue:null});
  const blankLuma=()=>({detected:false,firmware:/** @type {any} */ (null),lastStatus:null,pingEcho:null,peripherals:null,lumaTouchLut:null,txCount:0,rxCount:0,busyRetries:0,boards:{1:blankBoard(),2:blankBoard(),3:blankBoard(),4:blankBoard(),5:blankBoard()}});
  let /** @type {Record<string, any>} */ lumaState=blankLuma(),txQueue=[],txInflight=null,txTimer=0,ledSyncTimer=0;
- let lumaInput=null,lumaOutput=null,unsubscribeGrid=null,lastLedFrame=null,writingLayout=false,readingLayout=false;
+ let lumaInput=null,lumaOutput=null,unsubscribeGrid=null,/** @type {number[] | null} */ lastLedFrame=null,writingLayout=false,readingLayout=false;
  let session=0,accessRequest=0,gridColours=null;
  const blank=()=>({messages:0,noteOn:0,noteOff:0,cc:{},bend:0,aftertouch:0,pc:0,other:0,sysex:0,velMin:null,velMax:null,below:0,above:0,filtered:0,controls:0,channels:{},errors:/** @type {string[]} */ ([]),first:null});
  let /** @type {Record<string, any>} */ stats=blank(),log=[],snap=null,timer=0;
  const notify=()=>{snap=null;for(const fn of listeners)try{fn()}catch{}};
- const publish=(now)=>{if(now){if(timer){clearTimeout(timer);timer=0}notify();return}if(timer)return;timer=setTimeout(()=>{timer=0;notify()},120)};
+ const publish=(/** @type {boolean=} */ now)=>{if(now){if(timer){clearTimeout(timer);timer=0}notify();return}if(timer)return;timer=setTimeout(()=>{timer=0;notify()},120)};
  /* position of a hardware key in the Keyboard window (negative = below the first position: ignored, never played as another note) */
  const positionOf=(note,c=cfg,ch=1)=>{if(c===cfg&&lumaMap.size){const mapped=lumaMap.get(ch+'_'+note);if(mapped!==undefined)return mapped+c.offset}return c.layout==='blocks'?(ch-c.blockFirstChannel)*c.blockSize+(note-c.blockFirstNote)+c.offset:note-c.root+c.offset};
  /* board (1..5) and key (0..55) for a linear position 0..279 on Lumatone */
- const boardKeyOf=pos=>{const p=Math.trunc(Number(pos));if(!Number.isFinite(p)||p<0||p>=280)return null;return{board:Math.floor(p/56)+1,key:p%56}};
+ const boardKeyOf=(/** @type {number} */ pos)=>{const p=Math.trunc(Number(pos));if(!Number.isFinite(p)||p<0||p>=280)return null;return{board:Math.floor(p/56)+1,key:p%56}};
  /* Axial coordinates derived from the official Key numbering and Board IDs diagrams.
     The positive axes point up-right and down-right. The board offsets are (5, 2). */
  const LUMA_ROWS=[[0,2],[0,5],[-1,6],[-1,6],[-2,6],[-2,6],[-3,6],[-3,6],[-4,6],[-3,5],[-1,2]];
@@ -84,32 +84,32 @@ const __XenHwKeyboard=(()=>{
     Brightness 0 = off; 0.5 (default) = soft touch 0.64x, hardest 1.12x; 1 = 0.41x .. 1.25x. */
  const brightOf=(v,c=cfg.vel)=>{const y=touchOf(v,c);if(y===null||!(c.bright>0))return 1;return Math.pow(2,c.bright*1.6*(y-.8))};
  /* the level of a key by its key id (event.code): 1 for computer keys and anything unknown. Read by the voice starters (first note, Hold pulses, Psy Lab). */
- const gainFor=code=>{const g=typeof code==='string'?gains.get(code):undefined;return g===undefined?1:g};
- const brightFor=code=>{const g=typeof code==='string'?brights.get(code):undefined;return g===undefined?1:g};
+ const gainFor=(/** @type {string} */ code)=>{const g=typeof code==='string'?gains.get(code):undefined;return g===undefined?1:g};
+ const brightFor=(/** @type {string} */ code)=>{const g=typeof code==='string'?brights.get(code):undefined;return g===undefined?1:g};
  /* HWKB-03 · Lumatone SysEx encoders and decoder (exact spec: F0 00 21 50 <board 0..5> <cmd> <data…> F7) */
- function encodeLumaSysex(board,cmd,data=[]){
+ function encodeLumaSysex(/** @type {number} */ board,/** @type {number} */ cmd,data=[]){
   const b=clampInt(board,0,5,0),c=clampInt(cmd,0,127,0);
   const payload=Array.isArray(data)||ArrayBuffer.isView(data)?Array.from(data,x=>(x|0)&127):[];
   return [0xF0,0x00,0x21,0x50,b,c,...payload,0xF7];
  }
  /* Command 00h: F0 00 21 50 <board 1..5> 00 <key 0..55> <note/cc 0..127> <channel 0..15 (0-indexed)> <type_byte: low nibble 00..03, high nibble 00/10 polarity> F7 */
- function encodeLumaKeyParams(board,key,noteOrCc,channel0,keyType=1,ccPolarity=false){
+ function encodeLumaKeyParams(/** @type {number} */ board,/** @type {number} */ key,/** @type {number} */ noteOrCc,/** @type {number} */ channel0,keyType=1,ccPolarity=false){
   const b=clampInt(board,1,5,1),k=clampInt(key,0,55,0),n=clampInt(noteOrCc,0,127,0),ch=clampInt(channel0,0,15,0);
   const t=(clampInt(keyType,0,3,1)&0x0F)|(ccPolarity?0x10:0x00);
   return encodeLumaSysex(b,LUMA_CMD.SET_KEY_PARAMS,[k,n,ch,t]);
  }
  /* Command 01h: F0 00 21 50 <board 1..5> 01 <key 0..55> <R_hi> <R_lo> <G_hi> <G_lo> <B_hi> <B_lo> F7 */
- function encodeLumaKeyRgb(board,key,r,g,b,legacy=false){
+ function encodeLumaKeyRgb(/** @type {number} */ board,/** @type {number} */ key,r,g,b,legacy=false){
   const bd=clampInt(board,1,5,1),k=clampInt(key,0,55,0);
   const R=clampInt(r,0,255,0),G=clampInt(g,0,255,0),B=clampInt(b,0,255,0);
   if(legacy)return encodeLumaSysex(bd,LUMA_CMD.SET_KEY_RGB,[k,R>>1,G>>1,B>>1]);
   return encodeLumaSysex(bd,LUMA_CMD.SET_KEY_RGB,[k,(R>>4)&0x0F,R&0x0F,(G>>4)&0x0F,G&0x0F,(B>>4)&0x0F,B&0x0F]);
  }
- function encodeLumaColours(board,colours){
+ function encodeLumaColours(/** @type {number} */ board,colours){
   if(!Number.isInteger(board)||board<0||board>5||colours.length!==(board===0?280:56)*3)return null;
   return encodeLumaSysex(board,LUMA_CMD.SET_COLOURS,Array.from(colours,v=>clampInt(v,0,255,0)>>1));
  }
- function firmwareAtLeast(major,minor,revision){
+ function firmwareAtLeast(/** @type {number} */ major,/** @type {number} */ minor,/** @type {number} */ revision){
   if(!lumaState.firmware)return false;
   const [a,b,c]=lumaState.firmware.split('.').map(Number);
   return a>major||(a===major&&(b>minor||(b===minor&&c>=revision)));
@@ -202,13 +202,13 @@ const __XenHwKeyboard=(()=>{
    if(msg.length===need+1)out.push(msg);i=j}
   return out;
  }
- function emit(type,code,pos,key,shift){
+ function emit(/** @type {string} */ type,/** @type {string} */ code,pos,key,shift){
   try{const /** @type {any} */ ev=new KeyboardEvent(type,{code,key:key||'Unidentified',shiftKey:!!shift,bubbles:true,cancelable:true});if(type==='keydown'&&pos!==undefined)ev.__xenHwPos=pos;window.dispatchEvent(ev)}
   catch(e){if(stats.errors.length<5)stats.errors.push(String(e&&e.message||e).slice(0,120))}
  }
- const say=t=>{log.push(t);if(log.length>12)log.shift()};
+ const say=(/** @type {string} */ t)=>{log.push(t);if(log.length>12)log.shift()};
  function rangeMiss(pos){stats.above++;say('position '+pos+' is above the top of the Grid: move the window down (ß / Ü) or lower the first key');publish()}
- function release(id){const e=held.get(id);if(!e)return;held.delete(id);emit('keyup',e.code,e.pos);if(cfg.luma.sysex&&cfg.luma.ledSync)scheduleLedSync()}
+ function release(/** @type {string} */ id){const e=held.get(id);if(!e)return;held.delete(id);emit('keyup',e.code,e.pos);if(cfg.luma.sysex&&cfg.luma.ledSync)scheduleLedSync()}
  function releaseAll(){for(const id of [...held.keys()])release(id);for(const [k,c] of ctl){if(c.down)emit('keyup',c.code,undefined,c.key,c.shift)}ctl.clear()}
  const keyId=(ch,note)=>'XenHw'+ch+'_'+note;
  function press(ch,note,vel,port){
@@ -223,15 +223,15 @@ const __XenHwKeyboard=(()=>{
   if(cfg.luma.sysex&&cfg.luma.ledSync)scheduleLedSync();
  }
  /* a control (pedal, wheel, knob, pad, program button) presses and releases an existing XenSonar key: on at 64 and above, off below (a pad or a program button taps it) */
- const assignOf=(src,num,ch)=>cfg.assigns.find(a=>a.src===src&&a.num===num&&(!a.ch||a.ch===ch));
- function control(a,on,tap){
+ const assignOf=(/** @type {string} */ src,num,ch)=>cfg.assigns.find(a=>a.src===src&&a.num===num&&(!a.ch||a.ch===ch));
+ function control(a,/** @type {boolean} */ on,/** @type {boolean=} */ tap){
   const k=a.src+a.num+'_'+a.ch,c=ctl.get(k)||{down:false,code:a.code,key:a.key,shift:a.shift};ctl.set(k,c);stats.controls++;
   if(tap){emit('keydown',a.code,undefined,a.key,a.shift);emit('keyup',a.code,undefined,a.key,a.shift);return}
   if(on&&!c.down){c.down=true;emit('keydown',a.code,undefined,a.key,a.shift)}else if(!on&&c.down){c.down=false;emit('keyup',a.code,undefined,a.key,a.shift)}
  }
  /* HWKB-03 · Lumatone SysEx output selection & paced single-flight request queue (one command at a time, wait for ACK, retry on BUSY 02h) */
  function outputs(){const out=[];if(access&&access.outputs)for(const o of access.outputs.values())out.push({id:o.id,name:o.name||'MIDI output',manufacturer:o.manufacturer||'',state:o.state});return out}
- function selectLumaPort(ports,id){
+ function selectLumaPort(ports,/** @type {string} */ id){
   const connected=[...(ports?.values()||[])].filter(port=>port.state!=='disconnected');
   if(id)return connected.find(port=>port.id===id)||null;
   const matches=connected.filter(port=>/lumatone/i.test((port.manufacturer||'')+' '+(port.name||'')));
@@ -298,7 +298,7 @@ const __XenHwKeyboard=(()=>{
   }
  }
  const equalBytes=(a,b)=>a?.length===b.length&&b.every((value,i)=>value===a[i]);
- function enqueueLumaSysex(bytes,/** @type {{ priority?: boolean; coalesceKey?: string | null; onAck?: (() => void) | null; led?: boolean }} */ {priority=false,coalesceKey=null,onAck=null,led=false}={}){
+ function enqueueLumaSysex(/** @type {number[] | null} */ bytes,/** @type {{ priority?: boolean; coalesceKey?: string | null; onAck?: (() => void) | null; led?: boolean }} */ {priority=false,coalesceKey=null,onAck=null,led=false}={}){
   if(!bytes||!enabled||!cfg.luma.sysex||!sysexGranted||!lumaInput||!lumaOutput)return Promise.resolve(null);
   return new Promise(resolve=>{
    const item={bytes,board:bytes[4],cmd:bytes[5],retries:0,coalesceKey,onAck,led,priority,resolve};
@@ -357,7 +357,7 @@ const __XenHwKeyboard=(()=>{
   pumpTxQueue();
   publish();
  }
- function lumaRead(board,cmd,data=[0,0,0,0]){
+ function lumaRead(/** @type {number} */ board,/** @type {number} */ cmd,data=[0,0,0,0]){
   return enqueueLumaSysex(encodeLumaSysex(board,cmd,data),{priority:true,coalesceKey:'read_'+board+'_'+cmd});
  }
  function lumaPing(){return lumaRead(0,LUMA_CMD.PING,[0,0,0,1])}
@@ -401,12 +401,12 @@ const __XenHwKeyboard=(()=>{
    if(started===session){readingLayout=false;publish(true);}
   }
  }
- function lumaSetKeyParams(board,key,noteOrCc,channel0,keyType=1,ccPolarity=false){
+ function lumaSetKeyParams(/** @type {number} */ board,/** @type {number} */ key,/** @type {number} */ noteOrCc,/** @type {number} */ channel0,keyType=1,ccPolarity=false){
   if(!lumaState.firmware)return Promise.resolve(null);
   const bytes=encodeLumaKeyParams(board,key,noteOrCc,channel0,keyType,ccPolarity);
   return enqueueLumaSysex(bytes,{priority:true});
  }
- function lumaSetKeyRgb(board,key,r,g,b,priority=false){
+ function lumaSetKeyRgb(/** @type {number} */ board,/** @type {number} */ key,r,g,b,priority=false){
   if(!cfg.luma.ledSync||!lumaState.firmware)return Promise.resolve(null);
   const signature=r+','+g+','+b,cacheKey=board+'_'+key,coalesceKey='led_'+cacheKey;
   if(ledCache.get(cacheKey)===signature&&!txQueue.some(q=>q.coalesceKey===coalesceKey)&&txInflight?.coalesceKey!==coalesceKey)return Promise.resolve(null);
@@ -451,7 +451,7 @@ const __XenHwKeyboard=(()=>{
   const grid=ledGridColours();
   const heldPositions=new Set();
   for(const entry of held.values())if(entry.lumaPos!==null)heldPositions.add(entry.lumaPos);
-  const keyColour=position=>heldPositions.has(position)?LUMA_COLORS.held:grid[position];
+  const keyColour=(/** @type {number} */ position)=>heldPositions.has(position)?LUMA_COLORS.held:grid[position];
   if(firmwareAtLeast(1,5,0)){
    const colours=[];
    for(let pos=0;pos<280;pos++)colours.push(...keyColour(pos));
@@ -521,7 +521,7 @@ const __XenHwKeyboard=(()=>{
  }
  function note(m,name,port){
   if(!m)return;const s=stats;s.messages++;
-  const add=t=>say((name?name.slice(0,18)+' · ':'')+t);
+  const add=(/** @type {string} */ t)=>say((name?name.slice(0,18)+' · ':'')+t);
   if(m.kind==='realtime'||m.kind==='data')return;
   if(m.kind==='lumaSysex'){handleLumaSysex(m.raw,port);return}
   if(m.ch)s.channels[m.ch]=(s.channels[m.ch]||0)+1;
@@ -569,7 +569,7 @@ const __XenHwKeyboard=(()=>{
  const kindOfError=e=>{const n=String(e&&e.name),m=String(e&&e.message);return (n==='NotAllowedError'||n==='SecurityError')&&!/platform|initiali[sz]ation/i.test(m)?'denied':'failed'};
  const envInfo=()=>{const ua=typeof navigator!=='undefined'?String(navigator.userAgent||''):'';return{secure:typeof window!=='undefined'?window.isSecureContext:undefined,proto:typeof location!=='undefined'?String(location.protocol):'',linux:/Linux/.test(ua)&&!/Android/.test(ua),firefox:/Firefox\//.test(ua),ua}};
  const onBlur=()=>releaseAll();/* a window that loses the focus must not leave notes or a pedal hanging */
- function enable(wantSysex){
+ function enable(/** @type {boolean=} */ wantSysex){
   const askSysex=wantSysex!==undefined?!!wantSysex:!!cfg.luma.sysex;
   if(enabled&&(!askSysex||sysexGranted))return;
   if(enabled){disable()}
@@ -616,8 +616,8 @@ const __XenHwKeyboard=(()=>{
   }
   if(prev.luma.includeMuted!==cfg.luma.includeMuted||prev.offset!==cfg.offset)scheduleLedSync();
  }
- function applyPreset(id){const p=PRESETS.find(x=>x.id===id);if(p)setConfig({root:p.root,preset:p.id})}
- function learn(on){learning=on===false?false:on==='control'?'control':'first';if(learning==='control')lastControl=null;publish(true)}
+ function applyPreset(/** @type {string} */ id){const p=PRESETS.find(x=>x.id===id);if(p)setConfig({root:p.root,preset:p.id})}
+ function learn(/** @type {string | boolean} */ on){learning=on===false?false:on==='control'?'control':'first';if(learning==='control')lastControl=null;publish(true)}
  /* velocity: take the softest and hardest touch that arrived so far as the range of this keyboard */
  function usePlayedRange(){if(stats.velMin===null||stats.velMax===null||stats.velMax-stats.velMin<8)return false;setConfig({vel:{...cfg.vel,min:stats.velMin,max:stats.velMax}});return true}
  function addAssign(control,target){const c=cleanAssign({...control,...target});if(!c)return false;setConfig({assigns:[...cfg.assigns.filter(a=>!(a.src===c.src&&a.num===c.num&&a.ch===c.ch)),c]});lastControl=null;publish(true);return true}

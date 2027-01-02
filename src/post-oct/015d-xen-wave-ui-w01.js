@@ -29,7 +29,7 @@
     }
   };
   const sliceYield = (() => {
-    let ch = null;
+    let /** @type {MessageChannel | null} */ ch = null;
     const waits = [];
     return () =>
       new Promise((resolve) => {
@@ -73,7 +73,7 @@
     }
   }
 
-  function wavePreviewSource(editor, cs, sr, previewRev, mode) {
+  function wavePreviewSource(editor, cs, /** @type {number} */ sr, previewRev, /** @type {string} */ mode) {
     const /** @type {AudioContext} */ ctx = editor.audioContext;
     const c0 = cs[0],
       c1 = cs[1] || null;
@@ -153,7 +153,7 @@
     if (text != null) e.textContent = text;
     return e;
   };
-  const button = (text, fn, attrs = {}) =>
+  const button = (/** @type {string | number[]} */ text, fn, attrs = {}) =>
     $("button", { type: "button", ...attrs, onclick: fn }, text);
   // W20: styling and SVGs are exactly Chromatic Contour's static design assets.
   // Event owners remain the original Wave Editor edit commands; this is not a second editor.
@@ -261,7 +261,7 @@
       tip: "#2e515d"
     }
   });
-  const chromaticButton = (key, label, fn, attrs = {}) => {
+  const chromaticButton = (/** @type {string} */ key, /** @type {string} */ label, fn, attrs = {}) => {
     const asset = CHROMATIC_EDIT_ASSETS[key];
     if (!asset) return button(label, fn, attrs);
     const control = button(label, fn, {
@@ -324,12 +324,12 @@
       '<svg aria-hidden="true" class="xwe-send-svg" viewBox="0 0 28 24" fill="none" stroke-linecap="round" focusable="false"><defs><linearGradient id="xwe-send-carrier-grad" x1="0" y1="0" x2="1" y2="0"><stop offset="0%" stop-color="#ef4444"/><stop offset="52%" stop-color="#fb923c"/><stop offset="100%" stop-color="#fde047"/></linearGradient></defs><path d="M3 18.5C9.5 18.5 11.5 13 17.5 13S23 16 25.5 15.5" stroke="url(#xwe-send-carrier-grad)" stroke-width="2.65"/><path d="M3 13.2C9.5 13.2 11.5 8.2 17.5 8.2S23 10.8 25.5 10.3" stroke="#2dd4bf" stroke-width="1.85" opacity=".9"/><path d="M3 8.2C9.5 8.2 11.5 4.2 17.5 4.2S23 6.2 25.5 5.8" stroke="#5eead4" stroke-width="1.4" opacity=".6"/></svg>'
   });
   /* icon-only button: the label lives in aria-label / title */
-  const iconButton = (iconKey, onClick, attrs) => {
+  const iconButton = (/** @type {string} */ iconKey, onClick, attrs) => {
     const el = button("", onClick, attrs);
     el.innerHTML = WAVE_UI_ICONS[iconKey] || "";
     return el;
   };
-  const setIconButtonContent = (el, iconKey, label, iconAfter = false) => {
+  const setIconButtonContent = (/** @type {HTMLButtonElement} */ el, /** @type {string} */ iconKey, /** @type {string} */ label, iconAfter = false) => {
     if (!el) return;
     const icon = $("span", { class: "xwe-btn-icon", "aria-hidden": "true" });
     icon.innerHTML = WAVE_UI_ICONS[iconKey] || "";
@@ -343,8 +343,8 @@
 
   const core = /** @type {() => import('../ts/wave/wave').WaveCoreApi} */ (() => root.__XenWaveCoreW01),
     dsp = /** @type {() => import('../ts/wave/wave').WaveDspApi} */ (() => root.__XenWaveDSPW01);
-  const clamp = (x, a, b) => Math.max(a, Math.min(b, x)),
-    fmt = (v, n = 3) => Number(v || 0).toFixed(n);
+  const /** @param {number} a @param {number} b */ clamp = (x, a, b) => Math.max(a, Math.min(b, x)),
+    fmt = (/** @type {number} */ v, n = 3) => Number(v || 0).toFixed(n);
   function channels(asset) {
     return asset?.channelCount > 1 && asset.leftSamples?.length && asset.rightSamples?.length
       ? [asset.leftSamples, asset.rightSamples]
@@ -395,7 +395,7 @@
     }
     return mips;
   }
-  function queryExactPeak(samples, mip, a, b, /** @type {Float32Array} */ out, idx) {
+  function queryExactPeak(samples, mip, /** @type {number} */ a, /** @type {number} */ b, /** @type {Float32Array} */ out, /** @type {number} */ idx) {
     let lo = Infinity,
       hi = -Infinity;
     const span = b - a;
@@ -406,14 +406,14 @@
         if (y > hi) hi = y;
       }
     } else {
-      const scanRaw = (s, e) => {
+      const scanRaw = (/** @type {number} */ s, /** @type {number} */ e) => {
         for (let i = s; i < e; i++) {
           const y = samples[i] || 0;
           if (y < lo) lo = y;
           if (y > hi) hi = y;
         }
       };
-      const scanL0 = (b0, b1) => {
+      const scanL0 = (/** @type {number} */ b0, /** @type {number} */ b1) => {
         const l0 = mip.l0;
         for (let k = b0; k < b1; k++) {
           const v0 = l0[k * 2],
@@ -447,7 +447,7 @@
     out[idx] = lo === Infinity ? 0 : lo;
     out[idx + 1] = hi === -Infinity ? 0 : hi;
   }
-  function peaks(asset, range, width) {
+  function peaks(asset, range, /** @type {number} */ width) {
     let cache = peakCache.get(asset);
     if (!cache) {
       cache = new Map();
@@ -543,7 +543,7 @@
   function waveProfile() {
     return spectralApi()?.WAVE_PROFILES?.[viewPrefs.wave] || CLASSIC_WAVE;
   }
-  function drawStereo(/** @type {CanvasRenderingContext2D} */ ctx, asset, range, width, height, gain = 1, /** @type {any} */ owner = null) {
+  function drawStereo(/** @type {CanvasRenderingContext2D} */ ctx, asset, range, /** @type {number} */ width, /** @type {number} */ height, gain = 1, /** @type {any} */ owner = null) {
     if (!asset) return false;
     const editor = canvasOwners.get(ctx.canvas);
     asset =
@@ -678,7 +678,7 @@
         ]);
   }
   /* MTW-03: an interval typed the XenSonar way: a frequency ratio (3/2, 7:4, 1.5x) or cents (50, -1200, "386.3 ct"). A plain number is cents for pitch and a factor for length. */
-  function parseInterval(text, kind) {
+  function parseInterval(text, /** @type {string} */ kind) {
     const t = String(text ?? "")
       .trim()
       .toLowerCase()
@@ -990,7 +990,7 @@
           return;
         const mod = e.ctrlKey || e.metaKey,
           k = String(e.key).toLowerCase();
-        let type = null;
+        let /** @type {string | null} */ type = null;
         if (!mod && ["Delete", "Backspace"].includes(e.key)) type = "delete";
         else if (mod && !e.shiftKey && !e.altKey && k === "x") type = "cut";
         else if (mod && !e.shiftKey && !e.altKey && k === "c") type = "copy";
@@ -1202,7 +1202,7 @@
       }
     }
 
-    setFxFocus(target) {
+    setFxFocus(/** @type {string} */ target) {
       if (target !== "morph" && target !== "scratch") return;
       this.fxFocus = target;
       if (viewPrefs.fxFocus !== target) {
@@ -1281,7 +1281,7 @@
       this.lastResult = null;
       if (this.activeWorkspace === "scratch") this.scratchStampMeta = snapshot.stampMeta || null;
     }
-    changeWorkspace(which) {
+    /** @param {string} which */ changeWorkspace(which) {
       if (which === this.activeWorkspace) {
         this.drawScratchpad();
         return true;
@@ -1506,7 +1506,7 @@
       await this.runEdit("replace");
       return true;
     }
-    scratchAction(type) {
+    scratchAction(/** @type {string} */ type) {
       if (this.activeWorkspace !== "scratch" && !this.changeWorkspace("scratch")) return;
       return this.runEdit(type);
     }
@@ -1642,7 +1642,7 @@
         (this.scratchInfo.textContent = `${(d.frames / d.sampleRate).toFixed(3)} s · ${d.channels.length === 2 ? "Stereo" : "Mono"} · ${d.frames} frames`);
       if (resized) this.paint?.requestDraw?.();
     }
-    onScratchPointerMove(event) {
+    onScratchPointerMove(/** @type {PointerEvent} */ event) {
       if (this.activeWorkspace !== "scratch" || !this.doc) {
         this.scratchCanvas.style.cursor = "pointer";
         return;
@@ -1691,7 +1691,7 @@
         id = event.pointerId;
       this.invalidate();
       // Keep selection state synchronous. refresh() already paints the entire scratch canvas.
-      let frame = null;
+      let /** @type {number | null} */ frame = null;
       const redraw = () => {
         frame = null;
         this.refresh(false);
@@ -1721,7 +1721,7 @@
         root.removeEventListener("pointercancel", cancel, true);
         root.removeEventListener("blur", cancel, true);
       };
-      const finish = (e) => {
+      const finish = (/** @type {PointerEvent} */ e) => {
         if (e?.pointerId != null && e.pointerId !== id) return;
         move(e);
         clear();
@@ -1741,7 +1741,7 @@
       root.addEventListener("pointercancel", cancel, true);
       root.addEventListener("blur", cancel, true);
     }
-    setChannel(channel, preserveMask = false) {
+    setChannel(/** @type {string} */ channel, preserveMask = false) {
       if (this.doc?.channels.length < 2 && channel !== "all") return;
       if (channel !== this.channel) {
         this.lastResult = null;
@@ -1780,7 +1780,7 @@
       if (this.goldenInsertEdgeEl && this.goldenInsertEdgeEl.style.display !== "none")
         this.goldenInsertEdgeEl.style.display = "none";
     }
-    syncGoldenInsertEdge(visible, ratio, topRatio, heightRatio, blocked = false) {
+    syncGoldenInsertEdge(/** @type {boolean} */ visible, /** @type {number} */ ratio, /** @type {number} */ topRatio, /** @type {number} */ heightRatio, blocked = false) {
       const canvas = this.options.detailCanvas;
       if (
         !visible ||
@@ -1832,7 +1832,7 @@
         this.drawScratchpad();
       }, 50);
     }
-    setViewMode(mode) {
+    setViewMode(/** @type {string} */ mode) {
       if (mode !== "wave" && mode !== "spectral") return;
       viewPrefs.mode = mode;
       applyViewPrefs();
@@ -1900,7 +1900,7 @@
       )
         this.hideGoldenInsertEdge();
     }
-    setGoldenMoveMode(mode) {
+    setGoldenMoveMode(/** @type {string} */ mode) {
       if (!["mix", "insert-left", "insert-right"].includes(mode)) return;
       this.goldenMoveMode = mode;
       if (viewPrefs.goldenMoveMode !== mode) {
@@ -1967,7 +1967,7 @@
       this.options.onViewChange?.();
     }
     /* GOLDEN-FX-01: Insert = block jumps into the torn-open gap, pushes the rest aside and is welded in; Mix Paste = block glows, hovers and is baked in additively. Purely visual. */
-    playGoldenFx(mode, sourceRange, destination, channel, targetChannel) {
+    playGoldenFx(/** @type {string} */ mode, sourceRange, /** @type {number} */ destination, /** @type {string} */ channel, /** @type {string} */ targetChannel) {
       const fx = root.__XenWaveGoldenFx,
         snapshot = this.goldenSnapshot,
         view = this.goldenSnapshotView;
@@ -1976,7 +1976,7 @@
       if (!fx || !snapshot || !view || !this.doc || !this.overlay) return false;
       const sr = this.doc.sampleRate,
         stereo = this.doc.channels.length === 2;
-      const lane = (c) =>
+      const lane = (/** @type {string} */ c) =>
         !stereo || c === "all"
           ? { top: 0, bottom: 1 }
           : c === "R"
@@ -2002,8 +2002,8 @@
     }
     async applyGoldenMove(
       sourceRange,
-      destination,
-      channel,
+      /** @type {number} */ destination,
+      /** @type {string} */ channel,
       targetChannel = channel,
       mode = this.goldenMoveMode
     ) {
@@ -2168,7 +2168,7 @@
       }; /* UNDO-MASK-01: push lazily when the mask actually changes (never on a bare Taktometer click-to-play) */
       if (golden) ensureMaskUndo();
       /* BAR-METER-LIVE: the Taktometer (and the donor selection) follow the mask WHILE it is dragged, once per frame, as in the import view; before, they jumped at release. A Golden Move keeps its own commit at release. */
-      let liveFrame = null,
+      let /** @type {number | null} */ liveFrame = null,
         lastCountKey;
       /* SNAP-ALL-01: the purple mask snaps here exactly as in the closed (import) view: the host's snapMask (Bar / Beat / Segment / Off of the
      song-parts strip, Taktometer count) is the one owner. */
@@ -2197,8 +2197,8 @@
         startSec: snapDrag.mode === "new" ? gesture.start / rate : snapDrag.originalMask.startSec,
         durationSec: snapDrag.mode === "new" ? 0 : snapDrag.originalMask.durationSec
       });
-      const hostSel = (frame) => {
-        let r = null;
+      const hostSel = (/** @type {number} */ frame) => {
+        let /** @type {import('../ts/wave/editorAndPaint').SecondsRange | null} */ r = null;
         try {
           r = /** @type {NonNullable<typeof rangeHook>} */ (rangeHook)(frame / rate, snapDrag);
         } catch (error) {
@@ -2209,11 +2209,11 @@
           e0 = clamp(Math.round((r.startSec + r.durationSec) * rate), 0, this.doc.frames);
         return e0 > s0 ? [s0, e0] : null;
       };
-      const snapSel = (a, b) => {
+      const snapSel = (/** @type {number} */ a, /** @type {number} */ b) => {
         const lo = Math.min(a, b),
           hi = Math.max(a, b);
         if (!snapHook || hi <= lo) return [lo, hi];
-        let r = null;
+        let /** @type {import('../ts/wave/editorAndPaint').SecondsRange | null} */ r = null;
         try {
           r = snapHook({ startSec: lo / rate, durationSec: (hi - lo) / rate }, snapDrag);
         } catch (error) {

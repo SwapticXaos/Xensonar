@@ -170,7 +170,7 @@ function zGe(e, t) {
     paramsPatch: n?.paramsPatch ?? {}
   };
 }
-function jGe(e) {
+function jGe(/** @type {import('../ts/runtime/carrierBodyProfiles').SynthLabState | null} */ e) {
   const t = e;
   return { presetId: t?.presetId ?? null, paramsPatch: t?.paramsPatch ?? {} };
 }
@@ -603,10 +603,10 @@ function __F341BaseHearing({
     [te, X] = P.useState(5),
     [Q, ne] = P.useState(1.4),
     [ee, ie] = P.useState(3),
-    [de, oe] = P.useState(null),
+    [de, oe] = P.useState(/** @type {string | null} */ (null)),
     [__diagOpen, __setDiagOpen] = P.useState(!1),
-    ue = (se) => oe((xe) => (xe === se ? null : se)),
-    __applyIvTxt = (raw) => {
+    ue = (/** @type {string} */ se) => oe((xe) => (xe === se ? null : se)),
+    __applyIvTxt = (/** @type {string} */ raw) => {
       __setIvTxt(raw);
       const t = String(raw ?? "")
           .trim()
@@ -649,7 +649,7 @@ function __F341BaseHearing({
       { id: "phosphor", label: "💚 Phosphor" },
       { id: "rainbow", label: "🌈 Rainbow" }
     ],
-    ce = (se, xe) => {
+    ce = (/** @type {string} */ se, /** @type {number} */ xe) => {
       (j({ [se]: xe }), xt.invalidateBuffer());
     },
     ge = (se) => {

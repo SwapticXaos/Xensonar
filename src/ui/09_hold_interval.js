@@ -25,7 +25,7 @@ const __XenHoldInterval = (() => {
     snap = { cents, active, held };
     for (const fn of listeners) fn();
   };
-  const ratio = c => Math.pow(2, c / 1200);
+  const ratio = (/** @type {number} */ c) => Math.pow(2, c / 1200);
   return Object.freeze({
     DEFAULT,
     snapshot: () => snap,
@@ -38,7 +38,7 @@ const __XenHoldInterval = (() => {
     clear: () => { held = false; emit(); },
     /* right-click (Interval mode): card 0 ↔ 1 */
     toggle: () => { active = active ? 0 : 1; emit(); return active; },
-    setActive: i => { const v = i === 1 ? 1 : 0; if (v !== active) { active = v; emit(); } },
+    setActive: (/** @type {number} */ i) => { const v = i === 1 ? 1 : 0; if (v !== active) { active = v; emit(); } },
     active: () => active,
     /* factor while the hold is on */
     factor: () => ratio(cents[active]),
@@ -61,7 +61,7 @@ function __xenRightClickAction(/** @type {Xen.LiveParams} */ params) {
   return a === 'echo' || a === 'interval' ? a : 'root';
 }
 
-function __xenCentsLabel(c) {
+function __xenCentsLabel(/** @type {number} */ c) {
   if (!c) return 'unison';
   const abs = Math.abs(c);
   const names = { 1200: 'octave', 700: 'fifth', 702: 'fifth (3/2)', 500: 'fourth', 498: 'fourth (4/3)', 400: 'major third', 386: 'major third (5/4)', 300: 'minor third', 316: 'minor third (6/5)' };

@@ -95,7 +95,7 @@ function xenHoldClockTime(old,config,rate,now,first){
  */
 function xenHoldStepFrame(c,i){const m=Math.max(i===0?0:-.45,c.slotMicrotiming?.[i%c.pattern.length]??0),w=c.warp;
   if(!w)return Math.round(c.start+(i+m)*c.interval);
-  const S=w.segs,r=w.rate;let j,s;
+  const S=w.segs,r=w.rate;let /** @type {number} */ j,/** @type {import('../ts/live/holdGesture').TempoSegment} */ s;
   if(w.s0!==c.start){const t=c.start/r;let b=t*w.base/60;for(j=S.length-1;j>=0;j--){s=S[j];if(t>=s.t0){b=t<s.t1?(s.k===0?s.b0+(t-s.t0)*s.f/60:s.b0+s.f/s.k*(Math.exp(s.k*(t-s.t0)/60)-1)):s.b1+(t-s.t1)*s.to/60;break}}w.s0=c.start;w.sb=b}
   const beat=/** @type {number} */ (w.sb)+(i+m)*c.interval/r*w.key/60;let t=beat*60/w.base;
   for(j=S.length-1;j>=0;j--){s=S[j];if(beat>=s.b0){t=beat<s.b1?(s.k===0?s.t0+(beat-s.b0)*60/s.f:s.t0+60/s.k*Math.log((s.f+s.k*(beat-s.b0))/s.f)):s.t1+(beat-s.b1)*60/s.to;break}}

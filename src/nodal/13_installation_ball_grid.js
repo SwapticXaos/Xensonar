@@ -124,7 +124,7 @@ const __NodalBallPaint=(()=>{
   const pressure=Math.max(0,Math.min(1,probe?.ball?.voidPressure??0));
   let targetHue=vis?.primaryHue??225;
   if(probe?.nodeConfigs?.length){
-   let bestD=1e9,bestPreset=null;
+   let bestD=1e9,/** @type {import('../ts/runtime/room3TopologyEngine').EffectPresetId | null} */ bestPreset=null;
    for(let i=0;i<probe.nodeConfigs.length;i++){
     const nc=probe.nodeConfigs[i],d=Math.hypot(nc.x-ball.x,nc.y-ball.y);
     if(d<bestD){bestD=d;bestPreset=nc.config?.presetId;}

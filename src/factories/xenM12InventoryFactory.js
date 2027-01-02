@@ -38,7 +38,7 @@ function __xenM12InventoryFactory(storage){
   const refs=new Map(),uses=new Map(),counts={grid:0,material:0,rootFollow:0,drum:0,bass:0};
   const sessionIDs=new Set(),issues=[];
   const opaque=[];
-  function row(label,sourceId,items,other){
+  function row(/** @type {string} */ label,/** @type {string} */ sourceId,items,other){
    if(!Array.isArray(items))throw Error('Malformed session items: '+sourceId);
    if(other?.roomSettings!=null)opaque.push({sessionId:sourceId,field:'roomSettings',reason:'Nested resource references are not enumerated by M12.'});
    if(other?.legacyOrigin!=null)opaque.push({sessionId:sourceId,field:'legacyOrigin',reason:'Legacy origin may depend on external libraries.'});

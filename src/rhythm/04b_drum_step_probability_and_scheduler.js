@@ -359,8 +359,8 @@ function __xenBassV2Native(ctx, plan, dest, send, audition) {
   last.connect(out);
   out.connect(dest);
   if (send) out.connect(send);
-  let fmSource = null,
-    fmGain = null;
+  let /** @type {OscillatorNode | null} */ fmSource = null,
+    /** @type {GainNode | null} */ fmGain = null;
   if (/** @type {number} */ (plan.fm) > 0 && plan.fmOsc) {
     fmSource = own(ctx.createOscillator());
     sources.push(fmSource);
@@ -625,7 +625,7 @@ const /** Saturation curves by drive. @type {{ get(drive: number): Float32Array 
           mix = own(ctx.createGain()),
           filter = own(ctx.createBiquadFilter()),
           output = own(ctx.createGain());
-        let shaper = null;
+        let /** @type {WaveShaperNode | null} */ shaper = null;
         if (classic || grit > 0.001) {
           shaper = own(ctx.createWaveShaper());
           shaper.curve = NPe.get(grit);
@@ -915,7 +915,7 @@ function __xenLiveTempoTick(/** @type {Xen.Props<'nexusRefs'>} */ e, /** @type {
   const ctx = e.audioCtx,
     now = ctx.currentTime,
     bpm = lt.bpmAt(now),
-    stepAt = (n) => lt.timeAt(n / 4);
+    stepAt = (/** @type {number} */ n) => lt.timeAt(n / 4);
   const a = XPe({
       audioCtx: ctx,
       nexusActive: !0,

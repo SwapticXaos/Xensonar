@@ -36,7 +36,7 @@ const __XenInstallationHum = (() => {
       subs.add(fn);
       return () => subs.delete(fn);
     },
-    set(value) {
+    /** @param {boolean} value */ set(value) {
       value = !!value;
       if (value === muted) return;
       muted = value;
@@ -308,7 +308,7 @@ function REe() {
       resetResonanceActionHolds: ks
     } = tPe({ room: e, nexusActive: Gr }),
     yl = 18,
-    Sl = (ct, _t = "auto") => {
+    Sl = (/** @type {number} */ ct, _t = "auto") => {
       KCe(ct, yn, Yt, ir, _t);
     },
     Dh = (ct) => {
@@ -323,7 +323,7 @@ function REe() {
       });
     },
     Ps = (ct, _t, Lt = "mouse") => XCe(ct, _t, Sn, na, vr, ir, Lt),
-    xm = (ct, _t = Tt.current) => YCe(ct, _t, ir, lZ),
+    xm = (/** @type {number} */ ct, _t = Tt.current) => YCe(ct, _t, ir, lZ),
     __xenP7389FastRootReconnect = (cursorY) => {
       // Read the current ball pitch without a redundant pointer/cursor commit.
       // This synchronous ref update is the same input consumed by RFL/Bass/Drone.
@@ -369,7 +369,7 @@ function REe() {
       }
       return Lt;
     },
-    Nh = (ct, silent) =>
+    Nh = (/** @type {number} */ ct, silent) =>
       r1e({
         params: Tt.current,
         direction: ct,
@@ -487,7 +487,7 @@ function REe() {
         ct)
       );
     },
-    kc = (ct, _t, traceId) =>
+    kc = (ct, /** @type {import('../../ts/runtime/voiceAdmission').VoiceAdmissionSource} */ _t, traceId) =>
       ct.state === "running" &&
       Mh.tryStart(_t, ct.currentTime, eo.current.length, hl.current.canAdmitVoice(_t), traceId),
     zo = (ct, _t = !1, Lt) => {
@@ -609,7 +609,7 @@ function REe() {
       }
       tAe(Es(), ct, _t, Lt);
     },
-    _h = (ct, _t = !1, Lt) => {
+    _h = (/** @type {number} */ ct, _t = !1, Lt) => {
       const __performanceKeyboard =
         Lt?.keyboardGestureSource === "keyboard-direct" ||
         Lt?.keyboardGestureSource === "keyboard-glissando" ||
@@ -1089,7 +1089,7 @@ function REe() {
       });
     };
     // Diagnostic snapshots must not wake while the Live Room is used as an instrument.
-    let timer = null;
+    let /** @type {number | null} */ timer = null;
     const syncCapture = () => {
       if (__XenSoundTrace.enabled) {
         if (timer === null) {
@@ -1366,7 +1366,7 @@ function REe() {
       }
     },
     __xenLegacyMyzelPowerSync = (xn.current.__xenLegacyMyzelWanted = xe && Ze !== "installation"),
-    zm = (ct) => {
+    zm = (/** @type {AudioContext} */ ct) => {
       const _t = _m.nexusRefs.current;
       if (!_t.__xenLegacyMyzelWanted) return null;
       if (_t.myzelMasterGain) return _t.myzelMasterGain;
@@ -1949,7 +1949,7 @@ function REe() {
       !window.__XenBoot.state().ready &&
       (!i || i.state !== "running")
     );
-    const __xenChoose = (lane, id) => __XenNodalSurfaces.select(lane, id).catch(() => {});
+    const __xenChoose = (/** @type {string} */ lane, id) => __XenNodalSurfaces.select(lane, id).catch(() => {});
     let __xenColdCancel = null;
     if (__xenColdStartup) {
       __xenColdCancel = window.__XenBoot.scheduleCold(

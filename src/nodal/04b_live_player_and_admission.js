@@ -942,7 +942,7 @@ function createNodalLiveRuntime({model, kernelFactory}) {
             plan:prepared.plan,frequency,options:{frequency,velocity,gain,durationSec:duration,seed:options.seed}};
         }
       }
-      let g3Token=null;
+      let /** @type {number | null} */ g3Token=null;
       if(g3Requested){
         // Allocate bounded buffers on the main thread and transfer before note-on.
         // Worklet does not allocate these in the render callback.

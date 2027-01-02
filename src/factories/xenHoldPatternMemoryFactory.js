@@ -4,13 +4,13 @@
 function __xenHoldPatternMemoryFactory(){
 'use strict';
 const DB='xensonar-thunder-hold-patterns-v1', STORE='patterns', SCHEMA=1;
-let opening=null;
+let /** @type {Promise<IDBDatabase> | null} */ opening=null;
 const copy=v=>JSON.parse(JSON.stringify(v));
-const fail=s=>{throw Error('Hold Pattern Memory: '+s)};
+const fail=(/** @type {string} */ s)=>{throw Error('Hold Pattern Memory: '+s)};
 const id=()=>globalThis.crypto?.randomUUID?.()||'hpm-'+Date.now().toString(36)+'-'+Math.random().toString(36).slice(2);
 const stamp=()=>new Date().toISOString();
 const nameOf=n=>{if(typeof n!=='string')fail('Name must be text');const v=n.trim();if(!v||v.length>80)fail('Name must have 1–80 characters');return v};
-const normalizedName=n=>n.normalize('NFKC').toLocaleLowerCase();
+const normalizedName=(/** @type {string} */ n)=>n.normalize('NFKC').toLocaleLowerCase();
 /* Pattern-only provenance, not a playable/grid-restoring snapshot. The future HPP
    owns a self-contained, restorable native-grid definition. */
 function tuningOrigin(raw){
@@ -58,7 +58,7 @@ function open(){
  return opening;
 }
 /* All reads and writes run in one IndexedDB transaction. A stale revision aborts. */
-async function run(mode,operation){const db=await open();return new Promise((resolve,reject)=>{
+async function run(/** @type {IDBTransactionMode} */ mode,operation){const db=await open();return new Promise((resolve,reject)=>{
  let tx,result,error=null,finished=false;
  try{
   tx=db.transaction(STORE,mode);const store=tx.objectStore(STORE),r=store.getAll();
@@ -73,7 +73,7 @@ async function run(mode,operation){const db=await open();return new Promise((res
  }catch(e){if(tx&&!finished){try{tx.abort()}catch{reject(e)}}else reject(e)}
 })}
 const find=(rows,patternId)=>{const row=rows.find(p=>p.id===patternId);if(!row)fail('Pattern no longer exists');return row};
-const unique=(rows,sourceLane,name,exceptId)=>{const key=normalizedName(name);if(rows.some(r=>r.sourceLane===sourceLane&&r.id!==exceptId&&normalizedName(r.name)===key))fail('A pattern with that name already exists in this lane')};
+const unique=(rows,sourceLane,/** @type {string} */ name,exceptId)=>{const key=normalizedName(name);if(rows.some(r=>r.sourceLane===sourceLane&&r.id!==exceptId&&normalizedName(r.name)===key))fail('A pattern with that name already exists in this lane')};
 const revision=(row,expected)=>{if(expected!==undefined&&row.revision!==expected)fail('Pattern changed in another tab; reload the library')};
 const sorted=rows=>rows.slice().sort((a,b)=>a.sourceLane.localeCompare(b.sourceLane)||a.name.localeCompare(b.name)||a.id.localeCompare(b.id));
 async function list(){return run('readonly',rows=>sorted(rows))}
@@ -86,7 +86,7 @@ async function rename(patternId,newName,expectedRevision){const clean=nameOf(new
  if(row.name===clean)return row;const next={...row,name:clean,revision:row.revision+1,updatedAt:stamp()};store.put(next);return next;
 })}
 async function duplicate(patternId,expectedRevision){return run('readwrite',(rows,store)=>{
- const row=find(rows,patternId);revision(row,expectedRevision);let n=1,clean;
+ const row=find(rows,patternId);revision(row,expectedRevision);let n=1,/** @type {string} */ clean;
  do{const suffix=n===1?' copy':' copy '+n;clean=row.name.slice(0,80-suffix.length).trimEnd()+suffix;n++;if(n>10000)fail('No free copy name')}while(rows.some(r=>r.sourceLane===row.sourceLane&&normalizedName(r.name)===normalizedName(clean)));
  unique(rows,row.sourceLane,clean);
  const at=stamp(),next={...copy(row),id:id(),revision:1,name:clean,createdAt:at,updatedAt:at};store.add(next);return next;
@@ -99,7 +99,7 @@ async function remove(patternId,expectedRevision){return run('readwrite',(rows,s
    24 = sextuplets / triplet figures), so "Slots" in the Hold panel means exactly what it always meant, and every card carries its own pitch (right-click as usual).
    Pitches are cents above the held key (the same in every Grid; major / minor are unambiguous); a Hold pattern spans at most ±1200 ¢.
    Rows are generated, never stored: they can be loaded (then Slots / Bars / every card stay editable), never renamed, duplicated or deleted. Factory plans refer to them by name. */
-const J=(a,b)=>1200*Math.log2(a/b),R3=n=>Math.round(n*1000)/1000;
+const J=(/** @type {number} */ a,/** @type {number} */ b)=>1200*Math.log2(a/b),R3=(/** @type {number} */ n)=>Math.round(n*1000)/1000;
 const JM3=R3(J(5,4)),Jm3=R3(J(6,5)),J5=R3(J(3,2)),H7=R3(J(7,4)),S3=R3(J(7,6));
 const T32=32,SEXT=24;
 const FACTORY=[
@@ -130,7 +130,7 @@ const FACTORY=[
 ];
 function factory(lane){
  const sourceLane=lane==='enter'?'enter':'keyboard';
- return FACTORY.map((/** @type {any} */ [name,figure,slots,o],i)=>{const n=figure.length,mute0=o?.mute?o.mute.split('').map(Number):figure.map(()=>1),at=k=>k%n;
+ return FACTORY.map((/** @type {any} */ [name,figure,slots,o],i)=>{const n=figure.length,mute0=o?.mute?o.mute.split('').map(Number):figure.map(()=>1),at=(/** @type {number} */ k)=>k%n;
   const cents=Array.from({length:slots},(_,k)=>figure[at(k)]),mute=Array.from({length:slots},(_,k)=>mute0[at(k)]);
   return {schemaVersion:SCHEMA,id:'factory:'+i,factory:true,revision:0,name,sourceLane,slots,referenceBars:1,muteSteps:mute,pitchCents:cents,
    slotVolumes:cents.map((_,k)=>at(k)===0?1:.86),microtiming:cents.map(()=>0),tuningOrigin:null}});

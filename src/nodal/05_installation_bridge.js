@@ -99,7 +99,7 @@ function createNodalInstallationBackend({model, dsp, library, live}) {
       const sampleRate = context.sampleRate;
       const renderOptions = {frequency, velocity: note.velocity ?? .8, gain: note.gain ?? .7,
         durationSec: note.durationSec ?? instrument.articulation.durationSec, seed: note.seed ?? instrument.seed};
-      let pcm;
+      let /** @type {import('../ts/nodal/installation').RenderedPreview | import('../ts/nodal/preparation').RenderedNote | Float32Array} */ pcm;
       try { pcm = await renderPreview(plan, renderOptions, sampleRate, revision); }
       catch (error) {
         if (revision !== generation) throw error;

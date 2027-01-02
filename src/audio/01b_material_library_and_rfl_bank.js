@@ -1436,7 +1436,7 @@ function h3(e, t, n, r) {
    with Nodal IDs. There is no Nodal synth-event player in Root Follow. If its independent
    WAV snapshot still exists, play that WAV without changing the persisted old recipe.
    Do not apply this to ordinary synth loops or to an entry with missing audio. */
-function __mlRflLegacyNodalFallback(entry, /** @type {import('../ts/runtime/rflBankAndMaterialSelection').RootFollowEntryConfig} */ config) {
+function __mlRflLegacyNodalFallback(/** @type {Xen.MaterialEntry} */ entry, /** @type {import('../ts/runtime/rflBankAndMaterialSelection').RootFollowEntryConfig} */ config) {
   return __XenTs_rflBankAndMaterialSelection.resolveLegacyNodalRflFallback(
     entry,
     config,

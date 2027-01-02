@@ -1,5 +1,5 @@
 // Pure shared math; tuning and clamp belong to the selected renderer.
-function __forgeGestaltToolsFactory(TAU,TUNING,clamp){function assertMaterialContract(carrier, model) {
+function __forgeGestaltToolsFactory(/** @type {number} */ TAU,TUNING,clamp){function assertMaterialContract(carrier, model) {
     if (
       !carrier ||
       !Array.isArray(carrier.bands) ||
@@ -39,7 +39,7 @@ function __forgeGestaltToolsFactory(TAU,TUNING,clamp){function assertMaterialCon
     return model;
   }
 function fft(/** @type {Float64Array} */ re, /** @type {Float64Array} */ im, inverse = false) { return globalThis.__XenFFT.fft(re, im, inverse); }
-function curve(/** @type {Float64Array} */ values, x, fallback = 0) {
+function curve(/** @type {Float64Array} */ values, /** @type {number} */ x, fallback = 0) {
     if (!values?.length) return fallback;
     const pos = clamp(x, 0, values.length - 1),
       a = Math.floor(pos),
@@ -49,7 +49,7 @@ function curve(/** @type {Float64Array} */ values, x, fallback = 0) {
       (values[Math.min(values.length - 1, a + 1)] ?? fallback) * f
     );
   }
-function nodeAt(model, position, run) {
+function nodeAt(model, /** @type {number} */ position, run) {
     const nodes = model.atlas?.nodes ?? [],
       hop = model.atlas?.hop ?? model.levelHop ?? 1;
     const index = clamp(Math.round(position / hop), 0, nodes.length - 1),
@@ -79,14 +79,14 @@ function nodeAt(model, position, run) {
         }
       : n;
   }
-function read(model, run, position) {
+function read(model, run, /** @type {number} */ position) {
     if (position < run.sourceStart || position > run.sourceEnd) return 0;
     const a = Math.floor(position),
       b = Math.min(run.sourceEnd, a + 1),
       f = position - a;
     return model.samples[a] * (1 - f) + model.samples[b] * f;
   }
-function makeSincKernel(step) {
+function makeSincKernel(/** @type {number} */ step) {
     if (step <= 1.02) return null;
     const cutoff = 1 / step,
       radius = Math.min(64, Math.ceil(8 * step));
@@ -112,7 +112,7 @@ function makeSincKernel(step) {
     }
     return { table, radius, taps, phases };
   }
-function resample(model, run, position, kernel) {
+function resample(model, run, /** @type {number} */ position, kernel) {
     if (!kernel) return read(model, run, position);
     const mid = Math.floor(position),
       f = (position - mid) * kernel.phases;

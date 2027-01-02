@@ -686,7 +686,7 @@ function zV(e) {
     warnings: Jge(e.warnings ?? [])
   };
 }
-function jV(e) {
+function jV(/** @type {import('../ts/live/importReport').ImportReport} */ e) {
   if (!vt(e)) return null;
   const t = e.mode === "replace" || e.mode === "differential" ? e.mode : "merge",
     n = /** @type {any} */ (zV({
@@ -742,7 +742,7 @@ function jV(e) {
     n
   );
 }
-function Zge(e) {
+function Zge(/** @type {import('../ts/live/importReport').ImportReport} */ e) {
   const t = jV(e) ?? e;
   try {
     window.localStorage.setItem(DI, JSON.stringify(t));
@@ -755,7 +755,7 @@ function Zge(e) {
   } catch {}
 }
 
-function Hs(e, /** @type {import('../ts/live/importReport').ImportCount} */ t) {
+function Hs(/** @type {string} */ e, /** @type {import('../ts/live/importReport').ImportCount} */ t) {
   if (!t.present) return `${e}: —`;
   const n = [`${e}: ${t.imported}/${t.incoming}`];
   return (
@@ -793,7 +793,7 @@ function GV(/** @type {import('../ts/live/importReport').ImportReport} */ e) {
 
 /** The quiet compressor chain under the RFL bus that all main-thread and worklet material goes through. One per AudioContext. */
 class RflBed {
-  constructor(/** @type {BaseAudioContext} */ ctx, bus) {
+  constructor(/** @type {BaseAudioContext} */ ctx, /** @type {import('../ts/live/rootFollowLoop').RootFollowBus} */ bus) {
     this.ctx = ctx;
     this.level = null;
     this.input = ctx.createGain();
@@ -828,7 +828,7 @@ class RflBed {
 }
 /** Beds that are in use. __f49StopRFL takes them out and releases them after the fade. */
 const rflBeds = new Map();
-function rflBedFor(ctx, bus) {
+function rflBedFor(/** @type {AudioContext} */ ctx, /** @type {import('../ts/live/rootFollowLoop').RootFollowBus} */ bus) {
   let bed = rflBeds.get(ctx);
   if (!bed) rflBeds.set(ctx, (bed = new RflBed(ctx, bus)));
   return bed;
@@ -899,7 +899,7 @@ function bbe(e) {
     } = y,
     I = k - R,
     E = Math.max(0, e.nextGrainIndex ?? 0, Math.ceil((a - n - 1e-7) / w)),
-    F = (B, O, T, _) =>
+    F = (/** @type {number} */ B, /** @type {number} */ O, /** @type {number} */ T, /** @type {number} */ _) =>
       KF({ buffer: t, requestedSec: B, minSec: O, maxSec: T, searchRadiusSec: _ }),
     L = [];
   for (let B = E; L.length < v + 1; B++) {
@@ -1132,7 +1132,7 @@ function Abe() {
     activeSynthVoicesRef: o
   };
 } // F3.56.49 WORK: RFL owns its retiring graph; a new gate never reuses the old bus.
-function __f49HoldParam(/** @type {AudioParam} */ param, time) {
+function __f49HoldParam(/** @type {AudioParam} */ param, /** @type {number} */ time) {
   /* RFL-SOFT: cancelAndHoldAtTime(ctx.currentTime) used to be called here. currentTime is BEHIND the audio thread's render position, so a running ramp was rewound by that difference: an audible
     gain step, measured as the click that appears exactly when the Root-Follow gate closes (8-10 clicks in 16 exits; none with this value-based hold; PCM measurement in docs/RFL_MESSUNG_2026-11-13.md).
     Reading the current value and holding it from `time` has no rewind (and is what Firefox, without cancelAndHoldAtTime, always did). */
@@ -1155,7 +1155,7 @@ function __f49SetRFLVolume(refs, ctx, value) {
 }
 // Root Follow: start the gate attack at the FIRST scheduled sound, not at graph construction.
 // All subsequent slice/window scheduling and the independently retiring graph stay unchanged.
-function __f49ArmRFLBoundaryAttack(refs, ctx, firstWindowStartSec) {
+function __f49ArmRFLBoundaryAttack(/** @type {import('../ts/live/rootFollowLoop').RootFollowRefs} */ refs, ctx, /** @type {number} */ firstWindowStartSec) {
   const bus = refs.gainRef.current;
   if (!bus || !bus.__f49BoundaryPending || bus.context !== ctx || ctx.state === "closed")
     return false;
@@ -1180,7 +1180,7 @@ function __xenRflStopFadeSec() {
 function __xenRflFadeParallel() {
   return true;
 }
-function __f49FadeAndRelease(/** @type {AudioNode & { gain: AudioParam } | null} */ bus, seconds, release, lead = 0) {
+function __f49FadeAndRelease(/** @type {AudioNode & { gain: AudioParam } | null} */ bus, /** @type {number} */ seconds, release, lead = 0) {
   const ctx = /** @type {BaseAudioContext} */ (bus?.context);
   if (!bus || ctx.state !== "running") {
     release();
@@ -1206,7 +1206,7 @@ function __f49FadeAndRelease(/** @type {AudioNode & { gain: AudioParam } | null}
   };
   setTimeout(afterFade, Math.ceil((seconds + lead + 0.012) * 1000));
 }
-function __f49MaterialLevel(gain, ctx, value) {
+function __f49MaterialLevel(gain, ctx, /** @type {number} */ value) {
   if (gain.context !== ctx || ctx.state === "closed") return;
   const target = Number.isFinite(value) ? Math.max(0, value) : 0,
     now = ctx.currentTime;

@@ -1093,7 +1093,7 @@ async function __f35636ReadSession(file) {
   let current = false;
   if (result && rm) {
     try {
-      current = rm.version === __F35636DualDSP.forPlan(plan).version && rm.key === __F35636DualDSP.key(plan, sources, /** @type {any} */ (h.settings) ?? {});
+      current = rm.version === __F35636DualDSP.forPlan().version && rm.key === __F35636DualDSP.key(plan, sources, /** @type {any} */ (h.settings) ?? {});
     } catch {
     }
   }
@@ -1126,7 +1126,7 @@ function __F35657Segmented({ label, value, options, onChange, className = "" }) 
 function __F35636Output({ body, current, problem, settings, onSettings, job, onBuild, buildLabel, buildReady, onCancel, onListen, audition, onSave, onUse, onHearCarrier, transferReady, actionFeedback, carrierPreviewBusy, onExport, hasLinks }) {
   const set = (/** @type {import('../ts/forge/dualDonor').DualDonorSettings} */ patch) => onSettings({ ...settings, ...patch }), pct = (/** @type {number} */ v) => Math.round(v * 100) + "%", bal = settings.balance ?? 0.5, balEnd = settings.balanceEnd ?? bal;
   const analysis = __f35657AnalysisText(body);
-  const slider = (label, aria, min, max, step, value, onChange, readout, hint) => u.jsxs("label", { className: "xdd-field", children: [u.jsxs("span", { className: "xdd-field-head", children: [u.jsx("span", { children: label }), u.jsx("output", { children: readout })] }), u.jsx("input", { type: "range", "aria-label": aria, min, max, step, value, onChange: (/** @type {Xen.FieldInput} */ e) => onChange(Number(e.currentTarget.value)) }), hint ? u.jsx("small", { children: hint }) : null] });
+  const slider = (/** @type {string} */ label, /** @type {string} */ aria, /** @type {number} */ min, /** @type {number} */ max, /** @type {number} */ step, /** @type {number} */ value, onChange, /** @type {string} */ readout, /** @type {string} */ hint) => u.jsxs("label", { className: "xdd-field", children: [u.jsxs("span", { className: "xdd-field-head", children: [u.jsx("span", { children: label }), u.jsx("output", { children: readout })] }), u.jsx("input", { type: "range", "aria-label": aria, min, max, step, value, onChange: (/** @type {Xen.FieldInput} */ e) => onChange(Number(e.currentTarget.value)) }), hint ? u.jsx("small", { children: hint }) : null] });
   return u.jsxs("section", { className: "xdd-panel xdd-build f35636-output", "aria-label": "Hybrid donor output", children: [
     u.jsx("div", { className: "xdd-panel-head", children: u.jsxs("div", { children: [u.jsx("span", { className: "xdd-over", children: "03 \xB7 BUILD" }), u.jsx("h3", { children: "One new donor" })] }) }),
     u.jsxs("div", { className: "xdd-build-grid", children: [

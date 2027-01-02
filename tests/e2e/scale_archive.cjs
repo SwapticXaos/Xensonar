@@ -11,6 +11,7 @@ function zip(files){const parts=[],dir=[];let at=0;for(const [name,text] of file
  const J=async c=>JSON.parse(await p.evaluate(c=>window.__xenProbe.draw.evalInBundle('JSON.stringify('+c+')'),c)??'null'),grid=()=>J('__NodalBallGrid.params().gridTuning'),own=()=>J('FJ()');
  const box=p.locator('[data-xen-scale-archive]'),search=box.getByLabel('Search name or description'),items=box.locator('.xsa-item'),press=(name,o={})=>box.getByRole('button',{name,exact:true,...o}).click(),said=async re=>{await box.getByRole('status').filter({hasText:re}).waitFor()};
  const open=async()=>{await p.goto('file://'+html);await p.waitForTimeout(2500);await p.locator('[title*="Click: Open Grid Workbench"]').first().click();await p.getByRole('tab',{name:'Scale Archive'}).click();await box.waitFor()};
+ const reopen=async()=>{await p.locator('[title*="Click: Open Grid Workbench"]').first().click();await p.getByRole('tab',{name:'Scale Archive'}).click();await box.waitFor()};
  const shot=async n=>{if(shots)await p.screenshot({path:path.join(shots,n+'.png')})};
  await open();const was=await grid(),had=(await own()).length;
  // starter set: spaces can be typed, the words are found in any order
@@ -21,7 +22,7 @@ function zip(files){const parts=[],dir=[];let at=0;for(const [name,text] of file
  await press('▶ Listen');await box.getByRole('button',{name:'■ Stop'}).waitFor();await press('■ Stop');const hz=await p.evaluate(()=>window.__osc);assert.ok(hz.length>=45,'44 tones and the root: '+hz.length);assert.ok(Math.abs(hz[1]/hz[0]-81/80)<1e-4);assert.equal(await grid(),was);
  // import, then use
  await press('Import');await said(/Partch 43 is in your Tuning Library/);const mine=(await own()).find(t=>t.label==='Partch 43');assert.equal(mine.stepCents.length,43);assert.equal(mine.stepRatios['701.9']??mine.stepRatios['702.0'],'3/2');assert.equal((await own()).length,had+1);assert.equal(await grid(),was,'importing does not change what is played');
- await press('Use now');await p.waitForTimeout(300);assert.equal(await grid(),mine.id);
+ await box.getByRole('button',{name:'✓ Imported'}).waitFor();await press('Use now');await box.waitFor({state:'detached'});await p.waitForTimeout(300);assert.equal(await grid(),mine.id);await reopen();assert.equal(await search.inputValue(),'partch','the search is still there');
  assert.equal(await J('__NodalBallGrid.params().gridMode'),'chromatic','all tones are open');assert.equal(await J('__NodalBallGrid.lines().length>=43*3'),true);
  // arrow keys: from the search field and from the list, the cursor of the Live Room stays where it is
  const chosen=()=>box.locator('.xsa-item[aria-pressed=true] b').innerText();
@@ -37,7 +38,7 @@ function zip(files){const parts=[],dir=[];let at=0;for(const [name,text] of file
  // a list of pitches over ten octaves: all tones are audible and on the grid
  await search.fill('solar system');await items.filter({hasText:/^9 tonessolar/}).click();await p.evaluate(()=>{window.__osc=[]});await press('▶ Listen');await p.waitForTimeout(300);let f=await p.evaluate(()=>window.__osc);assert.equal(f.length,11);assert.ok(Math.max(...f)<700);
  await press('As written');await box.getByText(/Spans 10\.0 octaves/).waitFor();await p.evaluate(()=>{window.__osc=[]});await press('▶ Listen');await p.waitForTimeout(300);f=await p.evaluate(()=>window.__osc);assert.ok(f.length===9&&Math.min(...f)<60,f.join());
- await press('In one octave');await shot('archive_solar');await press('Import');await press('Use now');await p.waitForTimeout(400);assert.equal(await J('new Set(__NodalBallGrid.lines().map(r=>Math.round(1200*(Math.log2(r.freq/__NodalBallGrid.params().gridBase)+9))%1200)).size'),9,'nine tones in every octave');
+ await press('In one octave');await shot('archive_solar');await press('Use now');await box.waitFor({state:'detached'});await p.waitForTimeout(400);assert.equal((await own()).filter(t=>/^solar/.test(t.label)).length,1,'Use now imports by itself');await reopen();assert.equal(await J('new Set(__NodalBallGrid.lines().map(r=>Math.round(1200*(Math.log2(r.freq/__NodalBallGrid.params().gridBase)+9))%1200)).size'),9,'nine tones in every octave');
  await search.fill('');
  // the long list: only what is visible is in the page, its end can be reached
  assert.ok(await items.count()<40);await box.locator('.xsa-list').evaluate(l=>{l.scrollTop=l.scrollHeight});await p.waitForTimeout(150);assert.ok(await items.count()>3);await shot('archive_loaded');

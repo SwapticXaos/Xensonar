@@ -1,7 +1,7 @@
 function UGe(e) {
   return Number.isFinite(e) ? Math.max(0, Math.min(1, e)) : 0;
 }
-function KGe(e, t, n, r, a, o) {
+function KGe(/** @type {ImageData} */ e, t, n, r, /** @type {number[]} */ a, /** @type {number} */ o) {
   for (let i = 0; i < r; i += 1)
     for (let s = 0; s < n; s += 1) {
       const l = UGe(t[i * n + s] ?? 0);
@@ -14,7 +14,7 @@ function KGe(e, t, n, r, a, o) {
         (e.data[c + 3] = 255));
     }
 }
-function $Ge(e) {
+function $Ge(/** @type {string} */ e) {
   switch (e) {
     case "carrierTrace":
       return "Figure";
@@ -544,7 +544,7 @@ function JGe({
     ]
   });
 }
-function ZGe(e, t) {
+function ZGe(/** @type {string} */ e, /** @type {string} */ t) {
   return (
     e
       .trim()
@@ -583,14 +583,14 @@ function GHe(e) {
     return String(e);
   }
 }
-function HHe(e, t = "cyan") {
+function HHe(/** @type {boolean} */ e, t = "cyan") {
   return e
     ? t === "cyan"
       ? "border-cyan-600/70 bg-cyan-950/20"
       : "border-neutral-600/70 bg-neutral-900/50"
     : "border-neutral-800 bg-neutral-950/40";
 }
-function VHe(e, t, n = t) {
+function VHe(e, /** @type {string} */ t, n = t) {
   return `${e} ${e === 1 ? t : n}`;
 }
 function qHe(e) {
@@ -599,10 +599,10 @@ function qHe(e) {
 function QHe(e) {
   return VHe(e, "Stamp");
 }
-function UHe(e) {
+function UHe(/** @type {boolean} */ e) {
   return e ? "▲" : "▼";
 }
-function KHe(e) {
+function KHe(/** @type {boolean} */ e) {
   return e ? "Sent ✓" : "Send Stamp as Sample to Melodic Loop";
 }
 function $He(e) {
@@ -611,7 +611,7 @@ function $He(e) {
 function XHe(e) {
   return `${e.width}×${e.height} · modified ${qHe(e.updatedAt)}`;
 }
-function YHe(e) {
+function YHe(/** @type {boolean} */ e) {
   return HHe(e);
 }
 function __CustomStampLibrary({ onSendStampAsMelodicSample: e }) {
@@ -626,7 +626,7 @@ function __CustomStampLibrary({ onSendStampAsMelodicSample: e }) {
     [p, f] = P.useState(!0),
     [b, g] = P.useState(!1),
     [y, x] = P.useState(!1),
-    [A, M] = P.useState(null),
+    [A, M] = P.useState(/** @type {string | null} */ (null)),
     v = P.useMemo(() => i.find((L) => L.id === s) ?? null, [i, s]);
   (P.useEffect(() => {
     v && d(v.name);
@@ -840,7 +840,7 @@ function __CustomStampLibrary({ onSendStampAsMelodicSample: e }) {
     ]
   });
 }
-function __f35645PresetItems(allRecipes, group) {
+function __f35645PresetItems(allRecipes, /** @type {number} */ group) {
   const family = (id) => (id.endsWith("-original") ? id.slice(0, -9) : id);
   const paired = (item) => __f35645PairedMethods.includes(family(item.id));
   if (group === 0)
@@ -1103,7 +1103,7 @@ function __DonorSelectorF315({ onAudition }) {
     __ForgePassageImplant.snapshot,
     __ForgePassageImplant.snapshot
   );
-  const [items, setItems] = P.useState([]),
+  const [items, setItems] = P.useState(/** @type {import('../ts/runtime/recordStore').DonorPreset[]} */ ([])),
     [message, setMessage] = P.useState(""),
     alive = P.useRef(true);
   P.useEffect(() => {
@@ -1139,7 +1139,7 @@ function __DonorSelectorF315({ onAudition }) {
     { name: "Spectral Listening Modes", items: __f35645PresetItems(allRecipes, 1) },
     { name: "Custom Recipes", items: __f35645PresetItems(allRecipes, 2) }
   ];
-  const applyRecipe = (id) => {
+  const applyRecipe = (/** @type {string} */ id) => {
     const item = allRecipes.find((entry) => entry.id === id);
     if (!item) return;
     if (item.variant && item.variant.sourceKey !== __F341Workbench.getConfig().sourceKey) {
@@ -1169,7 +1169,7 @@ function __DonorSelectorF315({ onAudition }) {
       return false;
     }
   };
-  const hear = async (kind) => {
+  const hear = async (/** @type {string} */ kind) => {
     setMessage("");
     if (isSpectral && kind === "carrier") {
       if (transport.phase === "playing" || transport.phase === "rendering")

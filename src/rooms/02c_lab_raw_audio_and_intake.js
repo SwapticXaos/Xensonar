@@ -633,7 +633,7 @@ function __ForgeDetuneControl() {
     drag = P.useRef(false);
   if (amount !== 0) last.current = amount;
   if (mode.value === "donor" || !["carrier", "hearing"].includes(route)) return null;
-  const update = (next, undo = true) => {
+  const update = (/** @type {number} */ next, undo = true) => {
     const state = pe.getState();
     if (undo) state.pushUndo();
     state.spectralData.carrierDetune = __forgeDetuneAmount(next);
@@ -981,7 +981,7 @@ function __AudioToCarrierControls({
       document.removeEventListener("scroll", relocate, true);
     };
   }, []);
-  const field = (key, label, min, max, step, display) =>
+  const field = (/** @type {string} */ key, /** @type {string} */ label, /** @type {number} */ min, /** @type {number} */ max, /** @type {number} */ step, /** @type {string} */ display) =>
     u.jsxs("label", {
       style: { display: "grid", gap: 2, minWidth: 0, fontSize: 10 },
       children: [

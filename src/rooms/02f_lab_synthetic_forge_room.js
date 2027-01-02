@@ -26,7 +26,7 @@ const __XenForgePitchHeaderState = (() => {
     snapshot = Object.freeze(next);
     for (const listener of listeners) listener();
   };
-  function update(hz, gridHeight) {
+  function update(/** @type {number} */ hz, /** @type {number} */ gridHeight) {
     if (!(Number.isFinite(hz) && hz > 0)) {
       clear();
       return;
@@ -1248,7 +1248,7 @@ function NWe(e) {
       audioBufferDirty: !0
     })));
 }
-function a0(e, t) {
+function a0(/** @type {string} */ e, t) {
   pe.setState((n) => {
     const r = CR({ ...Zl(), ...(t ?? {}) });
     return {
@@ -1262,7 +1262,7 @@ function a0(e, t) {
     };
   });
 }
-function ey(e) {
+/** @param {string} e */ function ey(e) {
   if (e === "forge1") {
     a0("brush");
     return;
@@ -1778,7 +1778,7 @@ function WWe({
     ]
   });
 }
-function __f334Notice(message) {
+function __f334Notice(/** @type {string} */ message) {
   __f334TransferNotice = message;
   if (typeof window !== "undefined")
     window.dispatchEvent(new CustomEvent(__f334NoticeEvent, { detail: message }));
@@ -1898,7 +1898,7 @@ function __f334ReceiveCarrier() {
     return false;
   }
 }
-function __f340SeekFromNavigator(position) {
+function __f340SeekFromNavigator(/** @type {number} */ position) {
   if (!Number.isFinite(position)) return false;
   const at = Math.max(0, Math.min(1, position));
   const state = pe.getState();
@@ -1913,7 +1913,7 @@ function __f340SeekFromNavigator(position) {
   }
   return true;
 }
-async function __f341Spectrogram(samples, sampleRate, isCancelled = () => false) {
+async function __f341Spectrogram(/** @type {Float32Array} */ samples, /** @type {number} */ sampleRate, isCancelled = () => false) {
   const width = Math.max(64, Math.min(360, Math.ceil((samples.length / sampleRate) * 55))),
     height = 150,
     size = 2048,

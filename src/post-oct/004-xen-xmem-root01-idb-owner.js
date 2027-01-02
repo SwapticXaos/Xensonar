@@ -8,10 +8,10 @@
  const DB='xensonar-xmem-root-follow-bank-v1',KEY='xensonar-root-follow-loop-bank-v1';
  const EMPTY=()=>({schemaVersion:3,memberIds:[],orderedIds:[],aliases:{},entryConfigs:{}});
  const deep=x=>JSON.parse(JSON.stringify(x));
- const asError=e=>e instanceof Error?e:new Error(String(e));
- const fail=s=>{throw Error('XMEM-ROOT-01: '+s)};
- const hex=buf=>Array.from(new Uint8Array(buf),b=>b.toString(16).padStart(2,'0')).join('');
- const sha=async value=>{
+ const asError=(/** @type {Error} */ e)=>e instanceof Error?e:new Error(String(e));
+ const fail=(/** @type {string} */ s)=>{throw Error('XMEM-ROOT-01: '+s)};
+ const hex=(/** @type {ArrayBuffer} */ buf)=>Array.from(new Uint8Array(buf),b=>b.toString(16).padStart(2,'0')).join('');
+ const sha=async (/** @type {string} */ value)=>{
   if(!globalThis.crypto?.subtle)fail('WebCrypto SHA-256 not available; no migration');
   return hex(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(value)));
  };
@@ -51,7 +51,7 @@
  async function hashesFor(bank){
   validateBank(bank);const hashes={};for(const id of bank.memberIds)hashes[id]=await sha(JSON.stringify(bank.entryConfigs[id]));return hashes;
  }
- function headFor(bank,hashes,revision,legacyHash){
+ function headFor(bank,hashes,/** @type {number} */ revision,legacyHash){
   return {key:'current',version:1,revision,legacyHash,memberIds:deep(bank.memberIds),orderedIds:deep(bank.orderedIds),
    aliases:deep(bank.aliases),hashes:deep(hashes)}
  }
@@ -63,7 +63,7 @@
   changedConfigWrites:changedRecords,skippedHydrationWrites:skippedWrites})}
  function readSync(){return state==='active'?deep(bank):EMPTY()}
  function announce(){try{onChange?.(readSync(),status())}catch(e){console.warn('[XMEM-ROOT-01] state listener',e)}}
- function block(error){reason=asError(error).message;state='blocked';bank=EMPTY();head=null;
+ function block(/** @type {Error} */ error){reason=asError(error).message;state='blocked';bank=EMPTY();head=null;
   console.error('[XMEM-ROOT-01] blocked:',reason);announce();return asError(error)}
  async function legacy(){
   const raw=localStorage.getItem(KEY);const released=globalThis.__XMEMRelease01?.releasedSourceHash('root',KEY,raw);
@@ -83,7 +83,7 @@
   }
   validateBank(result);return {bank:result,head:h};
  }
- async function commitInitial(db,normalized,sourceHash){
+ async function commitInitial(/** @type {IDBDatabase} */ db,normalized,sourceHash){
   const hh=await seal(headFor(normalized,await hashesFor(normalized),1,sourceHash));
   return new Promise((resolve,reject)=>{
    const t=db.transaction(['head','configs'],'readwrite');let existed=false;

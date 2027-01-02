@@ -2,8 +2,8 @@
    conversion, substitute synthesizer, or mutation of the authored note. */
 const __mlCustomStorageKey = 'xensonar.melodic.custom-instruments.v1';
 const __mlCustomVoiceKeys = ['carrierIntegralTimbre','carrierIntegralField','sampleOffsetSec','samplePlaybackDurationSec','materialPitchMode','anchorHz','sampleSourceKind'];
-let __mlCustomStoredText = null, __mlCustomStoredEntries = [];
-function __mlCustomId(id) { return typeof id==='string' && /^custom:[a-z0-9-]+@1$/.test(id); }
+let /** @type {string | null} */ __mlCustomStoredText = null, __mlCustomStoredEntries = [];
+function __mlCustomId(/** @type {string | undefined | null} */ id) { return typeof id==='string' && /^custom:[a-z0-9-]+@1$/.test(id); }
 function __mlCustomDefinition(input) {
   if (!input || typeof input!=='object' || typeof input.basePreset!=='string' || input.basePreset.length>220 || !input.basePreset || input.basePreset.startsWith('custom:')) throw Error('Invalid custom instrument source');
   if (JSON.stringify(input).length>250000) throw Error('Custom instrument is too large');
@@ -38,7 +38,7 @@ function __mlCustomList() {
   __mlCustomStoredText=text;__mlCustomStoredEntries=next;
   return next;
 }
-function __mlCustomFind(id, /** @type {Xen.LoopComposer} */ composer) {
+function __mlCustomFind(/** @type {string} */ id, /** @type {Xen.LoopComposer} */ composer) {
   if (!__mlCustomId(id)) return null;
   const embedded=composer?.customInstruments?.[id];
   if (embedded) return embedded;
@@ -73,7 +73,7 @@ function __mlCustomSourceFields(/** @type {Xen.LoopComposer} */ composer) {
 /* ML-PT-01: field clips remain compact editor/source objects. Only a field
    whose imported timbre was explicitly replaced is expanded for execution;
    every backend then prepares all voices instead of one silent/flattened clip. */
-function __mlCarrierSliceField(field,startRatio,durationRatio,id){
+function __mlCarrierSliceField(field,/** @type {number} */ startRatio,/** @type {number} */ durationRatio,/** @type {string} */ id){
  if(!field)return null;
  const normalized=Zr(field);if(!normalized.enabled||normalized.bypassed)return normalized;
  const slots={};
@@ -115,7 +115,7 @@ function __mlResolveCustomRequest(request) {
   const composer=request.composer;
   if (!composer?.tracks.some(track=>__mlCustomId(track.instrumentPreset))&&!composer?.notes.some(note=>__mlCustomId(note.instrumentPresetOverride))) return request;
   const definitions=new Map();
-  const resolve=id=>{
+  const resolve=(/** @type {string} */ id)=>{
     if (!__mlCustomId(id)) return null;
     if (!definitions.has(id)) {
       const definition=__mlCustomFind(id,composer);

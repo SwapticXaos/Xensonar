@@ -96,7 +96,7 @@ function n4e({
     return () => observer.disconnect();
   }, [containerRef, sync]);
 }
-function __f35616StampBoundary(clientX, clientY, /** @type {HTMLElement | null} */ canvas, toCell, width, height, farEdge) {
+function __f35616StampBoundary(/** @type {number} */ clientX, /** @type {number} */ clientY, /** @type {HTMLElement | null} */ canvas, toCell, /** @type {number} */ width, /** @type {number} */ height, /** @type {boolean} */ farEdge) {
   const rect = canvas?.getBoundingClientRect?.();
   if (!rect) return { x: 0, y: 0 };
   const x = Math.max(
@@ -207,7 +207,7 @@ function r4e({ variant: e = "legacy", forge3Lens: t = "hear", showTraceLayer: n 
     };
     window.addEventListener("resize", inv, { passive: !0 });
     window.addEventListener("scroll", inv, { passive: !0, capture: !0 });
-    let ro = null;
+    let /** @type {ResizeObserver | null} */ ro = null;
     if (o.current instanceof Element && typeof ResizeObserver === "function") {
       ro = new ResizeObserver(inv);
       ro.observe(o.current);
@@ -254,7 +254,7 @@ function r4e({ variant: e = "legacy", forge3Lens: t = "hear", showTraceLayer: n 
       pe.getState().sourceAssetContext === "forge3_main" &&
       ne === "linked_body",
     Ne = P.useCallback(
-      (be, ve, rectHint = null) => {
+      (/** @type {number} */ be, /** @type {number} */ ve, rectHint = null) => {
         const Oe = rectHint || getCanvasRect();
         if (!Oe) return { x: 0, y: 0 };
         const Xe = be - Oe.left,
@@ -272,7 +272,7 @@ function r4e({ variant: e = "legacy", forge3Lens: t = "hear", showTraceLayer: n 
       return { safeBars: be, barWidthData: ve, guideMarkers: Je };
     }, [H.bars, H.guideMarkers, M.width]),
     Ye = P.useCallback(
-      (be, ve) => {
+      (/** @type {number} */ be, /** @type {number} */ ve) => {
         const Oe = getCanvasRect();
         if (!Oe) return null;
         const Xe = be - Oe.left,
@@ -470,7 +470,7 @@ function r4e({ variant: e = "legacy", forge3Lens: t = "hear", showTraceLayer: n 
       w({ zoomX: next.zoomX, offsetX: next.offsetX });
   }, [M.width, v.zoomX, v.offsetX, v.spanX, v.startX, v.autoFitX, w]);
   const at = P.useCallback(
-      (be, ve, Je, Oe = "reseed") => {
+      (/** @type {number} */ be, /** @type {number} */ ve, /** @type {number} */ Je, Oe = "reseed") => {
         e === "forge3" && ee.syncRegionFromSpectralData(M, be, ve, Je, Oe);
       },
       [e, ee, M]
@@ -493,7 +493,7 @@ function r4e({ variant: e = "legacy", forge3Lens: t = "hear", showTraceLayer: n 
       [R, I.brushSize, M, L, F, Qe]
     ),
     mt = P.useCallback(
-      (be, ve) => {
+      (/** @type {number} */ be, /** @type {number} */ ve) => {
         (F5e({
           activeTool: R,
           spectralData: M,
@@ -1022,7 +1022,7 @@ function r4e({ variant: e = "legacy", forge3Lens: t = "hear", showTraceLayer: n 
     const be = o.current;
     if (!be) return;
     let ve = 0,
-      Je = null;
+      /** @type {number | null} */ Je = null;
     const Oe = () => {
         Je = null;
         const it = Math.max(-JO, Math.min(JO, ve));
@@ -1146,7 +1146,7 @@ function r4e({ variant: e = "legacy", forge3Lens: t = "hear", showTraceLayer: n 
 function o4e(e) {
   return `${e.label} (${e.shortcut})`;
 }
-function i4e(e, t, n) {
+function i4e(/** @type {string} */ e, /** @type {string} */ t, /** @type {boolean} */ n) {
   return [
     "w-9 h-9 flex items-center justify-center rounded text-lg",
     "transition-all duration-100",
@@ -1157,10 +1157,10 @@ function i4e(e, t, n) {
       : "bg-gray-800 hover:bg-gray-700"
   ].join(" ");
 }
-function s4e(e) {
+function s4e(/** @type {boolean} */ e) {
   return `Eraser Mode (X) ${e ? "ON" : "OFF"}`;
 }
-function c4e(e) {
+function c4e(/** @type {boolean} */ e) {
   return [
     "w-9 h-9 flex items-center justify-center rounded text-sm font-bold",
     "transition-all duration-100",
@@ -1172,13 +1172,13 @@ function c4e(e) {
 function qU(/** @type {import('../ts/runtime/spectralStampLibrary').BuiltinSpectralStampPreset[]} */ e) {
   return Array.from(new Set(e.map((t) => t.category)));
 }
-function u4e(/** @type {import('../ts/runtime/spectralStampLibrary').BuiltinSpectralStampPreset[]} */ e, t) {
+function u4e(/** @type {import('../ts/runtime/spectralStampLibrary').BuiltinSpectralStampPreset[]} */ e, /** @type {string} */ t) {
   return qU(e).filter((n) => t === "all" || t === n);
 }
-function d4e(/** @type {import('../ts/runtime/spectralStampLibrary').BuiltinSpectralStampPreset[]} */ e, t) {
+function d4e(/** @type {import('../ts/runtime/spectralStampLibrary').BuiltinSpectralStampPreset[]} */ e, /** @type {import('../ts/runtime/spectralGridRaster').StampPresetCategory} */ t) {
   return e.filter((n) => n.category === t);
 }
-function t_(e, t) {
+function t_(/** @type {string | import('../ts/runtime/spectralGridRaster').StampPresetCategory} */ e, /** @type {string} */ t) {
   return t === e
     ? "bg-cyan-700 text-white"
     : e === "legacy"
@@ -1230,7 +1230,7 @@ function b4e() {
       () => window.removeEventListener("mousedown", g)
     );
   }, [c.open]);
-  const b = (g) => {
+  /** @param {string} g */ const b = g => {
     const y = Wb.find((x) => x.id === g);
     y &&
       (t("stamp"),
@@ -1427,7 +1427,7 @@ function b4e() {
     ]
   });
 }
-function v4e(e, t) {
+function v4e(/** @type {string} */ e, t) {
   return (
     {
       brush: "🖌️ Soft Brush",
@@ -1448,17 +1448,17 @@ function v4e(e, t) {
     }[e] ?? e
   );
 }
-function A4e(e) {
+function A4e(/** @type {string} */ e) {
   return y4e.has(e);
 }
 function x4e(e) {
   const t = CB[e.activeTool] ?? "workbench_only";
   return t === "workbench_plus_body" && e.forge3EditTarget === "workbench" ? "workbench_only" : t;
 }
-function M4e(e) {
+function M4e(/** @type {string} */ e) {
   return CB[e] ?? "workbench_only";
 }
-function w4e(e) {
+function w4e(/** @type {number} */ e) {
   return e < 0.2
     ? "Noisy"
     : e < 0.4
@@ -1871,8 +1871,8 @@ async function _B(e) {
   );
   return { played: played && current(), machineId: e.machineId, cacheHit: rendered.cacheHit };
 }
-function pc(e) { return e.startSec + e.durationSec; }
-function Ty(e, t) { const n = Math.max(e.startSec, t.startSec), r = Math.min(pc(e), pc(t)); return r <= n ? null : { startSec: n, durationSec: r - n }; }
+function pc(/** @type {import('../ts/wave/editorAndPaint').SecondsRange} */ e) { return e.startSec + e.durationSec; }
+function Ty(/** @type {import('../ts/wave/editorAndPaint').SecondsRange} */ e, /** @type {import('../ts/wave/editorAndPaint').SecondsRange} */ t) { const n = Math.max(e.startSec, t.startSec), r = Math.min(pc(e), pc(t)); return r <= n ? null : { startSec: n, durationSec: r - n }; }
 /* P30 – Stamp Gallery: a deliberate cross-category first contact, not a text list.
  * The thumbnail is sampled from the REAL stamp intensity matrix, without
  * touching stamp state, altering audio, creating images, or allocating per frame. */

@@ -1,4 +1,4 @@
-const __xenBlendMyzelFreq = (baseHz, myzelBaseHz, amount) => DF(baseHz, myzelBaseHz, amount, kx, Up);
+const __xenBlendMyzelFreq = (/** @type {number} */ baseHz, /** @type {number} */ myzelBaseHz, /** @type {number} */ amount) => DF(baseHz, myzelBaseHz, amount, kx, Up);
 
 function k2e(/** @type {Xen.SoundFrame} */ frame) {
   if (__xenDroneIsPilot(frame.params.dronePreset)) return __xenRefucktorSync(frame);
@@ -404,7 +404,7 @@ function N2e(/** @type {Xen.LiveStep} */ step) {
 }
 const /** @type {{ sig: string; hues: any[] }} */ __xenAgentHueCache = { sig: "", hues: [] },
   __xenAgentLabelCache = new Map();
-function __xenAgentLabelSprite(label, key, fillStyle) {
+/** @param {string} label @param {string} key @param {string} fillStyle */ function __xenAgentLabelSprite(label, key, fillStyle) {
   let entry = __xenAgentLabelCache.get(key);
   if (entry) return entry;
   if (typeof document === "undefined" || typeof document.createElement !== "function") return null;
@@ -615,7 +615,7 @@ function G2e(/** @type {{ ctx: CanvasRenderingContext2D; state: Xen.LiveGraph; c
   const fieldStepFrame = advanceFieldClock(clockState, frameNowMs);
   return {
     fieldStepFrame,
-    advanceFieldWaveStep: (motionScale) => {
+    advanceFieldWaveStep: (/** @type {number} */ motionScale) => {
       const deltaRadius = ny * motionScale;
       __XenTs_fieldAgentPhysics.advanceWaveListInPlace(n.ripples, deltaRadius, 0);
       __XenTs_fieldAgentPhysics.advanceWaveListInPlace(n.sectorPulses, deltaRadius, 0.01);
@@ -871,7 +871,7 @@ const __xenGridGradCache = new WeakMap(),
   __xenGridWinCache = { sig: "", j: [] },
   __xenGridStaticCache = new WeakMap(),
   __xenBassStaticCache = new WeakMap();
-let __xenCursorGlowCv = null;
+let /** @type {HTMLCanvasElement | null} */ __xenCursorGlowCv = null;
 function __xenCursorGlowSprite() {
   if (__xenCursorGlowCv) return __xenCursorGlowCv;
   if (typeof document === "undefined" || typeof document.createElement !== "function") return null;
@@ -1099,7 +1099,7 @@ function __xenDrawMainGridLayer(e, width, yOfFreq, freqOfY) {
     __xenGridWinCache.j = T.slice(_, G + 1);
   }
   const j = __xenGridWinCache.j,
-    N = (W) => {
+    N = (/** @type {number} */ W) => {
       for (let idx = 0; idx < j.length; idx += 1) if (Math.abs(j[idx] - W) < 0.12) return true;
       return false;
     };

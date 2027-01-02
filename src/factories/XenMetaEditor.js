@@ -1,10 +1,10 @@
 function __XenMetaEditor({ onClose }) {
   /* M7: pure, bounded catalog projection; canonical session payloads remain untouched.
    Search includes referenced material names without opening their audio stores. */
-  function __xenM7CatalogPage(saved, search, limit) {
+  function __xenM7CatalogPage(/** @type {Xen.SessionPalette[]} */ saved, /** @type {string} */ search, /** @type {number} */ limit) {
     const rows = Array.isArray(saved) ? saved : [];
     const maximum = Math.max(0, Math.floor(Number(limit) || 0));
-    const fold = (value) =>
+    const fold = (/** @type {string} */ value) =>
       String(value ?? "")
         .normalize("NFD")
         .replace(/[\u0300-\u036f]/g, "")
@@ -70,7 +70,7 @@ function __XenMetaEditor({ onClose }) {
     [colorEdit, setColorEdit] = P.useState(null),
     [bassEdit, setBassEdit] = P.useState(null),
     [periodEdit, setPeriodEdit] = P.useState(null),
-    [renameDraft, setRenameDraft] = P.useState(null),
+    [renameDraft, setRenameDraft] = P.useState(/** @type {string | null} */ (null)),
     [renameBusy, setRenameBusy] = P.useState(false);
   const [libraryRename, setLibraryRename] = P.useState(null),
     [libraryAnchor, setLibraryAnchor] = P.useState(null),
@@ -177,10 +177,10 @@ function __XenMetaEditor({ onClose }) {
   }, [state.loadedId]);
   P.useEffect(() => {
     if (!instrumentSettings) return;
-    const outside = (e) => {
+    const outside = (/** @type {PointerEvent} */ e) => {
       if (!settingsRef.current?.contains(e.target)) setInstrumentSettings(null);
     };
-    const escape = (e) => {
+    const escape = (/** @type {KeyboardEvent} */ e) => {
       if (e.key === "Escape") setInstrumentSettings(null);
     };
     document.addEventListener("pointerdown", outside, true);
@@ -190,7 +190,7 @@ function __XenMetaEditor({ onClose }) {
       document.removeEventListener("keydown", escape, true);
     };
   }, [instrumentSettings?.role]);
-  const openInstrumentSettings = (e, role) => {
+  const openInstrumentSettings = (/** @type {import('../ts/runtime/react').UiMouseEvent<HTMLDivElement>} */ e, /** @type {string} */ role) => {
     e.preventDefault();
     e.stopPropagation();
     if (!instrumentView.sessionId) {
@@ -283,9 +283,9 @@ function __XenMetaEditor({ onClose }) {
         " as pitch-variable instrument to the Session draft · use Save above to persist or Engage to play."
     );
   };
-  const [instrumentTransferBusy, setInstrumentTransferBusy] = P.useState(null);
+  const [instrumentTransferBusy, setInstrumentTransferBusy] = P.useState(/** @type {string | null} */ (null));
   const transferBusyRef = P.useRef(false);
-  const transferInstrument = async (role, presetId) => {
+  const transferInstrument = async (/** @type {string} */ role, presetId) => {
     if (transferBusyRef.current) {
       setNotice("A Fill transfer is already being prepared.");
       return;
@@ -331,7 +331,7 @@ function __XenMetaEditor({ onClose }) {
       setInstrumentTransferBusy(null);
     }
   };
-  const previewInstrument = async (role, value) => {
+  const previewInstrument = async (/** @type {string} */ role, value) => {
     setInstrumentPreview(role);
     try {
       await __XenSessionInstrumentView.preview(role, value);
@@ -348,11 +348,11 @@ function __XenMetaEditor({ onClose }) {
     return () => window.removeEventListener("xensonar:fill-pointer-open-tab", open);
   }, []);
   // META-PLUS-01: identical eligibility and native owner for drag-to-Fill and shortcut +.
-  const __xenMetaFillShortcutRole = (entry) =>
+  const __xenMetaFillShortcutRole = (/** @type {import('../ts/live/metaMenu').LibraryRow} */ entry) =>
     entry && ["drum", "material", "rootFollow"].includes(entry.kind)
       ? __XenOneShotAssignments.group(entry.kind)
       : null;
-  const sourceToFill = (e) => {
+  const sourceToFill = (/** @type {import('../ts/live/metaMenu').LibraryRow} */ e) => {
     if (!__xenMetaFillShortcutRole(e)) {
       setNotice("No One-Shot Fill destination for this source · Session unchanged.");
       return false;
@@ -380,7 +380,7 @@ function __XenMetaEditor({ onClose }) {
     window.addEventListener("xensonar:meta-fill-drop", drop);
     return () => window.removeEventListener("xensonar:meta-fill-drop", drop);
   }, [state.loadedId]);
-  const __xenMetaQuickAdd = (entry) => {
+  const __xenMetaQuickAdd = (/** @type {import('../ts/live/metaMenu').LibraryRow} */ entry) => {
     if (performanceTab === "oneshots") {
       if (!__xenMetaFillShortcutRole(entry)) {
         setNotice("No One-Shot Fill destination for " + entry.name + " · choose GRID & LOOPS.");
@@ -400,7 +400,7 @@ function __XenMetaEditor({ onClose }) {
   const [sessionSearch, setSessionSearch] = P.useState(""),
     [sessionVisible, setSessionVisible] = P.useState(64);
   /* M11: last-intent-wins, with cancellation on editor unmount. */
-  const [sessionLoading, setSessionLoading] = P.useState(null),
+  const [sessionLoading, setSessionLoading] = P.useState(/** @type {string | null} */ (null)),
     hydrationUiTicket = P.useRef(0);
   P.useEffect(
     () => () => {
@@ -409,7 +409,7 @@ function __XenMetaEditor({ onClose }) {
     },
     []
   );
-  const loadArchivedDraft = (id) => {
+  const loadArchivedDraft = (/** @type {string} */ id) => {
     const mine = ++hydrationUiTicket.current;
     setSessionLoading(id);
     void __xenM11StartHydration()
@@ -437,8 +437,8 @@ function __XenMetaEditor({ onClose }) {
     archive.enter();
     return () => archive.leave();
   }, [kind]);
-  const sessionListRef = P.useRef(null),
-    sessionMoreRef = P.useRef(null);
+  const sessionListRef = P.useRef(/** @type {HTMLDivElement | null} */ (null)),
+    sessionMoreRef = P.useRef(/** @type {HTMLButtonElement | null} */ (null));
   P.useEffect(() => {
     const onDrop = (event) => {
       const d = event.detail || {};
@@ -488,7 +488,7 @@ function __XenMetaEditor({ onClose }) {
     [globalBorder, setGlobalBorder] = P.useState("#42617c"),
     [globalBackground, setGlobalBackground] = P.useState("#1b3042");
   const [__xenMetaRenamedNames, __xenMetaRememberName] = P.useState({});
-  function __xenMetaNameFor(entry) {
+  function __xenMetaNameFor(/** @type {import('../ts/live/metaMenu').LibraryRow | import('../ts/live/quickRack').LibraryRef} */ entry) {
     if (!entry) return "";
     // Material owner name takes precedence over temporary editor-label cache.
     if (entry.kind === "material") return __xenMaterialDisplayName(entry);
@@ -521,7 +521,7 @@ function __XenMetaEditor({ onClose }) {
   /* Loop Integrity: a changed NAME is a 10-second uncommitted draft only.
     One id, one persistent name: no auto-save, aliases, or cross-session writes. */
   const XEN_META_NAME_IDLE_MS = 10000;
-  const __xenMetaNameIdle = P.useRef(null),
+  const __xenMetaNameIdle = P.useRef(/** @type {number | null} */ (null)),
     __xenMetaNameEpoch = P.useRef(0);
   const __xenMetaNameCancel = () => {
     __xenMetaNameEpoch.current++;
@@ -534,7 +534,7 @@ function __XenMetaEditor({ onClose }) {
     __xenMetaNameIdle.current = null;
     setRenameDraft(null);
   };
-  const __xenMetaNameEdit = (value) => {
+  const __xenMetaNameEdit = (/** @type {string} */ value) => {
     __xenMetaNameCancel();
     setRenameDraft(value === __xenMetaSelectedName ? null : value);
     if (value === __xenMetaSelectedName) return;
@@ -549,7 +549,7 @@ function __XenMetaEditor({ onClose }) {
     [selectedTile?.id, selectedTile?.instanceId, selectedTile?.name]
   );
   // Both the original NAME/SAVE editor and the inline ✓ delegate to one native writer.
-  const __xenMetaSaveName = async (source, requested) => {
+  const __xenMetaSaveName = async (/** @type {import('../ts/live/metaMenu').LibraryRow} */ source, requested) => {
     if (__xenMetaRenameLock.current) return false;
     __xenMetaRenameLock.current = true;
     setRenameBusy(true);
@@ -573,14 +573,14 @@ function __XenMetaEditor({ onClose }) {
       setRenameBusy(false);
     }
   };
-  const __xenMetaBeginInlineRename = (e) => {
+  const __xenMetaBeginInlineRename = (/** @type {import('../ts/live/metaMenu').LibraryRow} */ e) => {
     __xenMetaNameCancel();
     setRenameDraft(null);
     setColorEdit(null);
     setLibraryAnchor(null);
     setLibraryRename({ kind: e.kind, id: e.id, value: __xenMetaNameFor(e) });
   };
-  const __xenMetaOpenLibrary = (entry, event) => {
+  const __xenMetaOpenLibrary = (/** @type {import('../ts/live/metaMenu').LibraryRow} */ entry, /** @type {import('../ts/runtime/react').UiMouseEvent<HTMLDivElement> | import('../ts/runtime/react').UiKeyboardEvent<HTMLDivElement>} */ event) => {
     __xenMetaNameCancel();
     setRenameDraft(null);
     setLibraryRename(null);
@@ -634,13 +634,13 @@ function __XenMetaEditor({ onClose }) {
     e.name.toLowerCase().includes(search.toLowerCase())
   );
   const missing = __XenMetaSessions.diagnostics();
-  const warn = (e) => missing.some((m) => m.kind === e.kind && m.id === e.id);
+  const warn = (/** @type {import('../ts/live/quickRack').LibraryRef} */ e) => missing.some((m) => m.kind === e.kind && m.id === e.id);
   const sessionHeading =
     state.loadedId ||
     (String(state.name || "").trim() !== "Untitled Session" && String(state.name || "").trim())
       ? String(state.name).trim()
       : "Not saved yet";
-  const row = (e) => {
+  const row = (/** @type {import('../ts/live/metaMenu').LibraryRow} */ e) => {
     const editing = libraryRename?.kind === e.kind && libraryRename?.id === e.id;
     const index = allSourceEntries.findIndex((row) => row.id === e.id),
       tooltip = __xenMetaEntryTooltip(e, index);
@@ -803,7 +803,7 @@ function __XenMetaEditor({ onClose }) {
       e.kind + ":" + e.id
     );
   };
-  const tile = (e, i) => {
+  const tile = (/** @type {import('../ts/live/quickRack').LibraryRef} */ e, /** @type {number} */ i) => {
     const tint = __xenMetaItemTint(e);
     /* SONG-PART-TAGS-02: part colours by default */ return u.jsxs(
       "div",
@@ -940,7 +940,7 @@ function __XenMetaEditor({ onClose }) {
     __XenMetaEditE3.cancel();
     __XenMetaEditE3b.cancel();
     __XenMetaForgeIntake.cancel();
-    let route;
+    let /** @type {import('../ts/live/editRoute').EditRoute | null} */ route;
     try {
       route = await __XenMetaEditResolver.inspectSource(target);
     } catch {
@@ -1032,7 +1032,7 @@ function __XenMetaEditor({ onClose }) {
       setNotice("Fill preview unavailable: " + String(error?.message || error));
     }
   };
-  const fillLane = (role, title, icon) =>
+  const fillLane = (/** @type {string} */ role, /** @type {string} */ title, /** @type {string} */ icon) =>
     u.jsxs("div", {
       className: "xen-fill-lane",
       "data-xen-fill-column": role,
@@ -1422,7 +1422,7 @@ function __XenMetaEditor({ onClose }) {
   });
   const engageTicket = P.useRef(0),
     engageCurrent = P.useRef(null);
-  const engageIdentity = (value, before) =>
+  const engageIdentity = (/** @type {import('../ts/live/sessionStore').SessionSnapshot} */ value, /** @type {import('../ts/live/sessionStore').SessionSnapshot} */ before) =>
     JSON.stringify([
       value.loadedId,
       value.name,
@@ -1472,9 +1472,9 @@ function __XenMetaEditor({ onClose }) {
       if (ticket === engageTicket.current) setNotice("Session preparation: " + error.message);
     }
   };
-  const actions = (name, fn, disabled = false) =>
+  const actions = (/** @type {string} */ name, fn, disabled = false) =>
     u.jsx("button", { type: "button", disabled, onClick: fn, children: name });
-  const kindColorButtons = (channel, hex) =>
+  const kindColorButtons = (/** @type {'border' | 'background' | 'both'} */ channel, /** @type {string} */ hex) =>
     u.jsx("div", {
       className: "xen-meta-kind-buttons",
       role: "group",
@@ -1681,7 +1681,7 @@ function __XenMetaEditor({ onClose }) {
                             },
                             onKeyDown: (event) => {
                               const idx = __XenSongKinds.indexOf(k);
-                              let next = null;
+                              let /** @type {string | null} */ next = null;
                               if (event.key === "ArrowRight" || event.key === "ArrowDown")
                                 next = __XenSongKinds[(idx + 1) % 5];
                               else if (event.key === "ArrowLeft" || event.key === "ArrowUp")

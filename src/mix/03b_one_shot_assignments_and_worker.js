@@ -116,7 +116,7 @@ const __XenOneShotAssignments = (() => {
       if (!updated) return false;
       draft[role][index] = updated;
     });
-  const barSeconds = (bpm, beatsPerBar = 4) => QA.computeOneShotBarSeconds(bpm, beatsPerBar);
+  const barSeconds = (/** @type {number | undefined} */ bpm, beatsPerBar = 4) => QA.computeOneShotBarSeconds(bpm, beatsPerBar);
   return Object.freeze({
     snapshot,
     subscribe,
@@ -141,7 +141,7 @@ const __XenOneShotLivePort = (() => {
   let /** @type {{ ctx: AudioContext; getBus: (ctx: AudioContext) => AudioNode } | null} */ current = null,
     powerActive = false;
   return Object.freeze({
-    setPower(active) {
+    setPower(/** @type {boolean} */ active) {
       powerActive = active === true;
       if (!powerActive && typeof __XenOneShotAudio !== "undefined") __XenOneShotAudio.stopAll();
     },
@@ -587,7 +587,7 @@ self.onmessage=e=>{
     }
     function pump() {
       if (active || !queued.length) return;
-      let w;
+      let /** @type {Worker} */ w;
       try {
         w = ensure();
       } catch (error) {
@@ -722,7 +722,7 @@ self.onmessage=e=>{
   // hover: the assigned Fills of the active Session are rendered again at once
   // (debounced, so a burst of library events costs one pass), and a press
   // shortly after the change finds a ready variant instead of silence.
-  let rewarmTimer = null;
+  let /** @type {number | null} */ rewarmTimer = null;
   function rewarmSoon() {
     clearTimeout(rewarmTimer);
     rewarmTimer = setTimeout(() => {
@@ -1597,7 +1597,7 @@ const __XenMaterialPitchVariants = (() => {
     };
   return Object.freeze({
     resolve,
-    version: (id) => versions.get(id) ?? 0,
+    version: (/** @type {string} */ id) => versions.get(id) ?? 0,
     revision: () => revision,
     subscribe: (fn) => (listeners.add(fn), () => listeners.delete(fn)),
     diagnostics: () => ({
@@ -1635,7 +1635,7 @@ const __XenQuick = (() => {
   let /** @type {Record<string, string | null>} */ selectedByKind = {},
     /** @type {import('../ts/live/quickRack').QuickSnapshot['hotkeys']} */ hotkeys = { material: [], rootFollow: [] },
     /** @type {import('../ts/live/quickRack').QuickSnapshot['tilePulse']} */ tilePulse = null,
-    tileTimer = null,
+    /** @type {number | null} */ tileTimer = null,
     tileSerial = 0;
   /** @type {import('../ts/live/quickRack').QuickSnapshot} */
   let snapshot = { items, active, pulse, hotkeys, tilePulse, storageError, selectedByKind };
@@ -2020,7 +2020,7 @@ function __xenQuickAfterMaterialRemoved(entry, params, update) {
     update({ materialLoopId: next, materialLoopActive: true });
   } else update({ materialLoopActive: false });
 }
-function __xenQuickSessionAdapterEntries(kind, baseEntries) {
+function __xenQuickSessionAdapterEntries(/** @type {string} */ kind, baseEntries) {
   if (kind !== "material") return baseEntries;
   const ids = new Set(__XenMetaSessions.activeSessionTakeIds());
   const base = baseEntries.filter((e) => !e.sessionTake || ids.has(e.id));
@@ -2030,7 +2030,7 @@ function __xenQuickSessionAdapterEntries(kind, baseEntries) {
     ...bs().entries.filter((e) => e.sessionTake && ids.has(e.id) && !seen.has(e.id))
   ];
 }
-function __useQuickAdapter(kind, entries, selected, choose) {
+function __useQuickAdapter(/** @type {string} */ kind, entries, /** @type {string} */ selected, choose) {
   const ref = P.useRef();
   ref.current = { entries, selected, choose };
   P.useEffect(
@@ -2076,7 +2076,7 @@ function __useQuickAdapter(kind, entries, selected, choose) {
     __XenQuick.setSelected(kind, selected);
   }, [kind, selected]);
 }
-function __useQuickActive(kind, id, name, open = true, onClose) {
+function __useQuickActive(/** @type {string} */ kind, /** @type {string} */ id, /** @type {string} */ name, open = true, onClose) {
   const close = P.useRef(onClose);
   close.current = onClose;
   P.useEffect(() => {
@@ -2114,7 +2114,7 @@ const __XenQuickDragBindings = new WeakMap();
 /* COLOR-CODE-MENUS-01: the entries of the own menus (Material Track, Root Follow Loop, Drums, Bass, Fretboard) show the colour
    code their Quick Rack card has (session colour of the live session, else song-part colours): a band on the left in the
    border colour, a hint of the card colour behind. No colour code: untouched. Quick Rack / Meta tiles colour themselves. */
-function __xenApplyColorCode(/** @type {HTMLElement} */ node, kind, id, name) {
+function __xenApplyColorCode(/** @type {HTMLElement} */ node, /** @type {string} */ kind, /** @type {string} */ id, /** @type {string} */ name) {
   if (!node || node.closest?.(".xen-quick-tile,.xen-meta-tile")) return;
   let c = {};
   try {
@@ -2135,7 +2135,7 @@ function __xenApplyColorCode(/** @type {HTMLElement} */ node, kind, id, name) {
     node.style.removeProperty("--xen-code-bg");
   }
 }
-function __quickProps(kind, id, name, sort) {
+function __quickProps(/** @type {string} */ kind, /** @type {string} */ id, /** @type {string} */ name, sort) {
   return {
     draggable: false,
     ref: (node) => {

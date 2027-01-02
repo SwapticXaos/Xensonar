@@ -10,7 +10,7 @@ function __f356ProjectCeciliaStates(job,material){
  const atlas=job.model?.atlas;
  if(!atlas?.nodes?.length||!material?.runs?.length)return material;
  const hop=atlas.hop||Math.max(1,Math.round(job.model.sampleRate*.02));
- const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
+ const clamp=(/** @type {number} */ v,/** @type {number} */ a,/** @type {number} */ b)=>Math.max(a,Math.min(b,v));
  for(const run of material.runs){
   if(run.states?.length)continue;
   const length=Math.max(1,run.endSample-run.startSample),span=Math.max(1,run.sourceEnd-run.sourceStart+1);

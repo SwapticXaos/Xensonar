@@ -99,7 +99,7 @@ function __f52EnsureDrumGrid(base) {
 }
 
 /* One canonical beat, one sample-slot commit path in both rooms. */
-function __f52CommitSharedDrumGrid(next, { newPattern = false } = {}) {
+function __f52CommitSharedDrumGrid(/** @type {import('../ts/live/drumMachine').EditableGrid | Xen.DrumGrid} */ next, { newPattern = false } = {}) {
   const machine = __mlSharedDrumMachine,
     snapshot = machine.snapshot,
     edit = machine.liveEdit;
@@ -120,7 +120,7 @@ function __f52CommitSharedDrumGrid(next, { newPattern = false } = {}) {
   });
 }
 /* P3 Drum lane micro mixer: the on-grid gesture and inspector edit the SAME audio parameters. */
-function __f52MixerRead(lane) {
+function __f52MixerRead(/** @type {string} */ lane) {
   const m = __mlSharedDrumMachine,
     s = m.snapshot,
     e = m.liveEdit;
@@ -140,7 +140,7 @@ function __f52MixerRead(lane) {
 const __xenDrumVolumeCommit = (() => {
   let depth = 0,
     dirty = false,
-    timer = null;
+    /** @type {number | null} */ timer = null;
   const clear = () => {
     if (timer !== null) {
       clearTimeout(timer);
@@ -163,7 +163,7 @@ const __xenDrumVolumeCommit = (() => {
       console.error("[xensonar][drum-volume-commit]", error)
     );
   };
-  const schedule = (ms) => {
+  const schedule = (/** @type {number} */ ms) => {
     clear();
     timer = setTimeout(flush, ms);
   };
@@ -262,7 +262,7 @@ function __xenRequestDrumMuteRefresh() {
 function __f52EQLegacyCurve(/** @type {import('../ts/runtime/drumEqAndBeatLibrary').DrumLaneEqV1} */ eq) {
   return __XenTs_drumGridAndEqViewMath.buildLegacyDrumEqCurve(eq);
 }
-function __f52EQEditor(rawEq) {
+function __f52EQEditor(/** @type {import('../ts/runtime/drumEqAndBeatLibrary').DrumLaneEqConfig} */ rawEq) {
   const eq = __f52EQNormalize(rawEq);
   return eq.schema === "drum-lane-eq-v2"
     ? eq
@@ -473,7 +473,7 @@ const __f52HitScope = (() => {
   const ls = new Set();
   return {
     get: () => v,
-    set: (x) => {
+    set: (/** @type {string} */ x) => {
       v = x === "lane" ? "lane" : "hit";
       try {
         localStorage.setItem("xensonar.drumHitScope.v1", v);
@@ -541,7 +541,7 @@ function __F52HitScopeSwitch({ lane, hitAvailable = true }) {
 
 /* Independent Drum Pattern creation: never rename a preset or playlist alias.
  * This helper is shared by the compact Save As action and Manager New Entry. */
-async function __f52SaveNewDrumConfig(name) {
+async function __f52SaveNewDrumConfig(/** @type {string} */ name) {
   const title = String(name || "").trim();
   if (!title) throw Error("A name is required for a new Drum Pattern.");
   const snapshot = __mlSharedDrumMachine.snapshot,
@@ -626,12 +626,12 @@ function __mlCompactDrumGrid() {
   const [saving, setSaving] = P.useState(false),
     [saveStatus, setSaveStatus] = P.useState("");
   const [previewStatus, setPreviewStatus] = P.useState("");
-  const [drumStatusHost, setDrumStatusHost] = P.useState(null);
+  const [drumStatusHost, setDrumStatusHost] = P.useState(/** @type {HTMLElement | null} */ (null));
   P.useEffect(() => {
     setDrumStatusHost(document.querySelector("[data-xen-drum-status-slot]"));
   }, []);
   const [selectedHit, setSelectedHit] = P.useState(null);
-  const [selectedLane, setSelectedLane] = P.useState(null);
+  const [selectedLane, setSelectedLane] = P.useState(/** @type {string | null} */ (null));
   const microDrag = P.useRef(null);
   const [detailOpen, setDetailOpen] = P.useState(false);
   const [sampleRows, setSampleRows] = P.useState([]),
@@ -643,7 +643,7 @@ function __mlCompactDrumGrid() {
     laneDrag = P.useRef(null);
   const [soloLanes, setSoloLanes] = P.useState(() => new Set()),
     soloBackupRef = P.useRef(null);
-  const toggleSoloLane = (lane, allRows) => {
+  const toggleSoloLane = (/** @type {string} */ lane, /** @type {string[]} */ allRows) => {
     const next = new Set(soloLanes);
     if (next.has(lane)) next.delete(lane);
     else {
@@ -663,7 +663,7 @@ function __mlCompactDrumGrid() {
       for (const r of allRows) __f52MixerSet(r, { muted: !next.has(r) });
     }
   };
-  const toggleSamplePicker = (lane, /** @type {Xen.FieldInput} */ event) => {
+  const toggleSamplePicker = (/** @type {string} */ lane, /** @type {Xen.FieldInput} */ event) => {
     if (samplePicker?.lane === lane) {
       setSamplePicker(null);
       return;
@@ -677,7 +677,7 @@ function __mlCompactDrumGrid() {
       top: Math.max(8, Math.min(window.innerHeight - height - 8, box.top))
     });
   };
-  const openDrumLaneEditor = (lane, /** @type {Xen.FieldInput} */ event) => {
+  const openDrumLaneEditor = (/** @type {string} */ lane, /** @type {Xen.FieldInput} */ event) => {
     if (laneDrag.current?.suppressClick) {
       event.preventDefault();
       laneDrag.current = null;
@@ -709,7 +709,7 @@ function __mlCompactDrumGrid() {
           }
     );
   };
-  const beginLaneDrag = (/** @type {Xen.PointerInput} */ event, lane) => {
+  const beginLaneDrag = (/** @type {Xen.PointerInput} */ event, /** @type {string} */ lane) => {
     if (event.button !== 0) return;
     const rect = event.currentTarget.getBoundingClientRect();
     laneDrag.current = {
@@ -721,7 +721,7 @@ function __mlCompactDrumGrid() {
     };
     event.currentTarget.setPointerCapture?.(event.pointerId);
   };
-  const moveLaneDrag = (/** @type {Xen.PointerInput} */ event, lane) => {
+  const moveLaneDrag = (/** @type {Xen.PointerInput} */ event, /** @type {string} */ lane) => {
     const gesture = laneDrag.current;
     if (!gesture || gesture.lane !== lane || gesture.pointerId !== event.pointerId) return;
     if (!gesture.dragged) {
@@ -737,7 +737,7 @@ function __mlCompactDrumGrid() {
     );
     if (Math.abs(__f52MixerRead(lane).volume - volume) > 0.008) __f52MixerSet(lane, { volume });
   };
-  const endLaneDrag = (/** @type {Xen.PointerInput} */ event, lane) => {
+  const endLaneDrag = (/** @type {Xen.PointerInput} */ event, /** @type {string} */ lane) => {
     const gesture = laneDrag.current;
     if (!gesture || gesture.lane !== lane || gesture.pointerId !== event.pointerId) return;
     if (gesture.dragged) {
@@ -811,7 +811,7 @@ function __mlCompactDrumGrid() {
   const markerStepRef = P.useRef(-1),
     litMarkerRef = P.useRef(null),
     stepsRef = P.useRef(16);
-  const paintMarkerStep = P.useCallback((step) => {
+  const paintMarkerStep = P.useCallback((/** @type {number} */ step) => {
     markerStepRef.current = step;
     const host = timingStrip.current;
     if (!host) return;
@@ -832,7 +832,7 @@ function __mlCompactDrumGrid() {
     let raf = 0,
       last = -2,
       alive = true;
-    const tick = (rafTs) => {
+    const tick = (/** @type {number} */ rafTs) => {
       if (!alive) return;
       if (typeof document === "undefined" || !document.hidden) {
         const raw = __mlSharedDrumMachine.previewOwned
@@ -905,11 +905,11 @@ function __mlCompactDrumGrid() {
   }, [bars, seg, steps, paintMarkerStep]);
   const columns = __mlDrumGridColumns(grid),
     minWidth = Math.max(500, steps * 27 + __mlDrumLabelWidth);
-  const commit = (next, options) => {
+  const commit = (/** @type {Xen.DrumGrid | import('../ts/live/drumMachine').EditableGrid} */ next, options) => {
     setSaveStatus("");
     __f52CommitSharedDrumGrid(next, options);
   };
-  const update = (lane, index, value) => {
+  const update = (/** @type {string} */ lane, /** @type {number} */ index, /** @type {number} */ value) => {
     const latest = __mlSharedDrumMachine.liveEdit?.grid || grid;
     if (!latest.laneSteps[lane] || index < 0 || index >= latest.stepCount) return;
     if (Math.abs((latest.laneSteps[lane][index] || 0) - value) < 1e-5) return;
@@ -918,7 +918,7 @@ function __mlCompactDrumGrid() {
     if (next.stepPrograms?.[lane]?.[index]) next.stepPrograms[lane][index].value = value;
     commit(next);
   };
-  const begin = (event, lane, index) => {
+  const begin = (/** @type {import('../ts/runtime/react').UiPointerEvent<HTMLButtonElement>} */ event, /** @type {string} */ lane, /** @type {number} */ index) => {
     if (event.button !== 0 && event.button !== 2) return;
     event.preventDefault();
     const old = (__mlSharedDrumMachine.liveEdit?.grid || grid).laneSteps[lane]?.[index] || 0;
@@ -929,7 +929,7 @@ function __mlCompactDrumGrid() {
     painting.current = { lane, value, button: event.button };
     update(lane, index, value);
   };
-  const stepOver = (event, lane, index) => {
+  const stepOver = (/** @type {import('../ts/runtime/react').UiPointerEvent<HTMLButtonElement>} */ event, /** @type {string} */ lane, /** @type {number} */ index) => {
     const p = painting.current;
     if (p && event.buttons & (p.button === 2 ? 2 : 1) && p.lane === lane)
       update(lane, index, p.value);
@@ -953,12 +953,12 @@ function __mlCompactDrumGrid() {
     if (Math.abs(next.segmentMarkers[marker.index] - latest.segmentMarkers[marker.index]) > 1e-7)
       commit(next);
   };
-  const setStepDetail = (field, value) => {
+  const setStepDetail = (field, /** @type {number} */ value) => {
     if (selected) __f52PatchDrumScoped(selected.lane, selected.index, field, value);
     else if (activeLane) __f52PatchDrumLane(activeLane, field, value);
   };
   // Dragging the leading edge edits one hit, not the global segment boundaries.
-  const beginMicro = (/** @type {Xen.PointerInput} */ event, lane, index) => {
+  const beginMicro = (/** @type {Xen.PointerInput} */ event, /** @type {string} */ lane, /** @type {number} */ index) => {
     if (event.button !== 0) return;
     event.preventDefault();
     event.stopPropagation();
@@ -1004,14 +1004,14 @@ function __mlCompactDrumGrid() {
       event.currentTarget.releasePointerCapture(event.pointerId);
     __mlSharedDrumMachine.endGesture();
   };
-  const chooseSample = (lane, id) => {
+  const chooseSample = (/** @type {string} */ lane, /** @type {string} */ id) => {
     const next = __f52EnsureDrumGrid(__mlSharedDrumMachine.liveEdit?.grid || grid),
       row = sampleRows.find((item) => item.id === id);
     next.sampleSlots[lane] = { ...next.sampleSlots[lane], id, name: row?.name || "" };
     commit(next);
     setSampleNotice(row ? "Linked " + row.name + " to " + lane + "." : lane + " cleared.");
   };
-  const uploadSample = async (lane, /** @type {File} */ file) => {
+  const uploadSample = async (/** @type {string} */ lane, /** @type {File} */ file) => {
     if (!file) return;
     const source = __f351DrumSource(__mlSharedDrumMachine.snapshot);
     setSampleNotice("Adding " + file.name + " to sample database…");
@@ -1053,7 +1053,7 @@ function __mlCompactDrumGrid() {
         stepValue
       )
     : null;
-  const beginMarker = (/** @type {Xen.PointerInput} */ event, index, bar) => {
+  const beginMarker = (/** @type {Xen.PointerInput} */ event, /** @type {number} */ index, /** @type {number} */ bar) => {
     if (event.button !== 0) return;
     event.preventDefault();
     event.stopPropagation();
@@ -2514,13 +2514,13 @@ function Ace(e) {
   const chosen = __XenTs_drumGridAndEqViewMath.stepDrumPlaylistEntry(nM(e), XG(e), e.direction);
   return chosen ? YG(chosen) : null;
 }
-function xce(e, t) {
+function xce(/** @type {string} */ e, /** @type {string} */ t) {
   const n = Yl(),
     r = { ...n.aliases },
     a = t.trim();
   (a ? (r[e] = a) : delete r[e], $y({ ...n, aliases: r }));
 }
-function Mce(e) {
+function Mce(/** @type {string} */ e) {
   const t = Yl();
   if (t.hiddenIds.includes(e)) return t;
   const n = { ...t, hiddenIds: [...t.hiddenIds, e] };

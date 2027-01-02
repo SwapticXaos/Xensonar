@@ -14,18 +14,18 @@ if(typeof window!=='undefined'&&!window.__xenNoCanvasDragV1){
 // EQ-P5: acoustic geometry, not a fitted/visually smoothed drawing.
 // White markers sample exactly the same response array as the white curve.
 // The function does not plan, optimize, or allocate new DSP filters.
-function __xenEqProfileAt(profile,x){
+function __xenEqProfileAt(profile,/** @type {number} */ x){
  const xs=profile.x,dbs=profile.db;
  if(x<=xs[0])return dbs[0];
  const last=xs.length-1;if(x>=xs[last])return dbs[last];
  let lo=0,hi=last;while(hi-lo>1){const m=(lo+hi)>>1;if(xs[m]<=x)lo=m;else hi=m}
  const t=(x-xs[lo])/(xs[hi]-xs[lo]);return dbs[lo]*(1-t)+dbs[hi]*t;
 }
-function __xenEqBandVisuals(eqView,drawnCurve){
+function __xenEqBandVisuals(eqView,/** @type {number[]} */ drawnCurve){
  const {cfg,plan,profile}=eqView;
  if(cfg.mode==='raster')return (plan.anchors||[]).map(band=>({x:band.x,actual:band.actual,goal:band.goal}));
  const top=Math.min(20000,(eqView.sampleRate||48000)*.45),ratio=Math.log(top/20);
- const sample=(data,x)=>{const pos=x*(data.length-1),i=Math.floor(pos),t=pos-i;
+ const sample=(/** @type {number[]} */ data,/** @type {number} */ x)=>{const pos=x*(data.length-1),i=Math.floor(pos),t=pos-i;
   return data[i]*(1-t)+data[Math.min(i+1,data.length-1)]*t;
  };
  return (plan.filters||[]).map((filter,index)=>({filter,index})).filter(({filter})=>filter.type==='peaking'&&Math.abs(filter.gain)>.1).map(({filter,index})=>{
@@ -37,7 +37,7 @@ function __xenEqBandVisuals(eqView,drawnCurve){
 /* One screen-space hit-test for *both* hover and drag. The pointer is
  * measured in CSS pixels, the curve in canvas pixels, so the 11px target
  * stays stable at high-DPI and different panel widths. */
-function __xenEqHitMarker(view,curve,/** @type {HTMLCanvasElement} */ canvas,clientX,clientY){
+function __xenEqHitMarker(view,curve,/** @type {HTMLCanvasElement} */ canvas,/** @type {number} */ clientX,/** @type {number} */ clientY){
  const rect=canvas.getBoundingClientRect(),pos=PF(canvas),cfg=view.cfg;
  const mx=(clientX-rect.left)*canvas.width/rect.width,my=(clientY-rect.top)*canvas.height/rect.height;
  let picked=null,nearest=11;
@@ -53,7 +53,7 @@ function __xenEqHitMarker(view,curve,/** @type {HTMLCanvasElement} */ canvas,cli
 function __xenEqPaint(/** @type {any} */ {canvas,field,brushPreview,eqView}) {
  const /** @type {CanvasRenderingContext2D} */ ctx=canvas.getContext('2d');if(!ctx)return;
  const {padX,padY,usableW,usableH,midY,ampH}=PF(canvas),cfg=eqView.cfg;
- const x=i=>padX+i*usableW,y=v=>midY-v*ampH;
+ const x=(/** @type {number} */ i)=>padX+i*usableW,/** @param {number} v */ y=v=>midY-v*ampH;
  const curve=gc(field).resolved,markers=__xenEqBandVisuals(eqView,curve);
  ctx.clearRect(0,0,canvas.width,canvas.height);ctx.fillStyle='#071217';ctx.fillRect(0,0,canvas.width,canvas.height);
  ctx.save();ctx.beginPath();ctx.rect(padX,padY,usableW,usableH);ctx.clip();
@@ -135,7 +135,7 @@ const __xenEqToolPreference=(()=>{
   const next=event.newValue==='morph'?'morph':'draw';
   if(next!==mode){mode=next;for(const listener of listeners)listener()}
  });
- return {get:()=>mode,subscribe:fn=>{listeners.add(fn);return()=>listeners.delete(fn)},set:next=>{
+ return {get:()=>mode,subscribe:fn=>{listeners.add(fn);return()=>listeners.delete(fn)},set:(/** @type {string | number} */ next)=>{
   if(next!=='draw'&&next!=='morph')return;
   if(mode===next)return;
   mode=next;try{localStorage.setItem(key,mode)}catch{}
@@ -151,7 +151,7 @@ function __xenEQFloatClamp(/** @type {HTMLElement} */ panel,left,top){
  const maxTop=Math.max(8,window.innerHeight-rect.height-8);
  return {left:Math.max(8,Math.min(maxLeft,left)),top:Math.max(8,Math.min(maxTop,top))};
 }
-function __xenEQFloatApply(panel,position){
+function __xenEQFloatApply(/** @type {HTMLElement} */ panel,position){
  const next=__xenEQFloatClamp(panel,position.left,position.top);
  panel.style.left=next.left+'px';panel.style.top=next.top+'px';
  return next;
@@ -160,15 +160,15 @@ const __xenWaveOfflineRates=new Map();
 // Offline EQ is a transient owner of the *existing* Live-Room model and planner.
 // It never becomes an audio device and never persists as an instrument EQ.
 globalThis.__XenWaveOfflineEQ=Object.freeze({
- get:key=>__XenEQ.get(key),
+ /** @param {string | undefined} key */ get:(key)=>__XenEQ.get(key),
  set:(key,patch)=>{if(!key.startsWith('waveOffline:'))throw Error('Offline EQ owner required');return __XenEQ.set(key,patch)},
- plan:(cfg,rate)=>__XenEQ.plan(cfg,rate),
+ plan:(cfg,/** @type {number} */ rate)=>__XenEQ.plan(cfg,rate),
  response:(cfg,rate,count)=>__XenEQ.response(cfg,rate,count),
  subscribe:fn=>__XenEQ.subscribe(fn),
  revision:()=>__XenEQ.revision(),
- registerRate:(key,rate)=>__xenWaveOfflineRates.set(key,rate),
+ registerRate:(/** @type {string} */ key,/** @type {number} */ rate)=>__xenWaveOfflineRates.set(key,rate),
  has:key=>Object.prototype.hasOwnProperty.call(__XenEQ.snapshot(),key),
- drop:key=>{if(!key?.startsWith('waveOffline:'))return;__xenWaveOfflineRates.delete(key);__XenEQ.dropOffline(key);}
+ drop:(/** @type {string | undefined} */ key)=>{if(!key?.startsWith('waveOffline:'))return;__xenWaveOfflineRates.delete(key);__XenEQ.dropOffline(key);}
 });
 function __XenEQPanel({sourceKey,owner,onClose,expanded,setExpanded}) {
  const staticMode=/^(particle|wave|keyboard):instrument$/.test(sourceKey)||/^oneShot:/.test(sourceKey)||/^waveOffline:/.test(sourceKey);
@@ -217,7 +217,7 @@ function __XenEQPanel({sourceKey,owner,onClose,expanded,setExpanded}) {
  const [patternName,setPatternName]=P.useState(''),[saveFrom,setSaveFrom]=P.useState('current');
  const [chosenPattern,setChosenPattern]=P.useState(''),[removeArmed,setRemoveArmed]=P.useState(false),[patternNotice,setPatternNotice]=P.useState('');
  const savedPatterns=__XenEQ.listPatterns(),frozenPattern=__XenEQ.frozen();
- const report=(result,success)=>setPatternNotice(result.ok?success:result.error||'EQ pattern operation failed');
+ const report=(result,/** @type {string} */ success)=>setPatternNotice(result.ok?success:result.error||'EQ pattern operation failed');
  P.useEffect(()=>{if(!patternNotice)return;const id=setTimeout(()=>setPatternNotice(''),2600);return()=>clearTimeout(id)},[patternNotice]);
  const selectedLibraryPattern=savedPatterns.find(p=>p.id===chosenPattern)||savedPatterns[0]||null;
  const savePattern=()=>{const result=saveFrom==='frozen'?__XenEQ.saveFrozenPattern(patternName):__XenEQ.savePattern(sourceKey,patternName);report(result,'Saved '+patternName.trim());if(result.ok){setSaveOpen(false);setChosenPattern(/** @type {string} */ (result.id));setPatternName('')}};
@@ -225,8 +225,8 @@ function __XenEQPanel({sourceKey,owner,onClose,expanded,setExpanded}) {
  const [brushTools,setBrushTools]=P.useState({size:42,intensity:.58,hardness:0,fluidity:0});
  const toolMode=P.useSyncExternalStore(__xenEqToolPreference.subscribe,__xenEqToolPreference.get,__xenEqToolPreference.get);
  const tools={...brushTools,mode:toolMode};
- const editTool=(field,value)=>field==='mode'?__xenEqToolPreference.set(value):setBrushTools(previous=>({...previous,[field]:value}));
- const toolSlider=(name,field,min,max,step,format)=>u.jsxs('label',{className:'xen-eq-tool-slider',children:[
+ /** @param {string} field @param {number | string} value */ const editTool=(field,value)=>field==='mode'?__xenEqToolPreference.set(value):setBrushTools(previous=>({...previous,[field]:value}));
+ const toolSlider=(/** @type {string} */ name,/** @type {string} */ field,/** @type {number} */ min,/** @type {number} */ max,/** @type {number} */ step,format)=>u.jsxs('label',{className:'xen-eq-tool-slider',children:[
   u.jsxs('span',{children:[u.jsx('span',{children:name}),u.jsx('output',{children:format(tools[field])})]}),
   u.jsx(__XenRange,{type:'range',min,max,step,value:tools[field],'aria-label':'EQ brush '+field,onChange:event=>editTool(field,Number(event.target.value))})
  ]});
@@ -255,13 +255,13 @@ function __XenEQPanel({sourceKey,owner,onClose,expanded,setExpanded}) {
  // Supply one shared undo contract for both the intercepted gesture and MWCM
  // Morph/Warp + Reset, while preserving independent A and B undo stacks.
  const undoStacks=P.useRef({a:[],b:[]});
- const historyFor=name=>({
+ const historyFor=(/** @type {string} */ name)=>({
   get canUndo(){return undoStacks.current[name].length>0},
   capture(){const stack=undoStacks.current[name],cfg=__XenEQ.get(sourceKey);stack.push({curve:[...cfg[name]],manualCenters:[...(cfg.manualCenters||[])]});if(stack.length>24)stack.shift()},
   undo(){const previous=undoStacks.current[name].pop();if(previous)__XenEQ.set(sourceKey,{[name]:previous.curve,manualCenters:previous.manualCenters})}
  });
  const manualDrag=P.useRef(null),manualFrame=P.useRef(/** @type {number | null} */ (null)),manualNext=P.useRef(null);
- function handleGesture(name,phase,/** @type {Xen.PointerInput} */ event,view){
+ function handleGesture(/** @type {string} */ name,/** @type {string} */ phase,/** @type {Xen.PointerInput} */ event,view){
   const held=manualDrag.current;
   if(phase==='down'){
    if(cfg.mode!=='adaptive'||event.target?.tagName?.toLowerCase()!=='canvas'||event.button!==0)return false;
@@ -299,7 +299,7 @@ function __XenEQPanel({sourceKey,owner,onClose,expanded,setExpanded}) {
  }
  P.useEffect(()=>()=>{if(manualFrame.current!==null)cancelAnimationFrame(manualFrame.current)},[sourceKey]);
  const rasterDrag=P.useRef(null);
- function rasterGesture(name,phase,/** @type {Xen.PointerInput} */ event){
+ function rasterGesture(/** @type {string} */ name,/** @type {string} */ phase,/** @type {Xen.PointerInput} */ event){
   let drag=rasterDrag.current;
   if(phase==='down'){
    if(cfg.mode!=='raster'||tools.mode!=='draw'||event.target?.tagName?.toLowerCase()!=='canvas'||(event.pointerType==='mouse'&&event.button!==0))return;
@@ -327,8 +327,8 @@ function __XenEQPanel({sourceKey,owner,onClose,expanded,setExpanded}) {
   }
   event.preventDefault();event.stopPropagation();
  }
- const routePointer=(name,phase,event,view)=>{if(!handleGesture(name,phase,event,view))rasterGesture(name,phase,event)};
- const editor=(name,/** @type {import('../../ts/runtime/localFieldCurves').LocalFieldState} */ field,view)=>u.jsx('div',{className:'xen-eq-profile','data-eq-paint':name,onPointerDownCapture:event=>routePointer(name,'down',event,view),onPointerMoveCapture:event=>routePointer(name,'move',event,view),onPointerUpCapture:event=>routePointer(name,'up',event,view),onPointerCancelCapture:event=>routePointer(name,'cancel',event,view),onPointerDown:()=>__XenEQ.startGesture(sourceKey),onPointerUp:()=>__XenEQ.endGesture(sourceKey),onPointerCancel:()=>__XenEQ.endGesture(sourceKey),onLostPointerCapture:event=>{routePointer(name,'lost',event,view);__XenEQ.endGesture(sourceKey)},children:u.jsx(G$,{fieldInput:field,historyKey:sourceKey+':'+name,historyController:historyFor(name),title:staticMode?'EQ':name.toUpperCase(),description:'',statusDescription:'',fixedTarget:'dynamic-fade',compact:true,eqView:view,eqTool:tools,onCommit:value=>change({[name]:[...value.deformation.curve]})})},name);
+ const routePointer=(/** @type {string} */ name,/** @type {string} */ phase,/** @type {import('../../ts/runtime/react').UiPointerEvent<HTMLDivElement>} */ event,view)=>{if(!handleGesture(name,phase,event,view))rasterGesture(name,phase,event)};
+ /** @param {string} name @param {import('../../ts/runtime/localFieldCurves').LocalFieldState} field */ const editor=(name,field,view)=>u.jsx('div',{className:'xen-eq-profile','data-eq-paint':name,onPointerDownCapture:event=>routePointer(name,'down',event,view),onPointerMoveCapture:event=>routePointer(name,'move',event,view),onPointerUpCapture:event=>routePointer(name,'up',event,view),onPointerCancelCapture:event=>routePointer(name,'cancel',event,view),onPointerDown:()=>__XenEQ.startGesture(sourceKey),onPointerUp:()=>__XenEQ.endGesture(sourceKey),onPointerCancel:()=>__XenEQ.endGesture(sourceKey),onLostPointerCapture:event=>{routePointer(name,'lost',event,view);__XenEQ.endGesture(sourceKey)},children:u.jsx(G$,{fieldInput:field,historyKey:sourceKey+':'+name,historyController:historyFor(name),title:staticMode?'EQ':name.toUpperCase(),description:'',statusDescription:'',fixedTarget:'dynamic-fade',compact:true,eqView:view,eqTool:tools,onCommit:value=>change({[name]:[...value.deformation.curve]})})},name);
  return u.jsxs('div',{className:'xen-eq-panel'+(expanded?' is-expanded':'')+(staticMode?' is-static':''),'data-eq-source':sourceKey,ref:windowRoot,role:'region','aria-label':owner+' Equalizer',onKeyDown:event=>{event.stopPropagation();if(event.key==='Escape')onClose()},onPointerDown:event=>event.stopPropagation(),children:[
   u.jsxs('header',{className:'xen-eq-window-bar',title:'Drag here to move the EQ window',onPointerDown:windowDragStart,onPointerMove:windowDragMove,onPointerUp:windowDragEnd,onPointerCancel:windowDragEnd,onLostPointerCapture:windowDragEnd,children:[u.jsx('strong',{children:'EQ · '+owner}),u.jsx('button',{'aria-label':'Close Equalizer',onClick:onClose,children:'×'})]}),
   u.jsxs('div',{className:'xen-eq-toolbar',children:[

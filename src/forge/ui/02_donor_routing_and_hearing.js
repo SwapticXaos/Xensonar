@@ -1,5 +1,5 @@
 /** Cold Forge audition ownership. Selection is explicit; no raw/canvas import. */
-function __createDonorRoutingF317(runtime, rawPlayer, engine) {
+function __createDonorRoutingF317(runtime, /** @type {SeamlessLoopPlayer} */ rawPlayer, /** @type {g5e} */ engine) {
   let serial = 0,
     invoking = 0,
     state = { phase: "idle", activeId: null, sourceRevision: -1, draftId: "", message: "" };
@@ -393,7 +393,7 @@ function T6e(/** @type {Float64Array} */ e, /** @type {Float64Array} */ t) {
   }
   fft.fft(e, t, false, false);
 }
-function L6e(e) {
+function L6e(/** @type {number} */ e) {
   if (globalThis.__XenFFT && typeof globalThis.__XenFFT.nextPowerOfTwo === "function") {
     return globalThis.__XenFFT.nextPowerOfTwo(e);
   }
@@ -401,12 +401,12 @@ function L6e(e) {
   for (; t < e;) t <<= 1;
   return t;
 }
-function B6e(e) {
+function B6e(/** @type {number} */ e) {
   const t = new Float64Array(e);
   for (let n = 0; n < e; n++) t[n] = 0.5 * (1 - Math.cos((2 * Math.PI * n) / (e - 1)));
   return t;
 }
-function D6e(/** @type {Float32Array} */ e, t, n = 2048, r = 512) {
+function D6e(/** @type {Float32Array} */ e, /** @type {number} */ t, n = 2048, r = 512) {
   const a = L6e(n),
     o = Math.floor((e.length - n) / r) + 1,
     i = B6e(n),
@@ -424,7 +424,7 @@ function D6e(/** @type {Float32Array} */ e, t, n = 2048, r = 512) {
   }
   return { magnitudes: s, fftSize: a, hopSize: r, numFrames: o, sampleRate: t };
 }
-function z_(e, t) {
+function z_(e, /** @type {number} */ t) {
   const n = Math.floor(t / 2),
     r = new Array(e.length),
     a = [];
@@ -508,7 +508,7 @@ function O6e(e, t = !0) {
     { times: M, strengths: v } = _6e(x, A, 0.06);
   return { onsetTimes: M, onsetStrengths: v, odf: x, odfRate: A };
 }
-function _6e(/** @type {Float64Array} */ e, t, n = 0.06) {
+function _6e(/** @type {Float64Array} */ e, /** @type {number} */ t, n = 0.06) {
   const r = [],
     a = [],
     o = Math.max(4, Math.round(t * 0.12)),
@@ -539,7 +539,7 @@ function _6e(/** @type {Float64Array} */ e, t, n = 0.06) {
     f = a.map((b) => b / (p + 1e-10));
   return { times: r, strengths: f };
 }
-function z6e(e, t, n, r) {
+function z6e(/** @type {number[]} */ e, /** @type {number[]} */ t, /** @type {number} */ n, /** @type {number} */ r) {
   const o = Math.floor((r - n) / 0.25) + 1,
     i = new Float64Array(o);
   if (e.length < 3) return { bpm: 120, score: 0 };
@@ -574,7 +574,7 @@ function z6e(e, t, n, r) {
   const f = p > 0 ? Math.min(1, (l - p) / (l + 0.001)) : 0;
   return { bpm: d, score: f };
 }
-function e$(/** @type {Float64Array} */ e, t, n, r) {
+function e$(/** @type {Float64Array} */ e, /** @type {number} */ t, /** @type {number} */ n, /** @type {number} */ r) {
   if (e.length < 32) return { bpm: 120, score: 0 };
   const a = Math.floor((60 / r) * t),
     o = Math.ceil((60 / n) * t),
@@ -620,7 +620,7 @@ function e$(/** @type {Float64Array} */ e, t, n, r) {
   const y = g > 0 ? Math.min(1, (c[p] - g) / (c[p] + 0.001)) : 0;
   return { bpm: b, score: y };
 }
-function j6e(/** @type {Float64Array} */ e, t, n, r) {
+function j6e(/** @type {Float64Array} */ e, /** @type {number} */ t, /** @type {number} */ n, /** @type {number} */ r) {
   if (e.length < 32) return { bpm: 120, score: 0 };
   const a = 0.5,
     o = Math.floor((r - n) / a) + 1,
@@ -652,7 +652,7 @@ function j6e(/** @type {Float64Array} */ e, t, n, r) {
   const p = d > 0 ? Math.min(1, (s - d) / (s + 0.001)) : 0;
   return { bpm: Math.max(n, Math.min(r, c)), score: p };
 }
-function G6e(/** @type {Float32Array} */ e, t, n, r) {
+function G6e(/** @type {Float32Array} */ e, /** @type {number} */ t, /** @type {number} */ n, /** @type {number} */ r) {
   const a = Math.round(t * 0.02),
     o = Math.round(t * 0.04),
     i = Math.floor((e.length - o) / a);
@@ -675,7 +675,7 @@ function G6e(/** @type {Float32Array} */ e, t, n, r) {
     b = e$(p, f, n, r);
   return { bpm: b.bpm, score: b.score * 0.85 };
 }
-function t$(/** @type {Float64Array} */ e, t, n) {
+function t$(/** @type {Float64Array} */ e, /** @type {number} */ t, /** @type {number} */ n) {
   if (t <= 0 || t >= e.length - 1) return t * n;
   const r = e[t - 1],
     a = e[t],
@@ -685,7 +685,7 @@ function t$(/** @type {Float64Array} */ e, t, n) {
   const s = (r - o) / i;
   return (t + s) * n;
 }
-function H6e(e, t, n, r = 80, a = 160) {
+function H6e(/** @type {number} */ e, /** @type {number[]} */ t, /** @type {number[]} */ n, r = 80, a = 160) {
   let o = e;
   for (; o < r && o * 2 <= 300;) o *= 2;
   for (; o > a && o / 2 >= 30;) o /= 2;
@@ -711,7 +711,7 @@ function H6e(e, t, n, r = 80, a = 160) {
   }
   return o;
 }
-function V6e(/** @type {Float64Array} */ e, t, n, r, a) {
+function V6e(/** @type {Float64Array} */ e, /** @type {number} */ t, /** @type {number} */ n, /** @type {number[]} */ r, /** @type {number[]} */ a) {
   const o = (60 / n) * t,
     i = o * 4;
   if (i <= 0 || e.length < i) return 0;
@@ -743,7 +743,7 @@ function V6e(/** @type {Float64Array} */ e, t, n, r, a) {
   }
   return (l / s) * (i / t);
 }
-function W6e(e, t) {
+function W6e(/** @type {number[]} */ e, /** @type {number} */ t) {
   if (e.length < 4) return 0;
   const n = 60 / t,
     r = [];
@@ -782,7 +782,7 @@ function n$(/** @type {AudioBuffer} */ e, t = 0, n, r = 55, a = 210) {
       { bpm: R.bpm, score: R.score, source: "Energy Envelope" }
     ];
   k.sort((j, N) => N.score - j.score);
-  let I, E;
+  let /** @type {number} */ I, /** @type {number} */ E;
   const F = k[0],
     L = k.filter((j) => {
       const N = Math.abs(j.bpm - F.bpm),
@@ -1092,7 +1092,7 @@ const EGe = {
     label: "Vocal / Polytrace"
   }
 };
-function l$(e) {
+function l$(/** @type {string} */ e) {
   return (
     EGe[e] ?? {
       glyph: "◇",
@@ -1103,7 +1103,7 @@ function l$(e) {
     }
   );
 }
-function X_(e) {
+function X_(/** @type {string} */ e) {
   switch (e) {
     case "raw-darkpsy-oscillator":
       return "Pure Dieter";
@@ -1123,7 +1123,7 @@ function X_(e) {
       return mo(e).shortLabel;
   }
 }
-function c$(e, t) {
+function c$(/** @type {string} */ e, t) {
   return t;
 }
 function FGe(e) {
@@ -1137,7 +1137,7 @@ function FGe(e) {
         ? "Core listening mode: do not expose timbre selection"
         : "Body Source";
 }
-function TGe(e, t) {
+function TGe(/** @type {string} */ e, /** @type {number} */ t) {
   return Math.max(
     0.04,
     Math.min(
@@ -1311,7 +1311,7 @@ async function u$(e) {
   return xS(e.name, e.blob);
 }
 /* xen-lazy:lab */
-function QM(e) {
+function QM(/** @type {number} */ e) {
   return Math.max(0, Math.min(1, Number.isFinite(e) ? e : 0));
 }
 function UM(e) {
@@ -1352,7 +1352,7 @@ function nHe(e, t) {
 }
 function rHe(e) {
   const t = P.useRef(/** @type {HTMLCanvasElement | null} */ (null)),
-    [n, r] = P.useState(null),
+    [n, r] = P.useState(/** @type {number | null} */ (null)),
     a = UM(e.selection);
   (P.useEffect(() => {
     const s = t.current;
@@ -1374,7 +1374,7 @@ function rHe(e) {
       const l = s.currentTarget.getBoundingClientRect();
       return QM((s.clientX - l.left) / Math.max(1, l.width));
     },
-    i = (s, l = n) => {
+    i = (/** @type {import('../../ts/runtime/react').UiPointerEvent<HTMLDivElement>} */ s, l = n) => {
       const c = o(s);
       e.onSelectionChange(
         UM(
@@ -1455,7 +1455,7 @@ function oHe(e) {
       .toLowerCase() ?? ""
   );
 }
-function iHe(e, t) {
+function iHe(/** @type {import('../../ts/forge/hearingWorkbenchMath').HearingLibraryEntryLike[]} */ e, t) {
   if (t.carrierProjectId) {
     const r = e.find((a) => a.id === t.carrierProjectId);
     if (r) return r;
@@ -1678,7 +1678,7 @@ function Hn(e) {
     ]
   });
 }
-function lHe(e) {
+function lHe(/** @type {string[]} */ e) {
   const t = new Set(e);
   return (n) => (typeof n == "string" && t.has(n) ? n : null);
 }
@@ -1898,12 +1898,12 @@ function yHe({
 }) {
   const s = xR(e, t.readerSettings),
     l = e === "vocal" ? "Cecilia" : e === "fm" ? "Antonia" : "Bert",
-    c = (p, f) =>
+    c = (/** @type {string} */ p, f) =>
       n({
         source: "user",
         readerSettings: { ...t.readerSettings, [e]: { ...t.readerSettings?.[e], [p]: f } }
       }),
-    d = (p, f, b, g, y, x) =>
+    d = (/** @type {string} */ p, /** @type {string} */ f, /** @type {number} */ b, /** @type {number} */ g, /** @type {number} */ y, x) =>
       u.jsx(
         "div",
         {

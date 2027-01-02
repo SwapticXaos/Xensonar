@@ -51,6 +51,7 @@ export interface ScaleArchivePanelProps {
   /** Ids in the Tuning Library change → the "In library" marks are read again. */
   onImported(tuningId: string): void;
   onUse(tuningId: string): void;
+  onClose(): void;
   /** The workbench of the Live Room: "Use now" opens all tones of the scale there. */
   live: boolean;
 }

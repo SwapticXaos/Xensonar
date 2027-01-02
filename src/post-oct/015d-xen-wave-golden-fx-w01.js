@@ -8,14 +8,14 @@
             heizt der „Ofen“ vor · der Block senkt sich flimmernd hinein und wird additiv eingebacken · Glut steigt, kühlt ab. */
 (function(root){'use strict';
 if(root.__XenWaveGoldenFx)return;
-const clamp=(x,a,b)=>Math.max(a,Math.min(b,x)),seg=(t,a,b)=>clamp((t-a)/(b-a),0,1),lerp=(a,b,t)=>a+(b-a)*t;
-const easeOut=t=>1-Math.pow(1-t,3),easeInOut=t=>t<.5?4*t*t*t:1-Math.pow(-2*t+2,3)/2;
-const easeBack=t=>{const c=1.9,c3=c+1;return 1+c3*Math.pow(t-1,3)+c*Math.pow(t-1,2)};
-const bell=t=>Math.sin(Math.PI*clamp(t,0,1));
+const /** @param {number} x @param {number} a @param {number} b */ clamp=(x,a,b)=>Math.max(a,Math.min(b,x)),seg=(/** @type {number} */ t,/** @type {number} */ a,/** @type {number} */ b)=>clamp((t-a)/(b-a),0,1),lerp=(/** @type {number} */ a,/** @type {number} */ b,/** @type {number} */ t)=>a+(b-a)*t;
+const easeOut=(/** @type {number} */ t)=>1-Math.pow(1-t,3),easeInOut=(/** @type {number} */ t)=>t<.5?4*t*t*t:1-Math.pow(-2*t+2,3)/2;
+const easeBack=(/** @type {number} */ t)=>{const c=1.9,c3=c+1;return 1+c3*Math.pow(t-1,3)+c*Math.pow(t-1,2)};
+const bell=(/** @type {number} */ t)=>Math.sin(Math.PI*clamp(t,0,1));
 const MAX_W=8192;
 let active=null;
 const reducedMotion=()=>{try{return !!root.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches}catch{return false}};
-const makeCanvas=(w,h)=>{const c=document.createElement('canvas');c.width=Math.max(1,Math.round(w));c.height=Math.max(1,Math.round(h));return c};
+const makeCanvas=(/** @type {number} */ w,/** @type {number} */ h)=>{const c=document.createElement('canvas');c.width=Math.max(1,Math.round(w));c.height=Math.max(1,Math.round(h));return c};
 
 function capture(canvas){
  if(typeof document==='undefined'||!canvas?.width||!canvas.height)return null;/* also with reduced motion: the Spectrum view's drag ghost is cut from this picture; only play() honours reduced motion */
@@ -24,17 +24,17 @@ function capture(canvas){
  return c;
 }
 // draws the slice [sx,sx+sw)×[sy,sy+sh) of img at (dx,dy), clipped to the image (no negative source rects)
-function blit(/** @type {CanvasRenderingContext2D} */ ctx,img,sx,sy,sw,sh,dx,dy,dw=sw,dh=sh){
+function blit(/** @type {CanvasRenderingContext2D} */ ctx,img,sx,/** @type {number} */ sy,/** @type {number} */ sw,/** @type {number} */ sh,/** @type {number} */ dx,/** @type {number} */ dy,dw=sw,dh=sh){
  const x0=Math.max(0,sx),x1=Math.min(img.width,sx+sw);if(x1-x0<1||sh<1||sw<=0)return;
  const kx=dw/sw;ctx.drawImage(img,x0,sy,x1-x0,sh,dx+(x0-sx)*kx,dy,(x1-x0)*kx,dh);
 }
 // the source block as its own canvas (full width w; parts outside the view stay transparent)
-function extract(img,x,y,w,h){
+function extract(img,x,/** @type {number} */ y,/** @type {number} */ w,/** @type {number} */ h){
  const c=makeCanvas(Math.ceil(w),h);blit(/** @type {CanvasRenderingContext2D} */ (c.getContext('2d')),img,x,y,w,h,0,0);return c;
 }
 // Background colour + a keyed copy: only the waveform strokes survive, recoloured by a palette (glow / molten metal).
 function analyse(/** @type {HTMLCanvasElement} */ chunk,palette){
- let bg=[7,6,15],keyed=null;
+ let bg=[7,6,15],/** @type {HTMLCanvasElement | null} */ keyed=null;
  try{
   const g=/** @type {CanvasRenderingContext2D} */ (chunk.getContext('2d')),data=g.getImageData(0,0,chunk.width,chunk.height),px=data.data,hist=new Uint32Array(256);
   const step=Math.max(1,Math.floor(px.length/4/60000));
@@ -58,13 +58,13 @@ function analyse(/** @type {HTMLCanvasElement} */ chunk,palette){
 }
 const goldPalette=a=>[255,lerp(196,246,a)|0,lerp(60,190,a)|0];
 const hotPalette=a=>[255,lerp(92,214,a*a)|0,lerp(18,120,a*a*a)|0];
-const rgba=(c,a)=>`rgba(${c[0]|0},${c[1]|0},${c[2]|0},${a})`;
+const rgba=(/** @type {number[]} */ c,/** @type {number} */ a)=>`rgba(${c[0]|0},${c[1]|0},${c[2]|0},${a})`;
 
 function particles(){
  const list=[];
  return {
   add(p){if(list.length<520)list.push({drag:.94,g:0,...p,max:p.life})},
-  step(dt){for(let i=list.length-1;i>=0;i--){const p=list[i];p.life-=dt;if(p.life<=0){list.splice(i,1);continue}const d=Math.pow(p.drag,dt*60);p.vx*=d;p.vy=p.vy*d+p.g*dt;p.x+=p.vx*dt;p.y+=p.vy*dt}},
+  step(/** @type {number} */ dt){for(let i=list.length-1;i>=0;i--){const p=list[i];p.life-=dt;if(p.life<=0){list.splice(i,1);continue}const d=Math.pow(p.drag,dt*60);p.vx*=d;p.vy=p.vy*d+p.g*dt;p.x+=p.vx*dt;p.y+=p.vy*dt}},
   draw(/** @type {CanvasRenderingContext2D} */ ctx,k){
    ctx.save();ctx.globalCompositeOperation='lighter';ctx.lineCap='round';
    for(const p of list){
@@ -76,7 +76,7 @@ function particles(){
   }
  };
 }
-function glowLine(/** @type {CanvasRenderingContext2D} */ ctx,x,y,h,color,width,blur,alpha){
+function glowLine(/** @type {CanvasRenderingContext2D} */ ctx,/** @type {number} */ x,/** @type {number} */ y,/** @type {number} */ h,/** @type {string} */ color,/** @type {number} */ width,/** @type {number} */ blur,/** @type {number} */ alpha){
  if(alpha<=.01)return;
  ctx.save();ctx.globalCompositeOperation='lighter';ctx.strokeStyle=color;ctx.lineCap='butt';
  const outer=Math.max(width*2,blur*.9),mid=Math.max(width*1.4,blur*.38);
@@ -85,7 +85,7 @@ function glowLine(/** @type {CanvasRenderingContext2D} */ ctx,x,y,h,color,width,
  ctx.globalAlpha=alpha;ctx.lineWidth=width;ctx.beginPath();ctx.moveTo(x,y);ctx.lineTo(x,y+h);ctx.stroke();
  ctx.restore();
 }
-function cardShadow(/** @type {CanvasRenderingContext2D} */ ctx,cx,cy,w,h,alpha,k){
+function cardShadow(/** @type {CanvasRenderingContext2D} */ ctx,/** @type {number} */ cx,/** @type {number} */ cy,/** @type {number} */ w,/** @type {number} */ h,/** @type {number} */ alpha,k){
  if(alpha<=.01)return;
  const oy=6*k,pad1=12*k,pad2=5*k;
  ctx.save();ctx.fillStyle='rgba(0,0,0,.9)';
@@ -95,7 +95,7 @@ function cardShadow(/** @type {CanvasRenderingContext2D} */ ctx,cx,cy,w,h,alpha,
  ctx.restore();
 }
 // a canvas drawn as a floating card around (cx,cy); `wobble` shifts row strips sideways (heat shimmer)
-function drawCard(/** @type {CanvasRenderingContext2D} */ ctx,/** @type {HTMLCanvasElement} */ src,cx,cy,w,h,sx,sy,alpha,wobble=0,phase=0,k=1){
+function drawCard(/** @type {CanvasRenderingContext2D} */ ctx,/** @type {HTMLCanvasElement} */ src,/** @type {number} */ cx,/** @type {number} */ cy,/** @type {number} */ w,/** @type {number} */ h,/** @type {number} */ sx,/** @type {number} */ sy,/** @type {number} */ alpha,wobble=0,phase=0,k=1){
  if(alpha<=.005)return;
  ctx.save();ctx.globalAlpha=alpha;ctx.translate(cx,cy);ctx.scale(sx,sy);
  if(wobble>.05){
@@ -104,7 +104,7 @@ function drawCard(/** @type {CanvasRenderingContext2D} */ ctx,/** @type {HTMLCan
  }else ctx.drawImage(src,-w/2,-h/2,w,h);
  ctx.restore();
 }
-function cardRim(/** @type {CanvasRenderingContext2D} */ ctx,cx,cy,w,h,sx,sy,color,alpha,k){
+function cardRim(/** @type {CanvasRenderingContext2D} */ ctx,/** @type {number} */ cx,/** @type {number} */ cy,/** @type {number} */ w,/** @type {number} */ h,/** @type {number} */ sx,/** @type {number} */ sy,/** @type {string} */ color,/** @type {number} */ alpha,k){
  if(alpha<=.01)return;
  const rx=cx-w*sx/2,ry=cy-h*sy/2,rw=w*sx,rh=h*sy;
  ctx.save();ctx.strokeStyle=color;
@@ -124,8 +124,8 @@ function insertScene(o,env){
  const chunk=extract(img,s0,ly0,w,lh),{bg,keyed}=analyse(chunk,goldPalette);
  const voidCol=bg.map(v=>v*.45),gold='#fcd34d',parts=particles();
  let cracked=false,impacted=false,lastEmit=0;
- const seamSparks=(x,count,dir)=>{for(let i=0;i<count;i++){const a=(dir>0?0:Math.PI)+(Math.random()-.5)*2.2-.4;const v=(140+Math.random()*420)*k;parts.add({x,y:ly0+Math.random()*lh,vx:Math.cos(a)*v,vy:Math.sin(a)*v-80*k,g:900*k,drag:.93,life:.3+Math.random()*.45,size:1+Math.random()*1.4,color:Math.random()<.3?'#fffbeb':Math.random()<.5?'#fde047':'#f59e0b',streak:true})}};
- return {duration:1350,fadeFrom:.84,draw(/** @type {CanvasRenderingContext2D} */ ctx,t,dt,now){
+ const seamSparks=(x,/** @type {number} */ count,/** @type {number} */ dir)=>{for(let i=0;i<count;i++){const a=(dir>0?0:Math.PI)+(Math.random()-.5)*2.2-.4;const v=(140+Math.random()*420)*k;parts.add({x,y:ly0+Math.random()*lh,vx:Math.cos(a)*v,vy:Math.sin(a)*v-80*k,g:900*k,drag:.93,life:.3+Math.random()*.45,size:1+Math.random()*1.4,color:Math.random()<.3?'#fffbeb':Math.random()<.5?'#fde047':'#f59e0b',streak:true})}};
+ return {duration:1350,fadeFrom:.84,draw(/** @type {CanvasRenderingContext2D} */ ctx,/** @type {number} */ t,/** @type {number} */ dt,/** @type {number} */ now){
   ctx.drawImage(img,0,0);
   // the moving zone becomes a void, then the pieces are laid back on top
   ctx.fillStyle=rgba(voidCol,1);ctx.fillRect(zone0,ly0,zone1-zone0,lh);
@@ -191,7 +191,7 @@ function mixScene(o,env){
  const voidCol=bg.map(v=>v*.6),parts=particles();
  const centres=(o.stereo?[.25,.75]:[.5]).filter(c=>c>o.laneFrom.top&&c<o.laneFrom.bottom).map(c=>Math.round(c*H)+.5);
  let flashed=false,lastEmit=0;
- const ember=(x,y,up=1)=>parts.add({x,y,vx:(Math.random()-.5)*50*k,vy:-(40+Math.random()*150)*k*up,g:-30*k,drag:.97,life:.5+Math.random()*.7,size:.9+Math.random()*1.8,color:Math.random()<.25?'#fff7d6':Math.random()<.55?'#ffb347':'#ff6a1a'});
+ const ember=(/** @type {number} */ x,/** @type {number} */ y,up=1)=>parts.add({x,y,vx:(Math.random()-.5)*50*k,vy:-(40+Math.random()*150)*k*up,g:-30*k,drag:.97,life:.5+Math.random()*.7,size:.9+Math.random()*1.8,color:Math.random()<.25?'#fff7d6':Math.random()<.55?'#ffb347':'#ff6a1a'});
  return {duration:1650,fadeFrom:.86,draw(/** @type {CanvasRenderingContext2D} */ ctx,t,dt,now){
   ctx.drawImage(img,0,0);
   // the source lane is cut to silence: void + flat zero line
@@ -266,7 +266,7 @@ function play(o){
  parent.append(el);
  const ctx=/** @type {CanvasRenderingContext2D} */ (el.getContext('2d')),t0=root.performance?.now?.()??Date.now();let last=t0;
  const me={el,raf:0};active=me;
- const frame=now=>{
+ const frame=(/** @type {number} */ now)=>{
   if(active!==me)return;
   const t=(now-t0)/scene.duration,dt=clamp((now-last)/1000,0,.05);last=now;
   if(t>=1||!el.isConnected){stop();return}

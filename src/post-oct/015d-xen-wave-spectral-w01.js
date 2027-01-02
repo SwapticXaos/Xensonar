@@ -6,7 +6,7 @@
    Pegel werden als Bytes (0,5 dB) gecacht; Profilwechsel und Gain färben nur um, ohne neue FFT. Liest nur PCM. */
 (function(root){'use strict';
 if(root.__XenWaveSpectral)return;
-const clamp=(x,a,b)=>Math.max(a,Math.min(b,x));
+/** @param {number} x @param {number} a @param {number} b */ const clamp=(x,a,b)=>Math.max(a,Math.min(b,x));
 const N=4096,LOG2N=12,MIN_HZ=30,RANGE_DB=78,GAMMA=1.2,SLICE_MS=7,STALE_MS=4500;
 const isDesktop=()=>!!(root.__XenDesktop?.isDesktop);
 const maxEntriesNow=()=>isDesktop()?24:12;
@@ -40,7 +40,7 @@ const WAVE_PROFILES=Object.freeze({
 const hex=h=>{const v=parseInt(h.slice(1),16);return [v>>16&255,v>>8&255,v&255]};
 const ramps=new Map();
 // 256 RGB entries for a profile
-function ramp(id){
+function ramp(/** @type {string} */ id){
  const p=SPECTRAL_PROFILES[id]||SPECTRAL_PROFILES.turquoise;let r=ramps.get(p);if(r)return r;
  r=new Uint8Array(256*3);const st=p.stops.map(([t,c])=>[t,hex(c)]);
  for(let i=0;i<256;i++){const t=i/255;let k=1;while(k<st.length-1&&st[k][0]<t)k++;const [t0,a]=st[k-1],[t1,b]=st[k],u=clamp((t-t0)/Math.max(1e-6,t1-t0),0,1);for(let j=0;j<3;j++)r[i*3+j]=Math.round(a[j]+(b[j]-a[j])*u)}
@@ -55,14 +55,14 @@ function hannWin(){return _hann||(_hann=fftApi().hann(N,false))}
 function fft(){fftApi().fft(re,im,false)}
 const NORM=1/((N/4)*(N/4)),PAIR_NORM=NORM*.25;
 // power spectrum (full-scale sine ≈ 0 dB) of the window centred at `centre`
-function spectrum(samples,centre){
+function spectrum(samples,/** @type {number} */ centre){
  const s0=centre-N/2,len=samples.length,w=hannWin();
  for(let i=0;i<N;i++){const j=s0+i;re[i]=j>=0&&j<len?(samples[j]||0)*w[i]:0;im[i]=0}
  fft();
  for(let k=0;k<=N/2;k++)power[k]=(re[k]*re[k]+im[k]*im[k])*NORM;
 }
 /* Dual-real stereo FFT: packs L into re[] and R into im[], computes ONE N-point FFT, and unpacks bit-identical L/R power spectra (2x speedup). */
-function spectrumPair(left,right,centre){
+function spectrumPair(left,right,/** @type {number} */ centre){
  const s0=centre-N/2,lenL=left.length,lenR=right.length,w=hannWin();
  for(let i=0;i<N;i++){const j=s0+i,wi=w[i];re[i]=j>=0&&j<lenL?(left[j]||0)*wi:0;im[i]=j>=0&&j<lenR?(right[j]||0)*wi:0}
  fft();
@@ -105,7 +105,7 @@ function evictState(key){
  if(oldMap)for(const oldEntry of oldMap.values())cancelEntry(oldEntry);
  stateCache.delete(key);
 }
-let trimPending=false,newestKey=null;
+let trimPending=false,/** @type {string | null} */ newestKey=null;
 /* newest states last: older ones lose their bitmaps, then (over budget) whole states go, oldest first; the newest state always stays */
 function trimStates(){
  trimPending=false;
@@ -124,7 +124,7 @@ function trimStates(){
  }
 }
 function scheduleTrim(){if(trimPending)return;trimPending=true;(root.queueMicrotask||(f=>Promise.resolve().then(f)))(trimStates)}
-function touchStateMap(sk,map){
+function touchStateMap(/** @type {string} */ sk,map){
  if(stateCache.has(sk)){if(newestKey!==sk){stateCache.delete(sk);stateCache.set(sk,map);newestKey=sk;scheduleTrim()}return map}
  const maxSt=maxStatesNow();
  while(stateCache.size>=maxSt)evictState(stateCache.keys().next().value);
@@ -243,10 +243,10 @@ function retire(chans){
 function stats(){let entries=0,bytes=0,pcmPinned=0;for(const m of stateCache.values())for(const e of m.values()){entries++;bytes+=entryBytes(e);if(e.chans)pcmPinned++}return {states:stateCache.size,entries,bytes,pcmPinned,queued:queue.size,nativeActive:nativeActive.size,nativeInFlight:nativeActive.size,nativeRunning:nativeServerRunning}}
 // row → bin mapping for one lane (top row = highest frequency)
 /* vlo … vhi = the visible part of the log axis (vertical zoom; 0 … 1 = 30 Hz … maxHz) */
-function rowMap(laneH,sampleRate,vlo=0,vhi=1){
+function rowMap(/** @type {number} */ laneH,sampleRate,vlo=0,vhi=1){
  const maxHz=Math.min(20000,sampleRate/2*.98),binHz=sampleRate/N,ratio=maxHz/MIN_HZ;
  const lo=new Int32Array(laneH),hi=new Int32Array(laneH),frac=new Float32Array(laneH),mode=new Uint8Array(laneH);
- const f=y=>MIN_HZ*Math.pow(ratio,vlo+(vhi-vlo)*(1-y/laneH));
+ /** @param {number} y */ const f=(y)=>MIN_HZ*Math.pow(ratio,vlo+(vhi-vlo)*(1-y/laneH));
  for(let y=0;y<laneH;y++){
   const fTop=f(y),fBot=f(y+1),fMid=f(y+.5),b0=Math.floor(fBot/binHz),b1=Math.ceil(fTop/binHz);
   if(b1-b0>2){mode[y]=1;lo[y]=clamp(b0,0,N/2);hi[y]=clamp(b1,0,N/2)}
@@ -256,7 +256,7 @@ function rowMap(laneH,sampleRate,vlo=0,vhi=1){
 }
 const viewOf=fv=>{const lo=clamp(+fv?.lo||0,0,1),hi=clamp(fv?.hi==null?1:+fv.hi,0,1);return hi-lo>=.01?{lo,hi}:{lo:0,hi:1}};
 const sampleRange=(range,sr)=>{const r=sr||48000;return {start:Math.max(0,Math.round(Number(range.startSec||0)*r)),span:Math.max(1,Math.round(Number(range.durationSec||0)*r))}};
-const keyOf=(range,width,height,count,fv,sr)=>{const r=sampleRange(range,sr);return [r.start,r.span,width,height,count,fv.lo,fv.hi].join(':')};
+const keyOf=(range,/** @type {number} */ width,/** @type {number} */ height,count,fv,sr)=>{const r=sampleRange(range,sr);return [r.start,r.span,width,height,count,fv.lo,fv.hi].join(':')};
 const isOverviewEntry=e=>e.start<=1&&e.frames>0&&e.span>=e.frames-2;
 /** Reuse already-computed spectrogram columns from overlapping cached views in `map`:
     - Same scale & frequency view (pan / arrow-key / viewport slide): copy exact overlapping columns (`exact[x]=1`) so only the newly revealed edge strip computes at stride 1 in a single frame.
@@ -578,7 +578,7 @@ function requestWork(e){
  queue.add(e);
  schedule();
 }
-function entryFor(asset,chans,range,width,height,fv){
+function entryFor(asset,chans,range,/** @type {number} */ width,/** @type {number} */ height,fv){
  const map=mapFor(asset,true);
  const sr=asset.sampleRate||48000,frames=framesOf(asset,chans),off=offsetOf(asset);
  const key=keyOf(range,width,height,chans.length,fv,sr);
@@ -604,16 +604,16 @@ function entryFor(asset,chans,range,width,height,fv){
  e.seen=tNow;
  return e;
 }
-function fillLane(levels,width,laneH,m,top,x,/** @type {Float32Array} */ pw){
+function fillLane(levels,width,laneH,m,/** @type {number} */ top,x,/** @type {Float32Array} */ pw){
  for(let y=0;y<laneH;y++){
-  let p;
+  let /** @type {number} */ p;
   if(m.mode[y]){p=0;const b0=m.lo[y],b1=m.hi[y];for(let b=b0;b<=b1;b++)p+=pw[b];p/=b1-b0+1}
   else p=pw[m.lo[y]]*(1-m.frac[y])+pw[m.hi[y]]*m.frac[y];
   const db=p>1e-14?10*Math.log10(p):-140;
   levels[(top+y)*width+x]=clamp(Math.round((db+127.5)*2),0,255);
  }
 }
-function columnCentre(e,x){return Math.round(e.start+(x+.5)/e.width*e.span)-(e.off||0)}
+function columnCentre(e,/** @type {number} */ x){return Math.round(e.start+(x+.5)/e.width*e.span)-(e.off||0)}
 function computeColumn(e,x){
  const {chans,laneH,map:m,width,levels}=e,centre=columnCentre(e,x);
  if(chans.length===2){
@@ -632,7 +632,7 @@ function smear(e,x,n){
  const {width,levels,height,exact}=e;
  for(let k=1;k<n&&x+k<width;k++){if(exact[x+k])continue;for(let y=0;y<height;y++)levels[y*width+x+k]=levels[y*width+x]}
 }
-function work(e,deadline){
+function work(e,/** @type {number} */ deadline){
  let computed=0;
  while(now()<deadline||computed===0){
   if(e.next>=e.width){if(e.stride===1){e.complete=true;releasePcm(e);return true}e.stride>>=1;e.next=0;continue}
@@ -735,7 +735,7 @@ function topDb(e){
  return clamp(b/2-127.5+3,-70,0);
 }
 const LITTLE=new Uint8Array(new Uint32Array([1]).buffer)[0]===1;
-function buildLut(profile,gainDb,floor){
+function buildLut(/** @type {string} */ profile,/** @type {number} */ gainDb,/** @type {number} */ floor){
  const rgb=ramp(SPECTRAL_PROFILES[profile]?profile:'turquoise'),lut=new Uint32Array(256);
  for(let b=0;b<256;b++){
   const db=b/2-127.5+gainDb,v=Math.pow(clamp((db-floor)/RANGE_DB,0,1),GAMMA),i=Math.round(v*255)*3,r=rgb[i],g=rgb[i+1],bl=rgb[i+2];
@@ -747,7 +747,7 @@ function buildLut(profile,gainDb,floor){
 function lutFor(e,profile,gainDb){
  return buildLut(profile,gainDb,topDb(e)-RANGE_DB);
 }
-function render(e,profile,gainDb){
+function render(e,/** @type {string} */ profile,/** @type {number} */ gainDb){
  const key=profile+'|'+gainDb.toFixed(2)+'|'+e.version+(e.complete?'|1':'|0');
  if(e.renderKey===key&&e.img)return e.img;
  const rawFloor=topDb(e)-RANGE_DB;
@@ -782,10 +782,10 @@ const A_OCTAVES=[[55,'A1'],[110,'A2'],[220,'A3'],[440,'A4'],[880,'A5'],[1760,'A6
 const hzText=hz=>hz>=1000?(hz/1000).toFixed(hz%1000?2:0).replace(/0$/,'')+'k':String(hz);
 function grid(/** @type {CanvasRenderingContext2D} */ ctx,e,width){
  const {laneH,map:m}=e,nch=nchOf(e),span=m.vhi-m.vlo,octPx=laneH*Math.LN2/(Math.log(m.ratio)*span),step=Math.max(1,Math.ceil(11/octPx));/* label only as many octaves as fit; always includes A4 */
- const yOf=(c,hz)=>{const u=Math.log(hz/MIN_HZ)/Math.log(m.ratio);return u<m.vlo||u>m.vhi?null:Math.round(c*laneH+(1-(u-m.vlo)/span)*laneH)+.5};
+ const yOf=(/** @type {number} */ c,hz)=>{const u=Math.log(hz/MIN_HZ)/Math.log(m.ratio);return u<m.vlo||u>m.vhi?null:Math.round(c*laneH+(1-(u-m.vlo)/span)*laneH)+.5};
  /* SPEC-PERF-02: labels get a dark outline (strokeText) instead of a Gaussian shadowBlur: the grid is drawn on every refinement slice of the
     spectrogram, and blurred text was one of the largest costs per frame while painting */
- const label=(text,x,y,fill)=>{ctx.lineWidth=3;ctx.strokeStyle='rgba(0,0,0,.78)';ctx.strokeText(text,x,y);ctx.fillStyle=fill;ctx.fillText(text,x,y)};
+ const label=(/** @type {string} */ text,/** @type {number} */ x,/** @type {number} */ y,/** @type {string} */ fill)=>{ctx.lineWidth=3;ctx.strokeStyle='rgba(0,0,0,.78)';ctx.strokeText(text,x,y);ctx.fillStyle=fill;ctx.fillText(text,x,y)};
  ctx.save();ctx.font='600 9px system-ui';ctx.textAlign='right';ctx.textBaseline='middle';ctx.lineJoin='round';
  for(let c=0;c<nch;c++){
   for(const [i,[hz,name]] of A_OCTAVES.entries()){
@@ -795,7 +795,7 @@ function grid(/** @type {CanvasRenderingContext2D} */ ctx,e,width){
    if(laneH>=36&&(i-3)%step===0)label(name+' '+hzText(hz),width-4,y-5,a4?'rgba(241,245,249,.85)':'rgba(226,232,240,.5)');
   }
   if(span<.999&&laneH>=36){/* zoomed in: the lane's frequency range at its top and bottom edge */
-   const top=MIN_HZ*Math.pow(m.ratio,m.vhi),bot=MIN_HZ*Math.pow(m.ratio,m.vlo),f=hz=>hz>=1000?(hz/1000).toFixed(2)+' kHz':Math.round(hz)+' Hz';
+   const top=MIN_HZ*Math.pow(m.ratio,m.vhi),bot=MIN_HZ*Math.pow(m.ratio,m.vlo),/** @param {number} hz */ f=(hz)=>hz>=1000?(hz/1000).toFixed(2)+' kHz':Math.round(hz)+' Hz';
    /* left, next to the L / R mark: the octave labels own the right edge */
    ctx.save();ctx.textAlign='left';ctx.textBaseline='top';label('↑ '+f(top),46,c*laneH+4,'rgba(103,232,249,.85)');ctx.textBaseline='bottom';label('↓ '+f(bot),46,(c+1)*laneH-3,'rgba(103,232,249,.85)');ctx.restore();
   }

@@ -73,7 +73,7 @@ function KV(/** @type {AudioContext} */ e, /** @type {any} */ t = e) {
   return r.samples;
 }
 
-function Ibe(e, t, n) {
+function Ibe(e, /** @type {string} */ t, n) {
   return KV(e, n).get(t);
 }
 
@@ -302,12 +302,12 @@ function aW(/** @type {BaseAudioContext} */ e) {
   return "supported";
 }
 
-function Ube(e) {
+function Ube(/** @type {string} */ e) {
   const t = new Blob([e], { type: "application/javascript" });
   return URL.createObjectURL(t);
 }
 
-async function oW(/** @type {BaseAudioContext} */ e, t) {
+async function oW(/** @type {BaseAudioContext} */ e, /** @type {string} */ t) {
   if (typeof __xenAddWorkletModule === "function") return __xenAddWorkletModule(e, t);
   const n = Ube(t);
   try {

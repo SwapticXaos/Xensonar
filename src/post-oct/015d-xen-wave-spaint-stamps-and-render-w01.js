@@ -7,7 +7,7 @@
   const g=$('div',{class:'xwe-paint-seg xwe-paint-stamp',role:'group','aria-label':'Stamp','data-xwe-stamp-group':'true'});
   /** @type {HTMLSelectElement} */ this.stampSelect=$('select',{class:'xwe-paint-select','aria-label':'Stamp','data-xwe-stamp-select':'true',title:'Stamp from the Spectral Forge library, the Atlas 2026 or your own captures'});
   this.stampSelect.addEventListener('change',()=>{this.selectStamp(this.stampSelect.value);this.stampSelect.blur()});
-  const btn=(text,title,fn,attr)=>$('button',{type:'button',title,class:'xwe-stamp-xf-ctl',[attr||'data-xwe-stamp-act']:attr?'true':text,onclick:fn},text);
+  const btn=(/** @type {string} */ text,/** @type {string} */ title,fn,attr)=>$('button',{type:'button',title,class:'xwe-stamp-xf-ctl',[attr||'data-xwe-stamp-act']:attr?'true':text,onclick:fn},text);
   /** @type {HTMLButtonElement} */ this.captureBtn=$('button',{type:'button',title:'Capture (or right-click canvas to clear) — drag a rectangle over the spectrum: it becomes the stamp (Alt: cut it out as well)','aria-pressed':'false','data-xwe-stamp-capture':'true',onclick:()=>{if(this.stampPhase==='selecting'&&!this.stampCut){this.setStampPhase('stamping')}else{this.stampCut=false;this.setStampPhase('selecting')}}},'Capture');
   /** @type {HTMLButtonElement} */ this.cutBtn=$('button',{type:'button',class:'xwe-stamp-xf-ctl',title:'Cut out — drag a rectangle to capture AND cut it out of the audio with Soft edges, ready to stamp elsewhere (same as Alt + Capture)','aria-pressed':'false','data-xwe-stamp-cut':'true',onclick:()=>{if(this.stampPhase==='selecting'&&this.stampCut){this.stampCut=false;this.setStampPhase('stamping')}else{this.stampCut=true;this.setStampPhase('selecting')}}},'Cut');
   /** @type {HTMLButtonElement} */ this.stampPerspBtn=$('button',{type:'button',class:'xwe-stamp-xf-ctl xwe-stamp-persp-btn','data-xwe-stamp-perspective':'true','aria-haspopup':'dialog','aria-expanded':'false',title:'Perspective & Curvature Warp — drag A/B/C/D corners, mirror shape, bend AB/CD & AC/BD arches, curve skew and attractor',onclick:()=>this.toggleStampPerspective()});
@@ -127,7 +127,7 @@
   this.renderStampPerspective();
   if(save)this.savePrefs();
  }
- mirrorStampWarp(axis){
+ mirrorStampWarp(/** @type {string} */ axis){
   this.stampWarp=mirrorStampWarpData(this.stampWarp,axis);
   this._stampWarpCache=null;
   this.syncStamp();
@@ -172,8 +172,8 @@
   stage.append(cv,caption);
 
   const PAD=34;
-  const toCanvas=(x,y,W,H)=>[PAD+x*(W-PAD*2),PAD+y*(H-PAD*2)];
-  const fromCanvas=(px,py,W,H)=>[(px-PAD)/Math.max(1,W-PAD*2),(py-PAD)/Math.max(1,H-PAD*2)];
+  const toCanvas=(/** @type {number} */ x,/** @type {number} */ y,/** @type {number} */ W,/** @type {number} */ H)=>[PAD+x*(W-PAD*2),PAD+y*(H-PAD*2)];
+  const fromCanvas=(/** @type {number} */ px,/** @type {number} */ py,/** @type {number} */ W,/** @type {number} */ H)=>[(px-PAD)/Math.max(1,W-PAD*2),(py-PAD)/Math.max(1,H-PAD*2)];
   const hitTarget=(/** @type {Xen.ClientPoint} */ e)=>{
    const rect=cv.getBoundingClientRect();
    const W=rect.width||256,H=rect.height||208;
@@ -266,7 +266,7 @@
   // Curvature sliders: AB↔CD, AC↔BD, Curve Skew (bend of bend), Attractor Pull
   const slidersBox=$('div',{class:'xwe-persp-sliders'});
   this._perspSliders={};
-  const makeSlider=(key,label,title)=>{
+  const makeSlider=(/** @type {string} */ key,/** @type {string} */ label,/** @type {string} */ title)=>{
    const row=$('div',{class:'xwe-persp-srow'});
    const top=$('div',{class:'xwe-persp-shead'});
    const lbl=$('span',{class:'xwe-persp-slabel',title},label);
@@ -334,7 +334,7 @@
   ctx.clearRect(0,0,W,H);
   ctx.fillStyle='#060b18';ctx.fillRect(0,0,W,H);
   const PAD=34,iw=W-PAD*2,ih=H-PAD*2;
-  const sx=x=>PAD+x*iw,sy=y=>PAD+y*ih;
+  const sx=(/** @type {number} */ x)=>PAD+x*iw,sy=(/** @type {number} */ y)=>PAD+y*ih;
 
   // Subtle unwarped reference rectangle
   ctx.strokeStyle='rgba(148,163,184,.22)';ctx.lineWidth=1;ctx.setLineDash([3,3]);
@@ -342,7 +342,7 @@
 
   // Compiled forward warp
   const cw=this.compiledStampWarp(),w=this.stampWarp,pt={x:0,y:0};
-  const mapPt=(u,v)=>{cw.forward(u,v,pt);return [sx(pt.x+.5),sy(pt.y+.5)]};
+  const mapPt=(/** @type {number} */ u,/** @type {number} */ v)=>{cw.forward(u,v,pt);return [sx(pt.x+.5),sy(pt.y+.5)]};
 
   // Fill warped silhouette (tinted with active stamp energy preview if available)
   ctx.beginPath();
@@ -424,7 +424,7 @@
   if(!this.stampAtlas&&lib?.atlas){this.stampAtlas=[];Promise.resolve().then(()=>lib.atlas()).then(list=>{this.stampAtlas=(list||[]).map(p=>this.wrapStamp(p,'atlas'));this.fillStampSelect()}).catch(e=>{console.warn('[Spectral Paint] Atlas 2026 unavailable:',e)})}
   this.fillStampSelect();
  }
- wrapStamp(/** @type {import('../ts/runtime/spectralStampLibrary').BuiltinSpectralStampPreset} */ p,kind){const s=p.stamp;return {id:(kind==='atlas'?'atlas:':'')+p.id,name:p.name,category:kind==='atlas'?'Atlas 2026':p.category,color:p.previewColor||'#70d8e3',width:s.width,height:s.height,data:s.data,grainData:s.grainData,ref:1,uPerRow:null,natU:null,kind}}
+ wrapStamp(/** @type {import('../ts/runtime/spectralStampLibrary').BuiltinSpectralStampPreset} */ p,/** @type {string} */ kind){const s=p.stamp;return {id:(kind==='atlas'?'atlas:':'')+p.id,name:p.name,category:kind==='atlas'?'Atlas 2026':p.category,color:p.previewColor||'#70d8e3',width:s.width,height:s.height,data:s.data,grainData:s.grainData,ref:1,uPerRow:null,natU:null,kind}}
  allStamps(){return [...this.captures,...this.stampLib,...(this.stampAtlas||[])]}
  fillStampSelect(){
   const sel=this.stampSelect;if(!sel)return;
@@ -434,8 +434,8 @@
   for(const [k,list] of groups){const og=$('optgroup',{label:k});for(const s of list)og.append($('option',{value:s.id},s.name));sel.append(og)}
   if(this.stamp)sel.value=this.stamp.id;else sel.selectedIndex=-1;
  }
- selectStamp(id){const s=this.allStamps().find(x=>x.id===id);if(!s)return;this.stamp=s;this.timbreUseDonor=false;this.stampPhase='stamping';this.ed.setStatus(`Stamp “${s.name}” · click to place · right-click: clear & capture · Soft: edge feather · ←→ width · ↑↓ height · Q/E rotate · wheel size · Shift: original pitch · Alt carves`);this.syncStamp()}
- setStampPhase(phase){const has=this.tool==='donor'?!!this.donorSlot:!!this.stamp;this.stampPhase=phase==='selecting'||!has?'selecting':'stamping';if(this.tool==='donor'){this.ed.setStatus(this.stampPhase==='selecting'?'Donor capture: drag a rectangle over the part of this song whose timbre you want (its time span and band). Esc cancels.':'Donor: paint where its timbre should go.');this.syncDonor();this.requestDraw();return}this.ed.setStatus(this.stampPhase==='selecting'?(this.stampCut?'Cut out: drag a rectangle over the spectrum — it is cut out (with Soft edges) and loaded into the stamp. Esc cancels.':'Capture: drag a rectangle over the spectrum — it becomes the stamp (Cut or Alt: cut it out as well). Esc cancels.'):'Stamp: click to place it (right-click clears the stamp for a new capture).');this.syncStamp()}
+ selectStamp(/** @type {string} */ id){const s=this.allStamps().find(x=>x.id===id);if(!s)return;this.stamp=s;this.timbreUseDonor=false;this.stampPhase='stamping';this.ed.setStatus(`Stamp “${s.name}” · click to place · right-click: clear & capture · Soft: edge feather · ←→ width · ↑↓ height · Q/E rotate · wheel size · Shift: original pitch · Alt carves`);this.syncStamp()}
+ setStampPhase(/** @type {string} */ phase){const has=this.tool==='donor'?!!this.donorSlot:!!this.stamp;this.stampPhase=phase==='selecting'||!has?'selecting':'stamping';if(this.tool==='donor'){this.ed.setStatus(this.stampPhase==='selecting'?'Donor capture: drag a rectangle over the part of this song whose timbre you want (its time span and band). Esc cancels.':'Donor: paint where its timbre should go.');this.syncDonor();this.requestDraw();return}this.ed.setStatus(this.stampPhase==='selecting'?(this.stampCut?'Cut out: drag a rectangle over the spectrum — it is cut out (with Soft edges) and loaded into the stamp. Esc cancels.':'Capture: drag a rectangle over the spectrum — it becomes the stamp (Cut or Alt: cut it out as well). Esc cancels.'):'Stamp: click to place it (right-click clears the stamp for a new capture).');this.syncStamp()}
  /** right-click on the spectrum clears the active stamp and switches to capture mode (like the Spectral Forge), suppressing the Wave Editor context menu */
  contextMenu(/** @type {Xen.FieldInput} */ event){
   if(!this.painting())return false;
@@ -455,8 +455,8 @@
   }
   return false;
  }
- rotateStamp(dir){this.stampXf.rot=((this.stampXf.rot+dir*ROT_STEP)%TAU+TAU)%TAU;if(this.stampXf.rot>Math.PI)this.stampXf.rot-=TAU;this.syncStamp()}
- scaleStamp(kx,ky){const x=this.stampXf;x.sx=clamp(x.sx*kx,STAMP_MIN,STAMP_MAX);x.sy=clamp(x.sy*ky,STAMP_MIN,STAMP_MAX);this.syncStamp()}
+ rotateStamp(/** @type {number} */ dir){this.stampXf.rot=((this.stampXf.rot+dir*ROT_STEP)%TAU+TAU)%TAU;if(this.stampXf.rot>Math.PI)this.stampXf.rot-=TAU;this.syncStamp()}
+ scaleStamp(/** @type {number} */ kx,/** @type {number} */ ky){const x=this.stampXf;x.sx=clamp(x.sx*kx,STAMP_MIN,STAMP_MAX);x.sy=clamp(x.sy*ky,STAMP_MIN,STAMP_MAX);this.syncStamp()}
  /** arrow keys like the Forge: a tap is fine (0.004), holding accelerates (after 2 / 4 / 6 s: 0.015 / 0.03 / 0.06) */
  arrowDelta(/** @type {Xen.KeyInput} */ e){const now=performance.now();if(!e.repeat||!(e.key in this.arrowHold)){this.arrowHold[e.key]=now;return .004}const held=now-this.arrowHold[e.key];return held>=6000?.06:held>=4000?.03:held>=2000?.015:.004}
  syncStamp(){
@@ -481,17 +481,17 @@
   this.requestDraw();
  }
  /** geometry of a stamp placed at g: centre (column / row of the session grid), rows per stamp row, the rotated + warped half extents */
- stampPlace(g,shift){
+ stampPlace(g,/** @type {boolean} */ shift){
   const st=/** @type {import('../ts/wave/editorAndPaint').SpectralStamp} */ (this.stamp),core=P(),sr=this.session?.sr||this.ed.doc.sampleRate;
   return __XenTs_spectralPaintStampSampler.computeStampPlacement(st,g,!!shift,this.stampXf,this.compiledStampWarp(),sr,core);
  }
  /** smoothstep soft-edge feather mask (0…1) inside [0, 1] × [0, 1]; stampSoft = 0 → hard rectangle, 1 → fades smoothly from centre to all four borders */
- stampEdge(ux,uy){
+ stampEdge(/** @type {number} */ ux,/** @type {number} */ uy){
   return __XenTs_spectralPaintStampSampler.computeStampEdgeFeather(ux,uy,this.stampSoft);
  }
  /** stamp value (0…1) and grain at an offset from its centre, in stamp pixels (x = frames, y = stamp rows downwards).
      Perspective warp defines the shape (and its own mirrored orientation); stampXf.fx / fy mirror ONLY the motif inside that shape. */
- stampSample(ox,oy,pl,out){
+ stampSample(/** @type {number} */ ox,/** @type {number} */ oy,/** @type {import('../ts/wave/spectralPaintStampSampler').StampPlacement} */ pl,out){
   const st=/** @type {import('../ts/wave/editorAndPaint').SpectralStamp} */ (this.stamp),cw=pl?.cw||this.compiledStampWarp();
   return __XenTs_spectralPaintStampSampler.sampleWarpedStamp(ox,oy,pl,cw,st,this.stampXf,this.stampSoft,out);
  }
@@ -518,7 +518,7 @@
   return __XenTs_spectralPaintStampSampler.shouldTimbreUseDonor(!!d?.channels?.length,this.timbreUseDonor,this.stamp?.kind);
  }
  /** Clean overtone profile extracted directly from a DNA Donor's raw PCM (cached per donor + sampleRate) */
- timbreFromDonor(d,sr){
+ timbreFromDonor(d,/** @type {number} */ sr){
   if(!d?.channels?.length)return null;
   const core=P();if(!core)return null;
   if(d._timbreProfile&&d._timbreProfile.sr===sr)return d._timbreProfile.data;
@@ -556,11 +556,11 @@
    this.toolsEl.hidden=!open;
    this.toolsEl.querySelectorAll('[data-xwe-paint-tool]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.xwePaintTool===this.tool)));
    const z=this.toolsEl.querySelector('[data-xwe-freq-zoom]');if(z){/* keeps its place in the Wave view (no re-wrap on Wave ⇄ Spectrum): a class, not [hidden] — the layered base rule [hidden]{display:none!important} beats any unlayered rule */z.classList.toggle('is-off',!spectral);z.inert=!spectral;z.setAttribute('aria-hidden',String(!spectral))}this.loupeBtn?.setAttribute('aria-pressed',String(!!this.loupeOn));
-   if(this.zoomLabel){const f=this.fv(),sr=this.ed.doc?.sampleRate||48000,hz=u=>{const v=P().uToHz(u,sr);return v>=1000?(v/1000).toFixed(v>=10000?1:2)+'k':Math.round(v)+''};this.zoomLabel.textContent=f.hi-f.lo>.999?'':`${hz(f.lo)}–${hz(f.hi)} Hz`}
+   if(this.zoomLabel){const f=this.fv(),sr=this.ed.doc?.sampleRate||48000,hz=(/** @type {number} */ u)=>{const v=P().uToHz(u,sr);return v>=1000?(v/1000).toFixed(v>=10000?1:2)+'k':Math.round(v)+''};this.zoomLabel.textContent=f.hi-f.lo>.999?'':`${hz(f.lo)}–${hz(f.hi)} Hz`}
   }
   const bar=this.bar;
   if(bar){
-   const t=this.tool,gt=t==='gradient'?this.gradTool:null,is=x=>t===x||gt===x;
+   const t=this.tool,gt=t==='gradient'?this.gradTool:null,is=(/** @type {string} */ x)=>t===x||gt===x;
    const hasArch=!!this.appliedArchiveForCurrentDoc();
    bar.hidden=!open||(!spectral&&t!=='structure')||(t==='select'&&!this.session&&!this.layersOpen&&!hasArch);/* folds away while Select is active and nothing is open */
    bar.dataset.tool=t;
@@ -700,11 +700,11 @@
  }
  blocked(operation){const n=this.activeStrokeCount();this.notice(`${operation} not applied · ${n} open spectral stroke${n===1?'':'s'} waiting. Click Apply Spectral (${n}) or Clear first.`,4800);this.sync()}
  /* ---------- vertical (frequency) zoom of the Loop-Mask spectrum ---------- */
- setFreqView(lo,hi){
+ setFreqView(/** @type {number} */ lo,/** @type {number} */ hi){
   const span=clamp(hi-lo,1/48,1);let a=lo,b=lo+span;if(a<0){b-=a;a=0}if(b>1){a-=b-1;b=1}
   this.ed.freqView={lo:clamp(a,0,1),hi:clamp(b,0,1)};this.ed.options.onViewChange?.();this.sync();this.syncScroll(null);
  }
- zoomFreq(factor,/** @type {number | null} */ atU=null){const f=this.fv(),c=atU??(f.lo+f.hi)/2,lo=c-(c-f.lo)*factor,hi=c+(f.hi-c)*factor;this.setFreqView(lo,hi)}
+ zoomFreq(/** @type {number} */ factor,/** @type {number | null} */ atU=null){const f=this.fv(),c=atU??(f.lo+f.hi)/2,lo=c-(c-f.lo)*factor,hi=c+(f.hi-c)*factor;this.setFreqView(lo,hi)}
  /** Alt + wheel: zoom around the pointer's frequency; Alt + Shift + wheel: move the frequency window; Stamp tool: the wheel sizes the stamp */
  wheel(/** @type {Xen.WheelInput} */ e){
   if(!this.spectral()||!this.ed.overlay)return false;
@@ -821,7 +821,7 @@
   acts.append(toggleBtn,resetBtn,closeBtn);
   head.append(title,acts);
   const body=$('div',{class:'xwe-loupe-sliders'});
-  const makeRow=(key,labelText,hint,onInput)=>{
+  const makeRow=(/** @type {string} */ key,/** @type {string} */ labelText,/** @type {string} */ hint,onInput)=>{
    const row=$('div',{class:'xwe-loupe-row'});
    const top=$('div',{class:'xwe-loupe-row-top'});
    const lbl=$('span',{class:'xwe-loupe-lbl'},labelText);
@@ -864,7 +864,7 @@
   document.addEventListener('pointerdown',this._loupePopDown,true);
   document.addEventListener('keydown',this._loupePopKey,true);
  }
- setLoupe(on){
+ setLoupe(/** @type {boolean} */ on){
   this.loupeOn=!!on;if(!on)this.loupeStop();
   this.ed.setStatus(on?'Listening loupe on: hover over the spectrum to hear a smooth loop under the pointer (H turns it off).':'Listening loupe off.');
   if(on&&this.hover)this.loupeMove(this.hover.x,this.hover.y,{forceSwap:true});
@@ -872,7 +872,7 @@
   this.sync();
  }
  /** Persistent critically-damped 4th-order Butterworth HPF+LPF flat-top band window (zero high-Q resonance or startup pops). */
- ensureLoupeBus(/** @type {BaseAudioContext} */ ctx,hz,oct,sr){
+ ensureLoupeBus(/** @type {BaseAudioContext} */ ctx,/** @type {number} */ hz,/** @type {number} */ oct,/** @type {number} */ sr){
   if(this._loupeBus&&this._loupeBus.ctx===ctx)return this._loupeBus;
   if(this._loupeBus){
    const old=this._loupeBus;this._loupeBus=null;
@@ -890,7 +890,7 @@
   this.applyLoupeFilter(hz,oct,sr,true);
   return this._loupeBus;
  }
- applyLoupeFilter(hz,oct,sr,immediate=false){
+ applyLoupeFilter(/** @type {number} */ hz,/** @type {number} */ oct,/** @type {number} */ sr,immediate=false){
   const bus=this._loupeBus;if(!bus)return {fLo:20,fHi:sr*.47,Q:1};
   const nyq=sr*.47,full=oct>=LOUPE_OCT_MAX-.05;
   const halfRatio=Math.pow(2,oct*.5);
@@ -900,7 +900,7 @@
   const r4=Math.pow(r,-4),passMag=full?1:1/((1+r4)*(1+r4));
   const targetGain=clamp(.76/Math.max(.34,passMag),.68,1.55);
   const now=bus.ctx.currentTime||0,tau=.028;
-  const setParam=(/** @type {AudioParam} */ param,val)=>{if(!param)return;if(immediate||typeof param.setTargetAtTime!=='function')param.value=val;else param.setTargetAtTime(val,now,tau)};
+  const setParam=(/** @type {AudioParam} */ param,/** @type {number} */ val)=>{if(!param)return;if(immediate||typeof param.setTargetAtTime!=='function')param.value=val;else param.setTargetAtTime(val,now,tau)};
   setParam(bus.center.frequency,hz);
   setParam(bus.hp1.frequency,fLo);setParam(bus.hp2.frequency,fLo);
   setParam(bus.lp1.frequency,fHi);setParam(bus.lp2.frequency,fHi);
@@ -910,7 +910,7 @@
   return {fLo,fHi,Q};
  }
  /** Smooth overlap-add loop of loupeMs around the pointer through a critically-damped Butterworth band window of loupeOct octaves. */
- loupeMove(x,y,opts={}){
+ loupeMove(/** @type {number} */ x,/** @type {number} */ y,opts={}){
   const ed=this.ed,doc=ed.doc;if(!doc||!this.spectral()||!ed.overlay)return;
   const AC=root.AudioContext||root.webkitAudioContext;if(!AC)return;
   const g=this.geometry(x,y),core=P(),sr=doc.sampleRate,hz=clamp(core.uToHz(g.u,sr),30,sr*.45);
@@ -976,7 +976,7 @@
   if(starActive){if(canvas.dataset.xweMorphStarCursor!=='true')canvas.dataset.xweMorphStarCursor='true'}
   else if(canvas.dataset.xweMorphStarCursor!==undefined)delete canvas.dataset.xweMorphStarCursor;
  }
- setMorphCursor(mode,announce=false){
+ setMorphCursor(/** @type {string} */ mode,announce=false){
   const entry=MORPH_CURSOR_MODES.find(m=>m[0]===mode)||MORPH_CURSOR_MODES[0];
   this.morphCursor=entry[0];
   try{root.localStorage?.setItem(MORPH_CURSOR_KEY,entry[0])}catch{}
@@ -1062,7 +1062,7 @@
   if(al&&s.fields!==al.fields)s.fields=al.fields;
   for(const name of names)if(!s.fields[name]){const d=core.FIELD_DEFAULTS[name]||0;s.fields[name]=Array.from({length:s.C},()=>{const f=new Float32Array(n);if(d)f.fill(d);return f})}
  }
- fieldsFor(tool){
+ fieldsFor(/** @type {string} */ tool){
   if(tool==='morph'){
    if(!this._spaceHeld)return [];
    if(this.morphCrossMode==='pin')return ['pin'];
@@ -1078,9 +1078,9 @@
   return FIELD_OF[tool]?[FIELD_OF[tool]]:[];
  }
  /** widen the open session to [a2, b2) (a2 lies whole hops before a): fields, undo steps and tint move by whole columns */
- growSession(a2,b2){
+ growSession(/** @type {number} */ a2,/** @type {number} */ b2){
   const s=/** @type {PaintSession} */ (this.session),core=P(),R=core.ROWS,off=Math.round((s.a-a2)/core.HOP),lay=core.layout(a2,b2),n=lay.frames*R,doc=s.doc;
-  const move=(/** @type {Float32Array[]} */ arr,def)=>arr.map(old=>{const f=new Float32Array(n);if(def)f.fill(def);f.set(old.subarray(0,Math.min(old.length,n-off*R)),off*R);return f});
+  const move=(/** @type {Float32Array[]} */ arr,/** @type {number} */ def)=>arr.map(old=>{const f=new Float32Array(n);if(def)f.fill(def);f.set(old.subarray(0,Math.min(old.length,n-off*R)),off*R);return f});
   if(s.layers?.length&&LAY()){
    LAY().growLayers(s.layers,lay.frames,off,s.C,core.FIELD_DEFAULTS,R);
    for(const l of s.layers)this.nextLayerRev?.(l);
@@ -1120,7 +1120,7 @@
   this.hideCursorLayer();
   this.requestDraw();
  }
- discard(message){
+ discard(/** @type {string | null} */ message){
   if(this.tick){root.clearInterval(this.tick);this.tick=0}
   if(this.stroke){this.stroke=null;this.finishStroke=null}
   if(this.pending){this.pending.resolve(false);this.pending=null}
@@ -1377,7 +1377,7 @@
   const job=++this.job,liveFields={},ipdLock=s.C===2,version=s.version,engine=this.engine,stn=this.morphStn,formantLock=this.morphFormant,crossMode=this.morphCrossMode==='fuse'?'fuse':'penetrate',highBand=engine!=='painterly';
   /* optional fields that are back at their default everywhere (undone, restored) are not sent: less copying, less worker memory */
   const comp=this.compositeFields(s);
-  const defs=P().FIELD_DEFAULTS,neutral=(/** @type {Float32Array[]} */ arr,d)=>arr.every(f=>{for(let i=0;i<f.length;i++)if(f[i]!==d)return false;return true});
+  const defs=P().FIELD_DEFAULTS,neutral=(/** @type {Float32Array[]} */ arr,/** @type {number} */ d)=>arr.every(f=>{for(let i=0;i<f.length;i++)if(f[i]!==d)return false;return true});
   for(const [name,arr] of Object.entries(comp)){if(name!=='gain'&&name!=='dy'&&name!=='dx'&&neutral(arr,defs[name]||0))continue;liveFields[name]=arr}
   this.sendDonors(s);const donorCfg=this.donorCfg(s);
   const hasWets=!!Object.keys(s.wetAssets||{}).some(k=>s.wetKey?.[k]!=null);
@@ -1528,7 +1528,7 @@
   if(this.renderQueued&&this.session&&!this.stroke)this.flushQueuedRender();
  }
  /** takes a finished render of session s (worker, main thread or the parked-workspace finish) as the shown preview */
- commitRender(/** @type {import('../ts/wave/spectralPaint').PaintSession} */ s,channels,sig,version,/** @type {PaintRenderReport | null} */ meta=null){
+ commitRender(/** @type {import('../ts/wave/spectralPaint').PaintSession} */ s,channels,/** @type {string} */ sig,/** @type {number} */ version,/** @type {PaintRenderReport | null} */ meta=null){
   const stateKey=`sp:${this._instId}:${s.id}:${sig||version}`,prevAsset=s.asset;
   s.preview=channels;
   const work=this.previewWork(s,channels);

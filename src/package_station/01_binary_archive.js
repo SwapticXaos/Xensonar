@@ -161,8 +161,8 @@ function __createXenPackageStation4(env=globalThis) {
  /* Disk spool has the same range-reader interface on OPFS and IndexedDB.
     The IDB fallback never reconstructs a whole output Blob: it downloads bounded parts. */
  /** @overload @param {string} name @param {true} write @returns {Promise<ArchiveSink>} */
- /** @overload @param {string} name @returns {Promise<ArchiveFile>} */
- /** @param {string} name @returns {Promise<any>} */
+ /** @overload @param {string} name @returns {Promise<ArchiveFile>}
+  * @param {string} name @returns {Promise<any>} */
  async function spool(name,write=false){
   const dir=await directory();
   if(dir){
@@ -1038,7 +1038,7 @@ function __createXenPackageStation4(env=globalThis) {
     }else saved=await exportSpool('export',runtime,()=>check(writes===0,'The working state was changed during the backup.'),plan);
     check(writes===0,'The database was changed during the backup. Please back up again once running saves have finished.')}finally{if(proto)for(const [k,v]of Object.entries(originals))proto[k]=v}
    trace('archive-written-'+saved.kind,{bytes:saved.size,records:stats.records});trace('archive-verify',{bytes:saved.size,records:stats.records});const verified=await walk(saved);
-   let semantic=null;
+   let /** @type {Readonly<import('../ts/runtime/packageStation').RestorePreview> | null} */ semantic=null;
    if(globalThis.__XMEM_MR03_ENABLE_MELODIC__===true){
     const virtualFile={size:saved.size,slice:(/** @type {number} */ start,/** @type {number} */ end)=>({arrayBuffer:async()=> (await /** @type {ArchiveFile} */ (saved).slice(start,end-start)).arrayBuffer()})};
     semantic=await previewRestore(/** @type {any} */ (virtualFile),true);
@@ -1246,7 +1246,7 @@ function __createXenPackageStation4(env=globalThis) {
   }
   trace('import-storage-start');
   for(const {storage,remove,rows}of storagePlan){for(const key of remove)storage.removeItem(key);for(const [key,value]of rows)storage.setItem(key,value)}
-  let previousRuntime=null;if(partial||mode!=='replace'){const /** @type {import('../ts/runtime/packageStation').TransportRuntime | undefined} */ preserved=await transportIO('files','readonly',(s,set)=>{const q=s.get('preserved-runtime');q.onsuccess=()=>set(q.result)});previousRuntime=preserved?.value??null}
+  let /** @type {import('../ts/runtime/packageStation').WorkspaceRuntime | null} */ previousRuntime=null;if(partial||mode!=='replace'){const /** @type {import('../ts/runtime/packageStation').TransportRuntime | undefined} */ preserved=await transportIO('files','readonly',(s,set)=>{const q=s.get('preserved-runtime');q.onsuccess=()=>set(q.result)});previousRuntime=preserved?.value??null}
   const mergedRuntime=mode==='merge'?{...info.runtime,...previousRuntime}:{...previousRuntime,...info.runtime};
   const runtime=Object.fromEntries(Object.entries(mergedRuntime).filter(([,v])=>v!=null));const hasRuntime=Object.keys(runtime).length>0;
   await transportIO('files','readwrite',s=>{if(hasRuntime)s.put({name:'runtime',value:runtime});else s.delete('runtime')});
@@ -1433,7 +1433,7 @@ function __createXenPackageStation4(env=globalThis) {
     const proof=await previewRestore(file,true);
     check(proof.archiveVerified===true&&proof.commitAllowed===false&&proof.epochPhase==='retained'&&
       proof.targetState==='EMPTY','MR03D: independent archive preflight failed or target not empty.');
-    let incoming;inPreview=true;try{incoming=await walk(source(file));}finally{inPreview=false}
+    let /** @type {import('../ts/runtime/packageFormat').ArchiveContents} */ incoming;inPreview=true;try{incoming=await walk(source(file));}finally{inPreview=false}
     check(incoming.version===6&&incoming.scope?.complete===true&&incoming.xmem?.active===true&&
      incoming.xmem?.released!==true&&incoming.names.includes(XMEM_REPO),
      'MR03D: only complete active retained XENPACK-v6 is eligible.');
@@ -1532,7 +1532,7 @@ function __createXenPackageStation4(env=globalThis) {
      :partial
       ?'Mode: replace — only the selected categories are replaced; categories that are not selected are kept.'
       :'Mode: replace — the current working copy in the browser is replaced completely.';
-   let rollbackLine;
+   let /** @type {string} */ rollbackLine;
    if(rollbackKind==='scoped'){
     rollbackLine=mode==='merge'
      ?'Rollback backup: only new entries are logged (no copy of existing audio data in the browser).'
@@ -1734,7 +1734,7 @@ function __createXenPackageStation4(env=globalThis) {
   }else if(row.source==='database'){
    check(dbKey(row.db),'Unknown database.');
    // Opening a deleted database without a version would otherwise recreate it.
-   let nonexistent=false,db;
+   let nonexistent=false,/** @type {IDBDatabase} */ db;
    try{db=await open(row.db,null,(_database,transaction,event)=>{
     if(event.oldVersion===0){nonexistent=true;transaction.abort()}
    })}catch(error){if(nonexistent)fail('Database was removed; refresh the inventory.');throw error}

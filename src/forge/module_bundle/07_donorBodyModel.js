@@ -11,8 +11,8 @@ const NOISE_BANDS = 8;
 const FORMANT_BANDS = 96;
 const FORMANT_MIN_HZ = 70;
 const isDesktopHiRes = () => !!(typeof globalThis !== 'undefined' && globalThis.__XenDesktop?.isDesktop);
-const finite = (value) => Number.isFinite(value) ? value : 0;
-const clamp = (value, low, high) => Math.max(low, Math.min(high, finite(value)));
+/** @param {number} value */ const finite = value => Number.isFinite(value) ? value : 0;
+const clamp = (/** @type {number} */ value, /** @type {number} */ low, /** @type {number} */ high) => Math.max(low, Math.min(high, finite(value)));
 const yieldTask = () => new Promise(resolve => setTimeout(resolve, 0));
 function donorProjectionFingerprint(model) {
 const sample = (values) => (values ?? []).map(value => finite(value).toFixed(6)).join(',');
@@ -20,7 +20,7 @@ return `${sample(model.partials)}|${sample(model.attackPartials)}|${sample(model
 }
 // Cache an unavailable desktop endpoint in this module, without mutating shared window state.
 let nativeTimbreUnavailable = false;
-async function tryAnalyzeDonorBodyNative(channels, sampleRate, start, length, hiRes) {
+async function tryAnalyzeDonorBodyNative(channels, sampleRate, start, length, /** @type {boolean} */ hiRes) {
 if (!hiRes || typeof globalThis === 'undefined' || !globalThis.__XenDesktop?.isDesktop || typeof globalThis.fetch !== 'function')
 return null;
 if (nativeTimbreUnavailable)
@@ -131,12 +131,12 @@ if (!chosen)
 throw new Error("The donor selection contains no continuous sound body.");
 return { start: start + chosen.start, length: chosen.end - chosen.start, count: events.length };
 }
-function buildPitchDecoupledFormantEnvelope(harmonicAmplitudes, f0Hz, maxHz, bandCount = FORMANT_BANDS) {
+function buildPitchDecoupledFormantEnvelope(/** @type {number[]} */ harmonicAmplitudes, f0Hz, /** @type {number} */ maxHz, bandCount = FORMANT_BANDS) {
 const output = new Array(bandCount).fill(0);
 if (!(f0Hz > 0) || !(maxHz > FORMANT_MIN_HZ))
 return output;
 const floor = Math.max(1e-9, Math.max(...harmonicAmplitudes) * 0.012);
-const envelopeAt = (hz) => {
+const envelopeAt = (/** @type {number} */ hz) => {
 const position = clamp(hz / f0Hz - 1, 0, harmonicAmplitudes.length - 1);
 const index = Math.floor(position), mix = position - index;
 const a = Math.max(floor, harmonicAmplitudes[index] ?? 0);
@@ -202,7 +202,7 @@ const hop = frameCount > 1 ? (selected.length - 1) / (frameCount - 1) : 0;
 const frames = [];
 const formantMaxHz = Math.max(FORMANT_MIN_HZ * 2, Math.min(hiRes ? 16000 : 10000, sampleRate * (hiRes ? 0.46 : 0.45)));
 let maximumLevel = 0, unexplained = 0, totalPower = 0, alignedPower = 0;
-let cachedHannSize = 0, cachedHannValues = null, cachedHannSum = 0;
+let cachedHannSize = 0, /** @type {Float64Array | null} */ cachedHannValues = null, cachedHannSum = 0;
 const pulsePower = new Float64Array(pulseBinCount), pulseCount = new Float64Array(pulseBinCount);
 for (let frameIndex = 0; frameIndex < frameCount; frameIndex++) {
 const center = selected.start + Math.round(frameIndex * hop);

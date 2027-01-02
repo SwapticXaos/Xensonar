@@ -9,7 +9,7 @@ let ids=new WeakMap();
 const events=[], waiting=new Map(), contexts=[], hooks=[], timers=[];
 const parent={origin:'XenSonar Opera Power D3',version:'D3'};
 function activation(){try{return{active:!!navigator.userActivation?.isActive,everActive:!!navigator.userActivation?.hasBeenActive}}catch{return{active:null,everActive:null}}}
-function listen(owner,type,handler,opts){owner.addEventListener(type,handler,opts);hooks.push([owner,type,handler,opts]);}
+function listen(owner,/** @type {string} */ type,handler,/** @type {boolean=} */ opts){owner.addEventListener(type,handler,opts);hooks.push([owner,type,handler,opts]);}
 function describe(ctx){
   if(!enabled||!ctx)return null;
   let id=ids.get(ctx);
@@ -19,7 +19,7 @@ function describe(ctx){
   }
   return{id,state:ctx.state,sampleRate:ctx.sampleRate,baseLatency:ctx.baseLatency,outputLatency:ctx.outputLatency};
 }
-function log(event,detail){
+function log(/** @type {string} */ event,detail){
   if(!enabled)return;
   try{events.push({ms:Math.round(performance.now()-start),event,detail:detail?.context?{...detail,context:describe(detail.context)}:detail??null});
     if(events.length>650)events.shift();}catch{}
@@ -37,7 +37,7 @@ function track(stage,promise,ctx){
     throw err;
   });
 }
-function isPowerButton(el){if(!el)return false;if(el.hasAttribute('data-xen-power-button'))return true;const label=(el.getAttribute('aria-label')||el.getAttribute('title')||el.textContent||'').trim();const visible=(el.textContent||'').trim();return /^(?:Power|⏻|Have you tried turning it off and on again\?)$/i.test(label)||/^(?:Power|⏻|Have you tried turning it off and on again\?)$/i.test(visible);}
+function isPowerButton(/** @type {HTMLElement} */ el){if(!el)return false;if(el.hasAttribute('data-xen-power-button'))return true;const label=(el.getAttribute('aria-label')||el.getAttribute('title')||el.textContent||'').trim();const visible=(el.textContent||'').trim();return /^(?:Power|⏻|Have you tried turning it off and on again\?)$/i.test(label)||/^(?:Power|⏻|Have you tried turning it off and on again\?)$/i.test(visible);}
 function dom(){const root=document.getElementById('root');const power=/** @type {HTMLButtonElement | undefined} */ (Array.from(document.querySelectorAll('.xen-h1-tonal-stage button')).find(isPowerButton));return{powerPresent:!!power,powerDisabled:power?.disabled??null,powerActive:!!power&&(power.getAttribute('aria-pressed')==='true'||power.className.includes('border-violet-400')),rootChildren:root?.children.length??null};}
 function snapshot(){
   if(!enabled)return{version:'XenSonar Opera Power D3',enabled:false,events:[],contexts:[],waiting:[]};

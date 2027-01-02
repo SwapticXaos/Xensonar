@@ -15,7 +15,7 @@ const MAX_CLIPS=24;
 const MAX_LINKS=32;
 const MAX_RECIPES=48;
 
-function fnv1a32(str){
+function fnv1a32(/** @type {string} */ str){
  let h=0x811c9dc5;
  const s=String(str||'');
  for(let i=0;i<s.length;i++){
@@ -102,7 +102,7 @@ async function computeClipKey(/** @type {{ scope?: any; sourceAssetId?: string; 
  return CLIP_KEY_VERSION+await sha256(new TextEncoder().encode(JSON.stringify([clipScope,sampleRate,frames,channelHashes])));
 }
 
-function isVerifiedDraftKey(key){return typeof key==='string'&&/^clip:v2:[0-9a-f]{64}$/.test(key)}
+function isVerifiedDraftKey(/** @type {string} */ key){return typeof key==='string'&&/^clip:v2:[0-9a-f]{64}$/.test(key)}
 
 function uid(prefix='rec'){
  return `${prefix}_${Date.now().toString(36)}_${Math.random().toString(36).slice(2,8)}`;
@@ -147,7 +147,7 @@ function createIdbAdapter(){
   })).catch(err=>{openTask=null;throw err});
   return openTask;
  }
- async function tx(store,mode,fn){
+ async function tx(store,/** @type {string} */ mode,fn){
   const runOnce=async()=>{
    const d=await openDb();
    return idbApi().tx(d,store,mode,(t,set)=>fn(t.objectStore(store),set),{
@@ -207,7 +207,7 @@ function createStore(options={}){
  const listeners=new Set();
  const clipOpChains=new Map();
 
- function serializeClipOp(clipKey,fn){
+ function serializeClipOp(/** @type {string} */ clipKey,fn){
   const k=String(clipKey);
   const prev=clipOpChains.get(k)||Promise.resolve();
   const next=prev.catch(()=>{}).then(fn);
@@ -221,7 +221,7 @@ function createStore(options={}){
   writeLocalIndex(ls,index);
  }
 
- function emit(kind,key){
+ function emit(/** @type {string} */ kind,/** @type {string} */ key){
   for(const fn of listeners){
    try{fn({kind,key})}catch(_){}
   }
@@ -232,7 +232,7 @@ function createStore(options={}){
   }catch(_){}
  }
 
- async function safeOp(opName,store,key,val){
+ async function safeOp(/** @type {string} */ opName,/** @type {string} */ store,/** @type {string=} */ key,val){
   try{
    return await adapter[opName](store,key,val);
   }catch(err){
@@ -252,7 +252,7 @@ function createStore(options={}){
   }
  }
 
- async function enforceLimit(store,bucketObj,maxCount,keyField,/** @type {((key: any) => boolean) | null} */ include=null){
+ async function enforceLimit(/** @type {string} */ store,bucketObj,/** @type {number} */ maxCount,/** @type {string} */ keyField,/** @type {((key: any) => boolean) | null} */ include=null){
   const entries=Object.entries(bucketObj).filter(([key])=>!include||include(key));
   if(entries.length<=maxCount)return;
   entries.sort((a,b)=>(Number(a[1]?.updatedAt)||0)-(Number(b[1]?.updatedAt)||0));

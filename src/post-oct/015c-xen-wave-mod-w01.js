@@ -332,7 +332,7 @@ function buildAutomationPoints({
    ?evalBasePointsNorm(sortedBase,frame,baseNorm,meta,interpolation)
    :baseNorm;
   let s=Number(sArr[i])||0;
-  let nextNorm;
+  let /** @type {number} */ nextNorm;
   if(bipolar){
    if(invert)s=-s;
    nextNorm=clamp(anchorNorm+s*d*0.5,0,1);

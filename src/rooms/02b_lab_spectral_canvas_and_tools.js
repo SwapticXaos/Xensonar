@@ -15,7 +15,7 @@ const __ForgeSpectrumShow = (() => {
   return {
     get: () => on,
     subscribe: (f) => (subs.add(f), () => subs.delete(f)),
-    set(v) {
+    /** @param {boolean} v */ set(v) {
       v = !!v;
       if (v === on) return;
       on = v;
@@ -187,11 +187,11 @@ function ForgePCMSpectrumOwner({ frame }) {
     let alive = true,
       worker = null,
       url = null,
-      scheduled = null,
+      /** @type {number | null} */ scheduled = null,
       sequence = 0,
       /** @type {AudioBuffer | null} */ buffer = null,
-      animation = null,
-      swapTimer = null;
+      /** @type {Animation | null} */ animation = null,
+      /** @type {number | null} */ swapTimer = null;
     const removers = [];
     const identity = () => {
       const s = pe.getState(),
@@ -476,7 +476,7 @@ function __F33BaseFrame(args) {
   __forgeDisplayDraw(ctx, layer.raster, args);
   ctx.restore();
 }
-function __forgeDisplayVisibility(/** @type {Xen.SpectralGrid} */ data, field) {
+function __forgeDisplayVisibility(/** @type {Xen.SpectralGrid} */ data, /** @type {xDe} */ field) {
   const count = data.width * data.height,
     active = new Float32Array(count),
     trace = new Float32Array(count);
@@ -574,14 +574,14 @@ const __xenForgeHwCursorCache = new Map();
 let __xenForgeStampCache = null;
 function __xenForgeDrawCursorShape(
   /** @type {CanvasRenderingContext2D} */ ctx,
-  cx,
-  cy,
-  rx,
-  ry,
-  eraseMode,
-  hideEllipse,
-  showGrain,
-  grainSize
+  /** @type {number} */ cx,
+  /** @type {number} */ cy,
+  /** @type {number} */ rx,
+  /** @type {number} */ ry,
+  /** @type {boolean} */ eraseMode,
+  /** @type {boolean} */ hideEllipse,
+  /** @type {boolean} */ showGrain,
+  /** @type {number} */ grainSize
 ) {
   ctx.save();
   ctx.strokeStyle = eraseMode ? "rgba(255, 80, 80, 0.78)" : "rgba(255, 255, 255, 0.68)";
@@ -1392,7 +1392,7 @@ function j5e({ spectralHeight: e, viewPort: t, canvasHeight: n }) {
     ]
   });
 }
-function __f333NavigatorSampleEdgeHit(x, width, /** @type {import('../ts/forge/forgeState').NavigatorSelection | null} */ selected, zone = 9) {
+function __f333NavigatorSampleEdgeHit(/** @type {number} */ x, /** @type {number} */ width, /** @type {import('../ts/forge/forgeState').NavigatorSelection | null} */ selected, zone = 9) {
   if (
     !selected ||
     !Number.isFinite(x) ||
@@ -1409,7 +1409,7 @@ function __f333NavigatorSampleEdgeHit(x, width, /** @type {import('../ts/forge/f
     dr = Math.abs(x - right);
   return dl <= zone || dr <= zone ? (dl <= dr ? "selection-left" : "selection-right") : null;
 }
-function __f333NavigatorSampleResize(edge, opposite, pointer) {
+function __f333NavigatorSampleResize(/** @type {string} */ edge, /** @type {number} */ opposite, /** @type {number} */ pointer) {
   const minWidth = 0.003;
   const fixed = Math.max(0, Math.min(1, Number.isFinite(opposite) ? opposite : 0));
   const p = Math.max(0, Math.min(1, Number.isFinite(pointer) ? pointer : fixed));
@@ -1417,7 +1417,7 @@ function __f333NavigatorSampleResize(edge, opposite, pointer) {
     ? { start: Math.max(0, Math.min(fixed - minWidth, p)), end: fixed }
     : { start: fixed, end: Math.min(1, Math.max(fixed + minWidth, p)) };
 }
-function __f375ForgeSelectionMainPixel(fraction, geometry) {
+function __f375ForgeSelectionMainPixel(/** @type {number} */ fraction, geometry) {
   if (
     !geometry ||
     !Number.isFinite(fraction) ||
@@ -1467,7 +1467,7 @@ function __f375ForgeMainSelectionHandles({ mainCanvasRef, spectralWidth, viewPor
   };
   const start = __f375ForgeSelectionMainPixel(selected.start, geom),
     end = __f375ForgeSelectionMainPixel(selected.end, geom);
-  const makeHandle = (edge, position) => {
+  const makeHandle = (/** @type {string} */ edge, /** @type {number | null} */ position) => {
     if (position === null) return null;
     const beginDrag = (event) => {
       if (event.button !== 0) return;
@@ -1477,7 +1477,7 @@ function __f375ForgeMainSelectionHandles({ mainCanvasRef, spectralWidth, viewPor
       const initial = __ForgeNavigatorSample.current();
       if (!initial) return;
       const fixed = edge === "selection-left" ? initial.end : initial.start;
-      const onMove = (pointer) => {
+      const onMove = (/** @type {MouseEvent} */ pointer) => {
         const /** @type {HTMLCanvasElement} */ c = mainCanvasRef.current,
           box = c?.getBoundingClientRect?.();
         if (!c || !box || box.width <= 0) return;
@@ -1663,7 +1663,7 @@ function G5e({ overviewWrapRef: e, overviewCanvasRef: t, viewPort: n, onNavigato
     ]
   });
 }
-function ZO(e) {
+function ZO(/** @type {number} */ e) {
   return Number.isFinite(e) ? Math.max(H5e, Math.min(V5e, e)) : 1;
 }
 function X5e(/** @type {Xen.WheelInput} */ e) {
@@ -1677,7 +1677,7 @@ function e_(e) {
     a = Math.max(e.minWidthPx ?? 10, (n / t) * e.containerWidth);
   return { visibleWidth: n, leftPx: r, widthPx: a, rightPx: r + a };
 }
-function Y5e(e, t, n) {
+function Y5e(/** @type {number} */ e, /** @type {number} */ t, /** @type {number} */ n) {
   return Math.max(0, Math.min(e - t, n));
 }
 function J5e(e) {
@@ -1701,7 +1701,7 @@ function J5e(e) {
     s = Math.max(0, e.spectralWidth - t);
   return { offsetX: Math.max(0, Math.min(s, i)) };
 }
-function Z5e(e, t, n = U5e) {
+function Z5e(/** @type {number} */ e, t, n = U5e) {
   return Math.abs(e - t.leftPx) <= n
     ? "resize-left"
     : Math.abs(e - t.rightPx) <= n
@@ -1802,7 +1802,7 @@ function e4e(/** @type {Xen.Props<'spectralData'>} */ {
       }
     }, [t, c, e, i, d, n, s, r, o]),
     y = P.useCallback(
-      (A, M) => {
+      (/** @type {number} */ A, M) => {
         const /** @type {HTMLElement} */ v = p.current,
           w = e.current;
         if (!v || !w) return;
@@ -1908,11 +1908,11 @@ function e4e(/** @type {Xen.Props<'spectralData'>} */ {
         b.current = null;
         return;
       }
-      /* FORGE-SLEEP-01 */ const ratio = (v) => {
+      /* FORGE-SLEEP-01 */ const ratio = (/** @type {number} */ v) => {
         const R = p.current?.getBoundingClientRect();
         return R && R.width ? Math.max(0, Math.min(1, (v - R.left) / R.width)) : 0;
       };
-      const A = (v) => {
+      const A = (/** @type {MouseEvent} */ v) => {
           const w = b.current;
           if (!w) return;
           if (!w.moved && Math.abs(v.clientX - w.pointerDownX) > 3) w.moved = !0;
@@ -1927,7 +1927,7 @@ function e4e(/** @type {Xen.Props<'spectralData'>} */ {
           } else if (w.select) __ForgeNavigatorSample.select(w.startRatio, ratio(v.clientX));
           else y(v.clientX, w.mode);
         },
-        M = (v) => {
+        M = (/** @type {MouseEvent} */ v) => {
           const w = b.current;
           if (!w) return;
           if (!w.moved) {

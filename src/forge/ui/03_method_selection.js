@@ -68,8 +68,8 @@ function eVe({ compact = false } = {}) {
     projectName = pe((st) => st.materialExport.name);
   const [name, setName] = P.useState(projectName || "spectral-forge-project"),
     [saving, setSaving] = P.useState(false),
-    [success, setSuccess] = P.useState(null),
-    [error, setError] = P.useState(null);
+    [success, setSuccess] = P.useState(/** @type {string | null} */ (null)),
+    [error, setError] = P.useState(/** @type {string | null} */ (null));
   P.useEffect(() => {
     projectName && setName(projectName);
   }, [projectName]);
@@ -283,7 +283,7 @@ const rVe = {
     }
   }; /* SEND-MT-01: the meter (bars / Taktometer guides) belongs to the purple mask. A Full Track send keeps the mask's TEMPO: its bar count
    is scaled to the track length (fractional bars, like a raw import), the mask-relative guides are left out. Before, 4 mask bars on a 3-minute track meant 5 BPM. */
-function __xenScopedMeter(/** @type {Xen.MaterialExport} */ l, e, d) {
+function __xenScopedMeter(/** @type {Xen.MaterialExport} */ l, e, /** @type {number} */ d) {
   if (!e?.fullTrack || !l) return l;
   const bpb = l.beatsPerBar || 4,
     bars =

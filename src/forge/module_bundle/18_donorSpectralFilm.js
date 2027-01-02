@@ -7,7 +7,7 @@ exports.readSpectralFilm = readSpectralFilm;
 exports.readSpectralFilmInto = readSpectralFilmInto;
 exports.measureFilmEvidence = measureFilmEvidence;
 const complexSpectrum_1 = require("../audio/complexSpectrum");
-const clamp = (x, a, b) => Math.max(a, Math.min(b, x));
+/** @param {number} x @param {number} a @param {number} b */ const clamp = (x, a, b) => Math.max(a, Math.min(b, x));
 function spectralFilmGeometry(model, run, sampleRate, size) {
 const step = model.sampleRate / sampleRate;
 const margin = step > 1.02 ? Math.min(256, Math.ceil(8 / (.96 / step))) : 1;

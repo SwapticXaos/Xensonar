@@ -5,7 +5,7 @@ if(!wave)return;
 const XNO_INTRO_SECONDS=15;
 const colors={peak:'#5fe3f7',core:'#d7fbff',body:'rgba(34,211,238,.24)',bodyEdge:'rgba(34,211,238,.08)',noise:'rgba(94,215,240,.42)'};
 const reduced=window.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches??false;
-let overlay=null,stage=null,canvas=null,mask=null,ctx=null,cacheKey='',raf=0,last=0,started=performance.now(),visible=true,frames=0,watcher=null,resizeObs=null,layoutDirty=true,cachedW=0,cachedH=0,cachedDpr=1,wasOffline=false,dismissed=false,shuttingDown=false,offTimer=0,powerOn=true;
+let /** @type {HTMLDivElement | null} */ overlay=null,/** @type {HTMLElement | null} */ stage=null,/** @type {HTMLCanvasElement | null} */ canvas=null,mask=null,ctx=null,cacheKey='',raf=0,last=0,started=performance.now(),visible=true,frames=0,/** @type {IntersectionObserver | null} */ watcher=null,/** @type {ResizeObserver | null} */ resizeObs=null,layoutDirty=true,cachedW=0,cachedH=0,cachedDpr=1,wasOffline=false,dismissed=false,shuttingDown=false,offTimer=0,powerOn=true;
 function stop(){if(raf){cancelAnimationFrame(raf);raf=0}}
 function layout(){
  if(!canvas)return false;
@@ -22,7 +22,7 @@ function layout(){
  }
  return !!ctx&&!!mask;
 }
-function tick(now){
+function tick(/** @type {number} */ now){
  raf=0;
  if(powerOn||!overlay||overlay.hidden||document.hidden||!visible||dismissed)return;
  if(!reduced&&now-last<1000/30){schedule();return}
@@ -56,7 +56,7 @@ function shutOff(){
   shuttingDown=false;
  },reduced?0:295);
 }
-function attach(target){
+function attach(/** @type {HTMLElement} */ target){
  if(overlay&&overlay.parentElement!==target){stop();watcher?.unobserve(overlay);resizeObs?.disconnect();resizeObs=null;overlay.remove();overlay=null;clearTimeout(offTimer);dismissed=false;shuttingDown=false}
  if(overlay)return;
  overlay=document.createElement('div');

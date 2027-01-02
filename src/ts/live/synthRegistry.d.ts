@@ -50,7 +50,7 @@ export interface DirectTrigger {
   /** Expression/gesture velocity decoupled from the lane Volume slider (used by exciter-capable synths). */
   rawVelocity?: number;
   /** Position between the two sounds of a gradient, 0…1. */
-  macro?: number;
+  macro?: number | null;
   /** The two colours the Timbre Gradient mixes at this position, each 0…1. */
   tint?: { wire: number; shine: number } | null;
   /** Particle collision time in AudioContext seconds and its two timbre gradients. */

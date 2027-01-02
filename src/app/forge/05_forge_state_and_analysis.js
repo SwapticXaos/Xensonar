@@ -9,7 +9,7 @@ const MDe = new xDe();
 function ys() {
   return MDe;
 }
-function wDe(/** @type {Xen.ForgeWorkspace} */ e, keepStamp) {
+function wDe(/** @type {Xen.ForgeWorkspace} */ e, /** @type {boolean=} */ keepStamp) {
   e.spectralData.clear();
   e.spectralData.melodicCarrier = null;
   ys().clear();
@@ -32,7 +32,7 @@ function RDe(/** @type {Xen.ForgeWorkspace} */ e) {
   return { ...wDe(e), sourceAsset: null, sourceAssetContext: "none" };
 }
 function CDe(/** @type {import('../../ts/forge/forgeWorkspace').StoreSet<Xen.ForgeWorkspace>} */ e, /** @type {() => Xen.ForgeWorkspace} */ t) {
-  const clear = (reset) => {
+  const clear = (/** @type {boolean} */ reset) => {
     t().pushUndo();
     ++__f333RestoreBarrier;
     __f333Stop();
@@ -150,7 +150,7 @@ function FDe(/** @type {import('../../ts/forge/forgeWorkspace').StoreSet<Xen.For
       }))
   };
 }
-function jDe(set) {
+function jDe(/** @type {import('../../ts/forge/forgeWorkspace').StoreSet<Xen.ForgeWorkspace>} */ set) {
   const R = __XenTs_forgeStateReducers;
   return {
     setStampData: (stampData) => set(R.createStampDataPatch(stampData)),
@@ -217,7 +217,7 @@ function XDe() {
 }
 let __xenForgeCanvasRef = null,
   __xenForgeCanvasWidth = 0;
-function __xenSetForgeCanvasViewport(canvas, width) {
+function __xenSetForgeCanvasViewport(canvas, /** @type {number} */ width) {
   if (!canvas) {
     __xenForgeCanvasRef = null;
     __xenForgeCanvasWidth = 0;
@@ -495,7 +495,7 @@ function oNe() {
         e.generation
       );
     },
-    commitExtraction(l, c, d) {
+    commitExtraction(/** @type {number} */ l, c, d) {
       if (pending) {
         if (l !== e.generation || l !== pending.ticket || c !== pending.source) return false;
         pending = null;
@@ -521,7 +521,7 @@ function oNe() {
         : (i({ source: c, model: { ...d, renderMethod: "hybrid" }, phase: "ready", error: null }),
           !0);
     },
-    failExtraction(l, c) {
+    failExtraction(/** @type {number} */ l, c) {
       if (l !== e.generation) return;
       if (pending && l === pending.ticket) {
         pending = null;
@@ -534,7 +534,7 @@ function oNe() {
       }
       i({ phase: "error", model: null, error: c instanceof Error ? c.message : String(c) });
     },
-    invalidateInput(l, c, d) {
+    invalidateInput(/** @type {Xen.SourceAsset | null} */ l, /** @type {number=} */ c, /** @type {number=} */ d) {
       s(l, c ?? l?.importStartSec, d ?? l?.importDurationSec) ||
         (!e.source && e.phase === "missing") ||
         (o(),
@@ -567,7 +567,7 @@ function oNe() {
       i({ selected: true });
       return true;
     },
-    setRenderMethod(l) {
+    setRenderMethod(/** @type {string} */ l) {
       l = "hybrid";
       if (!e.model?.bodyV3 || !e.model.hybrid) return !1;
       if (e.model.renderMethod === l) return !0;
@@ -592,7 +592,7 @@ function oNe() {
         !0
       );
     },
-    setRegisterPolicy(l) {
+    setRegisterPolicy(/** @type {string} */ l) {
       if (!e.model?.bodyV3 || (l !== "resonance" && l !== "partials")) return !1;
       if ((e.model.bodyV3.registerPolicy ?? "resonance") === l) return !0;
       o();
@@ -645,7 +645,7 @@ function oNe() {
         e.generation
       );
     },
-    reportRenderProgress(l, c) {
+    reportRenderProgress(/** @type {number} */ l, c) {
       l === e.generation &&
         i({
           renderProgress: Math.max(
@@ -654,7 +654,7 @@ function oNe() {
           )
         });
     },
-    markFigurePrepared(l, c, d, p) {
+    markFigurePrepared(/** @type {number} */ l, /** @type {number} */ c, /** @type {string} */ d, p) {
       l === e.generation &&
         i({
           renderProgress: 1,
@@ -663,14 +663,14 @@ function oNe() {
           preparedFigureCacheHit: p
         });
     },
-    markPlaying(l) {
+    markPlaying(/** @type {number} */ l) {
       l === e.generation && i({ phase: "playing", renderProgress: 1 });
     },
-    finish(l) {
+    finish(/** @type {number} */ l) {
       l === e.generation &&
         ((a = null), i({ phase: e.model ? "ready" : "missing", renderProgress: 1 }));
     },
-    failPlayback(l, c) {
+    failPlayback(/** @type {number} */ l, c) {
       l === e.generation &&
         (o(),
         i({
@@ -707,8 +707,8 @@ function oNe() {
 }
 const Vt = oNe(),
   cU = () => P.useSyncExternalStore(Vt.subscribe, Vt.getSnapshot, Vt.getSnapshot),
-  BO = (e, t) => Math.imul((e ^ t) >>> 0, 16777619) >>> 0;
-function rh(e) {
+  /** @param {number} e @param {number} t */ BO = (e, t) => Math.imul((e ^ t) >>> 0, 16777619) >>> 0;
+function rh(/** @type {Xen.SpectralGrid} */ e) {
   const { width: t, height: n } = e,
     r = new Uint32Array(Math.max(0, t)),
     a = new Uint32Array(e.data.buffer, e.data.byteOffset, Math.floor(e.data.byteLength / 4)),
@@ -741,8 +741,8 @@ function iNe(e, t, currentSnapshot) {
     currentSnapshot.hashes
       ? currentSnapshot
       : rh(t);
-  let r = null,
-    a = null,
+  let /** @type {number | null} */ r = null,
+    /** @type {number | null} */ a = null,
     o = 0;
   for (let i = 0; i < t.width; i += 1)
     e.hashes[i] !== n.hashes[i] && (r === null && (r = i), (a = i), (o += 1));
@@ -781,7 +781,7 @@ function sNe(e) {
     segmentDurationSec: n * (f === "full" ? 1 : c)
   };
 }
-function lNe(e, t, n) {
+function lNe(/** @type {Xen.SpectralGrid} */ e, /** @type {number} */ t, /** @type {number} */ n) {
   const r = Math.max(0, Math.min(e.width - 1, Math.floor(Math.min(t, n)))),
     o = Math.max(r, Math.min(e.width - 1, Math.floor(Math.max(t, n)))) - r + 1,
     i = new ph(o, e.height);
@@ -792,7 +792,7 @@ function lNe(e, t, n) {
   }
   return i;
 }
-function uU(/** @type {AudioBuffer} */ e, t, n) {
+function uU(/** @type {AudioBuffer} */ e, /** @type {number} */ t, /** @type {number} */ n) {
   const r = Math.max(0, Math.min(e.length, Math.floor(t))),
     a = Math.max(r, Math.min(e.length, Math.ceil(n)));
   if (a <= r) return 0;
@@ -954,7 +954,7 @@ async function DO(e, t, n) {
   const o = new Set();
   n && o.add(n);
   let i = 0;
-  const s = (c) => {
+  const /** @param {number} c */ s = c => {
       const d = Math.max(i, clampUnit(c));
       if (!(d === i && d !== 1)) {
         i = d;
@@ -1020,7 +1020,7 @@ async function __F33BaseCache(e) {
   const o = new Set();
   e.onProgress && o.add(e.onProgress);
   let i = 0;
-  const s = (p) => {
+  /** @param {number} p */ const s = p => {
     const f = Math.max(i, clampUnit(p));
     if (!(f === i && f !== 1)) {
       i = f;
@@ -1086,17 +1086,17 @@ async function fU(args) {
   void __ForgeF33.capturePreparedDonorOutput(args.key, result.buffer, result).catch(console.error);
   return result;
 }
-function mNe(e) {
+function mNe(/** @type {number} */ e) {
   return 2 * ((e % (2 * Math.PI)) / (2 * Math.PI)) - 1;
 }
-function sx(e) {
+function sx(/** @type {number} */ e) {
   return Math.sin(e) >= 0 ? 1 : -1;
 }
-function lx(e) {
+function lx(/** @type {number} */ e) {
   const t = ((e % (2 * Math.PI)) + 2 * Math.PI) % (2 * Math.PI);
   return 2 * Math.abs(2 * (t / (2 * Math.PI)) - 1) - 1;
 }
-function L0(e, t) {
+function L0(/** @type {number} */ e, t) {
   const n = t.sine + t.sawtooth + t.square + t.triangle;
   if (n < 0.001) return 0;
   const r = 1 / n;
@@ -1109,7 +1109,7 @@ function L0(e, t) {
     a
   );
 }
-function pNe(/** @type {BaseAudioContext} */ e, t, n, r, a, o, i, s, l) {
+function pNe(/** @type {BaseAudioContext} */ e, /** @type {number} */ t, /** @type {number} */ n, r, a, o, /** @type {number} */ i, /** @type {boolean} */ s, /** @type {number} */ l) {
   const c = [],
     d = Da(r),
     p = cc(a),
@@ -1149,10 +1149,10 @@ function pNe(/** @type {BaseAudioContext} */ e, t, n, r, a, o, i, s, l) {
     }
   return c;
 }
-function hNe(/** @type {Float32Array} */ e, t) {
+function hNe(/** @type {Float32Array} */ e, /** @type {number} */ t) {
   return gU([e], t);
 }
-function gU(e, t) {
+function gU(e, /** @type {number} */ t) {
   if (!e.length || !Number.isFinite(t) || t <= 0)
     throw new Error("Invalid audio channels or sample rate");
   return globalThis.__XenWav.encodePcm16Blob(e, t);
@@ -1167,7 +1167,7 @@ function e0(/** @type {AudioBuffer} */ e, t = 0.9) {
   }
   return e;
 }
-function fNe(/** @type {AudioContext} */ e, /** @type {AudioBuffer} */ t, n) {
+function fNe(/** @type {AudioContext} */ e, /** @type {AudioBuffer} */ t, /** @type {number} */ n) {
   const r = Math.max(1, n);
   if (t.length === r) return t;
   const a = e.createBuffer(1, r, t.sampleRate),
@@ -1199,7 +1199,7 @@ function gNe(/** @type {BaseAudioContext} */ e, t, n = 0.92) {
   }
   return e0(i, n);
 }
-function B0(e, t) {
+function B0(/** @type {number} */ e, /** @type {number} */ t) {
   return hs(e, t);
 }
 const bNe = {
@@ -1224,7 +1224,7 @@ function yNe(/** @type {Float32Array} */ e, t) {
   }
   return n;
 }
-function SNe(/** @type {Float32Array} */ e, t, n) {
+function SNe(/** @type {Float32Array} */ e, /** @type {number} */ t, /** @type {number} */ n) {
   const r = Math.max(n * 0.45, 0.025);
   let a = t;
   for (; a > 0 && e[a - 1] >= r;) a--;
@@ -1232,7 +1232,7 @@ function SNe(/** @type {Float32Array} */ e, t, n) {
   for (; o < e.length - 1 && e[o + 1] >= r;) o++;
   return Math.max(1, o - a + 1);
 }
-function vNe(/** @type {Float32Array} */ e, t, n) {
+function vNe(/** @type {Float32Array} */ e, /** @type {number} */ t, /** @type {number} */ n) {
   let r = 0,
     a = 0;
   for (let i = -4; i <= 4; i++) {
@@ -1243,13 +1243,13 @@ function vNe(/** @type {Float32Array} */ e, t, n) {
   const o = a > 0 ? r / a : 0;
   return Math.max(0, n - o);
 }
-function ANe(/** @type {Float32Array | null} */ e, /** @type {Float32Array | null} */ t, n, r) {
+function ANe(/** @type {Float32Array | null} */ e, /** @type {Float32Array | null} */ t, /** @type {number} */ n, /** @type {number} */ r) {
   const a = e ? (e[n] ?? 0) : 0,
     o = t ? (t[n] ?? 0) : 0;
   return Math.max(0, r - Math.max(a, o));
 }
 /** @returns {import('../../ts/forge/donorTimbreAtlas').AnchorRegime} */
-function xNe(e, t, n, r) {
+function xNe(/** @type {number} */ e, /** @type {number} */ t, /** @type {number} */ n, /** @type {number} */ r) {
   return r > 0.16 && e > 0.18
     ? "transient"
     : n >= 12 || (n >= 7 && e > 0.14)
@@ -1339,7 +1339,7 @@ function IR(/** @type {Xen.SpectralGrid} */ e, t = Ar, n) {
 function ah(/** @type {Float32Array} */ e) {
   return globalThis.__XenFFT.fftMagnitudesReal(e);
 }
-function cx(/** @type {Float32Array} */ e, t) {
+function cx(/** @type {Float32Array} */ e, /** @type {number} */ t) {
   const n = Math.max(1, Math.floor(t / 12e3)),
     r = Math.floor(e.length / n),
     a = new Float64Array(r);
@@ -1373,7 +1373,7 @@ function cx(/** @type {Float32Array} */ e, t) {
 }
 const __xenDeskTimbre = () => !!(typeof globalThis < "u" && globalThis.__XenDesktop?.isDesktop);
 let __xenNativeTimbreUnavailable = false;
-async function __xenTryNativeTimbre(/** @type {Float32Array[]} */ e, t, n, r, hiRes) {
+async function __xenTryNativeTimbre(/** @type {Float32Array[]} */ e, /** @type {number} */ t, /** @type {number} */ n, /** @type {number} */ r, /** @type {boolean} */ hiRes) {
   if (
     !hiRes ||
     typeof globalThis > "u" ||
@@ -1444,7 +1444,7 @@ async function __xenTryNativeTimbre(/** @type {Float32Array[]} */ e, t, n, r, hi
     return null;
   }
 }
-function RNe(/** @type {Float32Array} */ e, t) {
+function RNe(/** @type {Float32Array} */ e, /** @type {number} */ t) {
   const hi = __xenDeskTimbre();
   let n = 1;
   for (; n < e.length;) n *= 2;
@@ -1474,7 +1474,7 @@ function RNe(/** @type {Float32Array} */ e, t) {
   const d = l[0]?.amplitude || 1;
   return l.map((p) => ({ hz: p.hz, amplitude: p.amplitude / d }));
 }
-function CNe(e, t, n) {
+function CNe(/** @type {number} */ e, t, /** @type {number} */ n) {
   if (!(e > 0) || !t.length) return e;
   const mH = __xenDeskTimbre() ? 256 : 128,
     r = [e];
@@ -1483,7 +1483,7 @@ function CNe(e, t, n) {
       c = Math.min(mH, Math.floor(s.hz / (e * 0.97)));
     for (let d = l; d <= c; d++) r.push(s.hz / d);
   }
-  const a = (s) => {
+  /** @param {number} s */ const a = s => {
     let l = 0,
       c = 0;
     for (const d of t) {
@@ -1504,7 +1504,7 @@ function CNe(e, t, n) {
   }
   return o;
 }
-function kNe(e, t, n = __xenDeskTimbre() ? 192 : 96) {
+function kNe(e, /** @type {number} */ t, n = __xenDeskTimbre() ? 192 : 96) {
   const r = new Float64Array(n),
     a = new Float64Array(n),
     o = t * 0.48,
@@ -1537,13 +1537,13 @@ const $1 = 128,
   Ok = 8,
   ux = 96,
   Py = 70,
-  uu = (e) => (Number.isFinite(e) ? e : 0),
-  Hl = (e, t, n) => Math.max(t, Math.min(n, uu(e)));
+  uu = (/** @type {number} */ e) => (Number.isFinite(e) ? e : 0),
+  Hl = (/** @type {number} */ e, /** @type {number} */ t, /** @type {number} */ n) => Math.max(t, Math.min(n, uu(e)));
 function MB(e) {
   const t = (n) => (n ?? []).map((r) => uu(r).toFixed(6)).join(",");
   return `${t(e.partials)}|${t(e.attackPartials)}|${t(e.spectralEnvelope)}|${uu(e.noiseAmount).toFixed(6)}|${uu(e.modalAmount ?? 0).toFixed(6)}`;
 }
-function INe(/** @type {Float32Array} */ e, t, n, r) {
+function INe(/** @type {Float32Array} */ e, /** @type {number} */ t, /** @type {number} */ n, /** @type {number} */ r) {
   const a = Math.max(32, Math.round(t * 0.01)),
     o = Math.max(1, Math.ceil(r / a)),
     i = new Float64Array(o);
@@ -1584,11 +1584,11 @@ function INe(/** @type {Float32Array} */ e, t, n, r) {
   if (!d) throw new Error("The donor selection contains no continuous sound body.");
   return { start: n + d.start, length: d.end - d.start, count: c.length };
 }
-function ENe(e, t, n, bc = ux) {
+function ENe(/** @type {number[]} */ e, /** @type {number} */ t, /** @type {number} */ n, bc = ux) {
   const r = new Array(bc).fill(0);
   if (!(t > 0) || !(n > Py)) return r;
   const a = Math.max(1e-9, Math.max(...e) * 0.012),
-    o = (s) => {
+    o = (/** @type {number} */ s) => {
       const l = Hl(s / t - 1, 0, e.length - 1),
         c = Math.floor(l),
         d = l - c,
@@ -1615,8 +1615,8 @@ function FNe(e) {
   }
   return r && t > 1e-20 ? Math.exp(n / r) / (t / r) : 1;
 }
-/** @param {Float32Array[]} e */
-async function TNe(e, t, n, r, isCancelled = () => false) {
+/** @param {Float32Array[]} e
+ * @param {number} t @param {number} n @param {number} r */ async function TNe(e, t, n, r, isCancelled = () => false) {
   if (isCancelled()) throw new DOMException("Donor analysis cancelled.", "AbortError");
   const hi = __xenDeskTimbre(),
     nat = await __xenTryNativeTimbre(e, t, n, r, hi);
@@ -1653,7 +1653,7 @@ async function TNe(e, t, n, r, isCancelled = () => false) {
     M = 0,
     v = 0,
     __hannSize = 0,
-    __hannVals = null,
+    /** @type {Float64Array | null} */ __hannVals = null,
     __hannSum = 0;
   const w = new Float64Array(pBins),
     R = new Float64Array(pBins);

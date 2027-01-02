@@ -12,7 +12,7 @@ const __xenNParamsGate=new WeakMap();
  * inside the 80 ms render gate. It waits until the hand rests for 380 ms (or the page hides),
  * so a slider drag never blocks a frame with synchronous storage writes. */
 const __XEN_NPARAMS_PERSIST_IDLE_MS=380,__xenNParamsPersistPending=new Set();
-function __xenNParamsPersistFlush(g,includeQueued){
+function __xenNParamsPersistFlush(g,/** @type {boolean} */ includeQueued){
  if(g.persistTimer){clearTimeout(g.persistTimer);g.persistTimer=0}
  __xenNParamsPersistPending.delete(g);
  if(includeQueued&&Object.keys(g.keys).length){Object.assign(g.persistKeys,g.keys);g.keys={}}
@@ -21,7 +21,7 @@ function __xenNParamsPersistFlush(g,includeQueued){
  try{__XenMetaSessions.scheduleWorkingCopy()}catch{}
 }
 if(typeof window!=='undefined')window.addEventListener?.('pagehide',()=>{for(const g of [...__xenNParamsPersistPending])__xenNParamsPersistFlush(g,true)});
-function __xenNParamsPublish(/** @type {Xen.Ref<Xen.LiveParams>} */ ref,render,patch){
+function __xenNParamsPublish(/** @type {Xen.Ref<Xen.LiveParams>} */ ref,/** @type {import('../ts/runtime/react').SetState<Xen.LiveParams>} */ render,/** @type {Partial<Xen.LiveParams>} */ patch){
  let g=__xenNParamsGate.get(ref);if(!g){g={last:-1e9,timer:0,keys:{},persistTimer:0,persistKeys:{},ref};__xenNParamsGate.set(ref,g)}
  Object.assign(g.keys,patch);__xenNParamsPersistPending.add(g);if(g.timer)return;
  const flush=()=>{g.timer=0;g.last=performance.now();const keys=g.keys;g.keys={};render({...ref.current});
@@ -42,7 +42,7 @@ function __XenRange(props){
  const onDoubleClick=typeof props.onDoubleClick==='function'?event=>{clearLocal();props.onDoubleClick(event)}:undefined;
  return u.jsx('input',{...props,value:local??props.value,onChange,...(onDoubleClick?{onDoubleClick}:{})});
 }
-function __xenSmoothMixParam(/** @type {AudioParam} */ param,value,/** @type {BaseAudioContext} */ ctx){
+function __xenSmoothMixParam(/** @type {AudioParam} */ param,/** @type {number} */ value,/** @type {BaseAudioContext} */ ctx){
  if(!param||!Number.isFinite(value)||ctx?.state==='closed')return;
  if(typeof param.__xenApplySmooth==='function')return param.__xenApplySmooth(value,ctx);
  if(__XenMixTargets.get(param)===value)return;
@@ -69,7 +69,7 @@ function __xenSmoothMixParam(/** @type {AudioParam} */ param,value,/** @type {Ba
  * Unity [1,1] at centre, gL^2+gR^2=2 everywhere, so total loudness stays constant while
  * panning. The former tan() law held the near side at 0 dB and pulled the far side down
  * steeply (-7.7 dB at 50 %, -16 dB at 80 %), which was heard as one speaker dropping out. */
-function __xenBalanceGains(pan){
+function __xenBalanceGains(/** @type {number} */ pan){
  const p=Number.isFinite(pan)?Math.max(-1,Math.min(1,pan)):0;
  if(p===0)return [1,1];
  if(p>=1)return [0,Math.SQRT2];
@@ -79,7 +79,7 @@ function __xenBalanceGains(pan){
 }
 /** @returns {Xen.PannerStage | null} */
 function __xenCreateBalancePanner(/** @type {BaseAudioContext | null | undefined} */ ctx,initialPan=0){
- const clampPan=v=>Number.isFinite(v)?Math.max(-1,Math.min(1,v)):0;
+ const clampPan=(/** @type {number} */ v)=>Number.isFinite(v)?Math.max(-1,Math.min(1,v)):0;
  const p0=clampPan(initialPan);
  if(!ctx||typeof ctx.createChannelSplitter!=='function'||typeof ctx.createChannelMerger!=='function'){
   if(typeof ctx?.createStereoPanner!=='function')return null;
@@ -175,19 +175,19 @@ function __xenCreateBalancePanner(/** @type {BaseAudioContext | null | undefined
 /* Mixer controls own only placement. Moving pan never restarts a source or clock. */
 const __XenPan=(()=>{
  const key='xensonar.mix-pan.v1',listeners=new Set(),liveListeners=new Set(),notify=__xenControlNotifier(listeners),contexts=new WeakMap(),devices=new Set();
- const clean=v=>Number.isFinite(v)?Math.max(-1,Math.min(1,v)):0;
+ const clean=(/** @type {number} */ v)=>Number.isFinite(v)?Math.max(-1,Math.min(1,v)):0;
  /** @type {Readonly<Record<string, number>>} */
  let state=Object.freeze({material:0,rootFollow:0,bass:0,particle:0,wave:0,keyboard:0,...Object.fromEntries(Array.from({length:32},(_,i)=>["particle:"+i,0]))});
  try{const saved=JSON.parse(localStorage.getItem(key)||'{}');state=Object.freeze(Object.fromEntries(Object.keys(state).map(k=>[k,clean(saved[k])])))}catch{}
- let persistTimer=null;const persist=()=>{persistTimer=null;try{localStorage.setItem(key,JSON.stringify(state))}catch{}};
+ let /** @type {number | null} */ persistTimer=null;const persist=()=>{persistTimer=null;try{localStorage.setItem(key,JSON.stringify(state))}catch{}};
  if(typeof window!=='undefined')window.addEventListener?.('pagehide',()=>{if(persistTimer!==null){clearTimeout(persistTimer);persist()}});
  const snapshot=()=>state,subscribe=fn=>(listeners.add(fn),()=>listeners.delete(fn));
- function set(kind,value){if(!Object.hasOwn(state,kind))return;value=clean(value);if(state[kind]===value)return;
+ function set(/** @type {string} */ kind,/** @type {number} */ value){if(!Object.hasOwn(state,kind))return;value=clean(value);if(state[kind]===value)return;
   state=Object.freeze({...state,[kind]:value});clearTimeout(persistTimer);persistTimer=setTimeout(persist,220);
   for(const d of devices)if(d.kind===kind&&d.ctx.state!=='closed')__xenSmoothMixParam(d.pan,value,d.ctx)
   for(const fn of liveListeners)fn();notify.queue();
  }
- function route(/** @type {BaseAudioContext} */ ctx,kind,destination){
+ function route(/** @type {BaseAudioContext} */ ctx,/** @type {string} */ kind,/** @type {GainNode} */ destination){
   if(!ctx||!destination||(typeof ctx.createChannelSplitter!=='function'&&typeof ctx.createStereoPanner!=='function'))return destination;
   let targets=contexts.get(ctx);if(!targets){targets=new WeakMap();contexts.set(ctx,targets)}
   let channels=targets.get(destination);if(!channels){channels=new Map();targets.set(destination,channels)}
@@ -222,7 +222,7 @@ const __XenPan=(()=>{
   * tap the post-EQ output of that chain instead of building a full duplicate chain
   * (2x panner, 2x duck/pitch, 2x EQ worklet) for the identical signal. */
  const tapped=new WeakMap();
- function tap(/** @type {BaseAudioContext} */ ctx,kind,primaryDestination,/** @type {BiquadFilterNode | null} */ source,extraDestination){
+ function tap(/** @type {BaseAudioContext} */ ctx,/** @type {string} */ kind,primaryDestination,/** @type {BiquadFilterNode | null} */ source,/** @type {GainNode} */ extraDestination){
   if(!ctx||!primaryDestination||!extraDestination)return false;
   const input=route(ctx,kind,primaryDestination);
   const eqOut=(kind==='bass'||kind==='rootFollow')&&typeof __XenEQ!=='undefined'&&typeof __XenEQ.routeOutput==='function'?__XenEQ.routeOutput(ctx,kind,primaryDestination):null;
@@ -234,7 +234,7 @@ const __XenPan=(()=>{
  // PARTICLE-ROUTE-01: a particle agent gets its own balance stage only once it is placed off centre (or already has one).
  // At pan 0 the stage is exactly neutral (gains 1/1, same stereo up-mix as the shared particle stage), so a centred agent
  // goes straight into the particle lane: no nodes are built on its first note in the middle of playing.
- function routeAgent(ctx,kind,destination){
+ function routeAgent(ctx,/** @type {string} */ kind,destination){
   if(!ctx||!destination)return destination;
   if(state[kind]||contexts.get(ctx)?.get(destination)?.has(kind))return route(ctx,kind,destination);
   return destination;
@@ -247,7 +247,7 @@ const __XenPan=(()=>{
 const __XenBassPitch=(()=>{
  let cents=0,devices=new Set(),listeners=new Set();
  const snapshot=()=>cents,subscribe=fn=>(listeners.add(fn),()=>listeners.delete(fn));
- function set(raw){if(!Number.isFinite(raw))return;const value=Math.max(-1200,Math.min(1200,raw));if(value===cents)return;
+ function set(/** @type {number} */ raw){if(!Number.isFinite(raw))return;const value=Math.max(-1200,Math.min(1200,raw));if(value===cents)return;
   cents=value;
   for(const dev of devices){if(dev.ctx.state==='closed'){devices.delete(dev);continue}
    const now=dev.ctx.currentTime;
@@ -268,10 +268,10 @@ const __XenBassPitch=(()=>{
 const __XenBassDuck=(()=>{
  const KEY='xensonar.bass-duck.v1',listeners=new Set(),nodesByCtx=new WeakMap(),activeNodes=new Set();
  const isOffline=(/** @type {BaseAudioContext} */ ctx)=>typeof OfflineAudioContext==='function'&&ctx instanceof OfflineAudioContext;
- const clamp=(v,lo,hi)=>Number.isFinite(v)?Math.max(lo,Math.min(hi,v)):lo;
- let state=Object.freeze({depth:0,release:.14});
+ /** @param {number} lo @param {number} hi */ const clamp=(v,lo,hi)=>Number.isFinite(v)?Math.max(lo,Math.min(hi,v)):lo;
+ let /** @type {Readonly<{ depth: number; release: number }>} */ state=Object.freeze({depth:0,release:.14});
  try{const saved=JSON.parse(localStorage.getItem(KEY)||'null');if(saved&&typeof saved==='object')state=Object.freeze({depth:clamp(saved.depth,0,.95),release:clamp(saved.release,.03,.45)})}catch{}
- let persistTimer=null,lastHitAt=0,lastHitFloor=1;
+ let /** @type {number | null} */ persistTimer=null,lastHitAt=0,lastHitFloor=1;
  const persist=()=>{persistTimer=null;try{localStorage.setItem(KEY,JSON.stringify(state))}catch{}};
  if(typeof window!=='undefined')window.addEventListener?.('pagehide',()=>{if(persistTimer!==null){clearTimeout(persistTimer);persist()}});
  const emit=()=>{for(const fn of listeners)try{fn()}catch{}};
@@ -282,7 +282,7 @@ const __XenBassDuck=(()=>{
   if(state.depth<=1e-4)for(const entry of activeNodes){if(entry.ctx.state==='closed'){activeNodes.delete(entry);continue}try{const now=entry.ctx.currentTime;entry.gain.gain.cancelScheduledValues(now);entry.gain.gain.setTargetAtTime(1,now,.015)}catch{}}
   emit();
  }
- function route(/** @type {BaseAudioContext} */ ctx,destination){
+ function route(/** @type {BaseAudioContext} */ ctx,/** @type {GainNode} */ destination){
   if(!ctx||!destination||isOffline(ctx)||typeof ctx.createGain!=='function')return destination;
   let map=nodesByCtx.get(ctx);if(!map){map=new WeakMap();nodesByCtx.set(ctx,map)}
   const existing=map.get(destination);if(existing)return existing.gain;
@@ -292,7 +292,7 @@ const __XenBassDuck=(()=>{
   ctx.addEventListener?.('statechange',dispose);
   return gain;
  }
- function trigger(ctx,time,level=1){
+ function trigger(/** @type {BaseAudioContext} */ ctx,/** @type {number} */ time,level=1){
   if(state.depth<=1e-4||!ctx||isOffline(ctx)||ctx.state==='closed')return;
   const map=nodesByCtx.get(ctx);if(!map)return;
   const at=Math.max(ctx.currentTime,Number.isFinite(time)?time:ctx.currentTime);

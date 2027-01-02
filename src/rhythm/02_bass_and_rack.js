@@ -24,7 +24,7 @@ function __f48BassStorageListener() {
 /* A named song may keep an independent snapshot of its selected Bass Pattern.
  * It does not create a second player, oscillator, or library entry. */
 let __xenSessionBassClip = null;
-function __xenBassSessionClipInstall(clip, sourceId) {
+function __xenBassSessionClipInstall(/** @type {import('../ts/runtime/melodicWorkspaceArchive').BassClipRecordLike | null} */ clip, /** @type {(string | undefined | null)=} */ sourceId) {
   if (
     !clip ||
     typeof sourceId !== "string" ||
@@ -1016,17 +1016,17 @@ function __f48Range({
 /* BVA-02: independent one-shot listening context; OPe is the actual Bass synthesis owner.
  * No rhythm transport, session state, voice-library write or live bus is borrowed. */
 function __xenBassAuditionCreate(onState) {
-  let ctx = null,
-    master = null,
+  let /** @type {AudioContext | null} */ ctx = null,
+    /** @type {GainNode | null} */ master = null,
     route = null,
     active = null,
-    pendingTimer = null,
+    /** @type {number | null} */ pendingTimer = null,
     retireTimers = new Map(),
     revision = 0,
     disposed = false,
     lastStart = 0,
     lastRequested = null;
-  const status = (state, message) => {
+  const status = (/** @type {string} */ state, /** @type {string} */ message) => {
     if (!disposed) onState?.(state, message);
   };
   const fade = (voice) => {
@@ -1205,7 +1205,7 @@ function __f48BassSound(/** @type {Xen.LiveControls} */ { params, update }) {
           ? "user:" + selectedSaved.id
           : "custom"
         : (params.bassVoice ?? "classic"),
-    changeVoice = (value) => {
+    changeVoice = (/** @type {string} */ value) => {
       setNotice("");
       if (value.startsWith("user:")) {
         const saved = library.find((v) => "user:" + v.id === value);
@@ -1228,7 +1228,7 @@ function __f48BassSound(/** @type {Xen.LiveControls} */ { params, update }) {
         });
       }
     },
-    edit = (key, value) => {
+    edit = (/** @type {string} */ key, /** @type {string | number | boolean | null} */ value) => {
       const next = { ...recipe, [key]: value };
       // Disabling the legacy Grit-dependent main oscillator is required when manually choosing a wave.
       if (key === "wave" && next.classicMode) next.classicMode = false;
@@ -1301,7 +1301,7 @@ function __f48BassSound(/** @type {Xen.LiveControls} */ { params, update }) {
         setNotice(error.message);
       }
     },
-    range = (label, key, min, max, step = 0.01) =>
+    range = (/** @type {string} */ label, /** @type {string} */ key, /** @type {number} */ min, /** @type {number} */ max, step = 0.01) =>
       u.jsx(
         __f48Range,
         { label, value: recipe[key], min, max, step, onChange: (v) => edit(key, v) },
@@ -1712,7 +1712,7 @@ function __xenBassDuckPanel() {
     ]
   });
 }
-function __f48TransformBeat(grid, kind) {
+function __f48TransformBeat(/** @type {import('../ts/live/drumMachine').EditableGrid} */ grid, /** @type {string} */ kind) {
   return __XenTs_drumRackAndEchoMath.transformDrumBeatGrid(/** @type {any} */ (im(grid)), kind, {
     defaultLaneOrder: zT,
     maxBars: typeof __xenMaxPatternBars === "number" ? __xenMaxPatternBars : 8,
@@ -1808,10 +1808,10 @@ function __f48DrumGlobalEQ() {
   });
 }
 function __xenDrumEchoStepper({ label, value, min, max, onChange, title }) {
-  const [draft, setDraft] = P.useState(null),
+  const [draft, setDraft] = P.useState(/** @type {string | null} */ (null)),
     field = P.useRef(/** @type {HTMLInputElement | null} */ (null)),
     latest = P.useRef(null);
-  const set = (n) => {
+  const set = (/** @type {number} */ n) => {
     if (Number.isFinite(n)) onChange(Math.max(min, Math.min(max, Math.round(n))));
   };
   const commit = () => {
@@ -1974,7 +1974,7 @@ const __xenDrumEchoPolyChips = [
 /* A slider that plays the audio directly while it moves and commits to app state
  * (React tree, session, storage) only when the hand rests or lets go. */
 function __xenDrumEchoLiveRange({ label, aria, value, min, max, step = 0.01, patchFor, update }) {
-  const [local, setLocal] = P.useState(null),
+  const [local, setLocal] = P.useState(/** @type {number | null} */ (null)),
     timer = P.useRef(/** @type {number | null} */ (null)),
     last = P.useRef(/** @type {number | null} */ (null)),
     live = P.useRef({ patchFor, update });
@@ -2100,7 +2100,7 @@ function __xenDrumEchoNinM({ onSet }) {
 }
 function __xenDrumEchoPanel(/** @type {Xen.LiveControls} */ { params, update }) {
   const [, refresh] = P.useReducer((x) => x + 1, 0),
-    [held, setHeld] = P.useState(null);
+    [held, setHeld] = P.useState(/** @type {import('../ts/live/drumRack').EchoGesture | null} */ (null));
   const [open, setOpen] = P.useState(false),
     [matrixOpen, setMatrixOpen] = P.useState(false);
   const lastSendRef = P.useRef(0.38);
@@ -2118,7 +2118,7 @@ function __xenDrumEchoPanel(/** @type {Xen.LiveControls} */ { params, update }) 
     };
   }, []);
   const D = __f48RackDefaults,
-    val = (key) => params[key] ?? D[key];
+    val = (/** @type {string | number} */ key) => params[key] ?? D[key];
   const sendVal = val("drumEcho"),
     echoOn = sendVal > 0.001;
   if (echoOn) lastSendRef.current = sendVal;
@@ -2136,14 +2136,14 @@ function __xenDrumEchoPanel(/** @type {Xen.LiveControls} */ { params, update }) 
   const grid = __xenDrumEchoGrid(),
     marker = Math.max(1, Math.min(grid.seg * 2, val("drumEchoMarker")));
   const times = __xenDrumEchoTimes(params),
-    ms = (x) => Math.round(x * 1000),
+    ms = (/** @type {number} */ x) => Math.round(x * 1000),
     near = __xenDrumEchoNearest(times.base),
     nearMarker = __xenDrumEchoNearestMarker(times.base);
-  const r4 = (x) => Math.round(x * 10000) / 10000,
+  const r4 = (/** @type {number} */ x) => Math.round(x * 10000) / 10000,
     g = __xenDrumEchoGcd(num, den),
     reduced = g > 1 ? " (= " + num / g + "/" + den / g + ")" : "";
   const feelMs = ms(times.feel);
-  const hold = (m) => ({
+  const hold = (/** @type {import('../ts/live/drumRack').EchoGesture} */ m) => ({
     onPointerDown: (/** @type {Xen.PointerInput} */ event) => {
       event.preventDefault();
       event.currentTarget.setPointerCapture?.(event.pointerId);
@@ -2319,15 +2319,15 @@ function __xenDrumEchoPanel(/** @type {Xen.LiveControls} */ { params, update }) 
   /* DRUM-ECHO-LANES-01: which drums feed the echo */
   const laneMask = (val("drumEchoLanes") ?? __xenDrumEchoLaneAll) & __xenDrumEchoLaneAll;
   const laneNames = typeof __f52DrumLaneNames !== "undefined" ? __f52DrumLaneNames : {};
-  const laneLabel = (l) => laneNames[l] || l;
+  const laneLabel = (/** @type {string} */ l) => laneNames[l] || l;
   const picked = __xenDrumEchoLaneOrder.filter((l) => laneMask & __xenDrumEchoLaneBit(l));
   const laneSummary = picked.length
     ? picked.length <= 3
       ? picked.map(laneLabel).join(", ")
       : picked.length + " drums"
     : "no drum";
-  const toggleLane = (l) => update({ drumEchoLanes: laneMask ^ __xenDrumEchoLaneBit(l) });
-  const laneBox = (l) =>
+  const toggleLane = (/** @type {string} */ l) => update({ drumEchoLanes: laneMask ^ __xenDrumEchoLaneBit(l) });
+  const laneBox = (/** @type {string} */ l) =>
     u.jsxs(
       "label",
       {
@@ -2345,7 +2345,7 @@ function __xenDrumEchoPanel(/** @type {Xen.LiveControls} */ { params, update }) 
       },
       l
     );
-  const section = (title, hint) =>
+  const section = (/** @type {string} */ title, /** @type {string=} */ hint) =>
     u.jsxs("div", {
       className: "xen-echo-section-title",
       children: [u.jsx("b", { children: title }), hint ? u.jsx("i", { children: hint }) : null]
@@ -2905,7 +2905,7 @@ function __f48DrumRack(/** @type {Xen.LiveControls} */ { params, update }) {
   const phaserVal = params.drumPhaser ?? __f48RackDefaults.drumPhaser,
     phaserOn = phaserVal > 0.001;
   if (phaserOn) lastPhaserRef.current = phaserVal;
-  const transform = (kind) => {
+  const transform = (/** @type {string} */ kind) => {
     const bridge = __mlSharedDrumMachine,
       snapshot = bridge.snapshot,
       current = bridge.liveEdit;

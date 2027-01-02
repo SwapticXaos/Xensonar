@@ -25,8 +25,8 @@ var __mlSharedDrumMachine={snapshot:/** @type {import('../ts/live/drumMachine').
  previewPhase:"idle",previewStep:-1,previewListeners:new Set(),
  // LIVE-GUARD-01: strictly read-only rAF clock witness; no scheduler callbacks.
  mainPowerOn:false,
- setMainPower(enabled){this.mainPowerOn=enabled===true},
- readMainTick(rafTs){
+ setMainPower(/** @type {boolean} */ enabled){this.mainPowerOn=enabled===true},
+ /** @param {number} rafTs */ readMainTick(rafTs){
    const ctx=__f53ActiveLiveDrumMachine?.__visualClock,selection=this.snapshot;
    if(!this.mainPowerOn||!selection?.active||!ctx||ctx.state!=="running"||
       !Number.isFinite(ctx.currentTime))return -1;
@@ -44,7 +44,7 @@ var __mlSharedDrumMachine={snapshot:/** @type {import('../ts/live/drumMachine').
    return elapsed>=-.003?Math.max(0,Math.floor((elapsed+.003)/stepDurationSec)):-1;
  },
  subscribePreview(fn){this.previewListeners.add(fn);fn(this.previewPhase,this.previewStep);return()=>this.previewListeners.delete(fn)},
- setPreview(phase,step){if(this.previewPhase===phase&&this.previewStep===step)return;
+ setPreview(/** @type {string} */ phase,/** @type {number} */ step){if(this.previewPhase===phase&&this.previewStep===step)return;
    this.previewPhase=phase;this.previewStep=step;
    for(const fn of this.previewListeners)try{fn(phase,step)}catch(error){console.error("[ml drum preview cursor]",error)}},
  setLiveEdit(next,notifyForge=true,recordHistory=true){
@@ -104,7 +104,7 @@ var __mlSharedDrumMachine={snapshot:/** @type {import('../ts/live/drumMachine').
    if(this.previewOwned&&previous&&(previous.kit!==next.kit||JSON.stringify(previous.drumStyle)!==JSON.stringify(next.drumStyle)||JSON.stringify(previous.laneKitOverrides)!==JSON.stringify(next.laneKitOverrides))){const playing=b9e();if(playing?.drumRenderRequest)void __mlRefreshLiveDrumStem({...playing.drumRenderRequest,...__mlCanonicalDrumSpec(next,this.previewContext?.groove||{},this.previewContext?.computer||{})})}
  for(const fn of this.listeners)try{fn(next)}catch(e){console.error("[ml drum bridge]",e)}},
  subscribe(fn){this.listeners.add(fn);if(this.snapshot)fn(this.snapshot);return()=>this.listeners.delete(fn)} };
-function __f48BaseDrumSpec(/** @type {import('../ts/live/drumMachine').DrumSelection | null} */ snapshot,localGroove,localComputer){
+function __f48BaseDrumSpec(/** @type {import('../ts/live/drumMachine').DrumSelection | null} */ snapshot,/** @type {import('../ts/melodic/melodicRoom').GrooveSettings} */ localGroove,/** @type {Xen.DrumGrid} */ localComputer){
  const edit=__mlSharedDrumMachine.liveEdit;
  if(edit?.grid){return {drumPattern:undefined,drumKit:edit.kit||snapshot?.kit||localGroove.drumKit,
   drumLevel:.9,customDrumPattern:edit.grid,drumLaneKitOverrides:edit.laneKitOverrides||{},
@@ -124,7 +124,7 @@ function __f48BaseDrumSpec(/** @type {import('../ts/live/drumMachine').DrumSelec
   drumKit:localGroove.drumKit,drumLevel:.9,customDrumPattern:localComputer.useCustom?localComputer:null,
   drumLaneKitOverrides:localGroove.drumLaneKitOverrides,drumLaneSettings:localGroove.drumLaneSettings};
 }
-function __mlCanonicalDrumSpec(/** @type {import('../ts/live/drumMachine').DrumSelection | null} */ snapshot,groove,computer){
+function __mlCanonicalDrumSpec(/** @type {import('../ts/live/drumMachine').DrumSelection | null} */ snapshot,/** @type {import('../ts/melodic/melodicRoom').GrooveSettings} */ groove,/** @type {Xen.DrumGrid} */ computer){
  const spec=__f48BaseDrumSpec(snapshot,groove,computer);
  const cycleBars=spec.customDrumPattern?.bars||__mlSharedDrumMachine.liveEdit?.grid?.bars||(snapshot?__mlGridFromSelection(snapshot)?.bars:null)||computer?.bars||groove?.barsInterpretation||2;
  const liveStyle=__mlSharedDrumMachine.liveEdit?.drumStyle||snapshot?.drumStyle;

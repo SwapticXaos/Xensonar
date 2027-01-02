@@ -1,7 +1,7 @@
 function __XenLaneControls(/** @type {Record<string, any>} */ { params, update, primaryId, extras = [] } = {}) {
   const [tab, setTab] = P.useState("material");
-  const [eqOpen, setEqOpen] = P.useState(null);
-  const eqDock = (kind, id, owner, rowId) => {
+  const [eqOpen, setEqOpen] = P.useState(/** @type {string | null} */ (null));
+  const eqDock = (/** @type {string} */ kind, id, /** @type {string} */ owner, /** @type {string} */ rowId) => {
     const key = __XenEQ.keyFor(kind, id);
     return u.jsx(
       __XenEQDock,
@@ -19,7 +19,7 @@ function __XenLaneControls(/** @type {Record<string, any>} */ { params, update, 
   // Live-only window scopes. A vertical control changes range, never audio pitch directly.
   const [windows, setWindows] = P.useState({});
   const [windowCenters, setWindowCenters] = P.useState({});
-  const [openWindow, setOpenWindow] = P.useState(null);
+  const [openWindow, setOpenWindow] = P.useState(/** @type {string | null} */ (null));
   const [windowAnchor, setWindowAnchor] = P.useState(null);
   P.useEffect(() => {
     if (!openWindow) return;
@@ -30,7 +30,7 @@ function __XenLaneControls(/** @type {Record<string, any>} */ { params, update, 
   const [pulse, setPulse] = P.useState(null);
   const pulseClock = P.useRef(0);
   const nudgeGestures = P.useRef(new Map());
-  const scopeFor = (key, value) => {
+  const scopeFor = (/** @type {string} */ key, /** @type {number} */ value) => {
     const vertical = windows[key] ?? 0;
     const att = key.startsWith("att:");
     const requested = att
@@ -41,7 +41,7 @@ function __XenLaneControls(/** @type {Record<string, any>} */ { params, update, 
       (att ? 1000 : 10)
     );
   };
-  function changeScope(key, next, value, label) {
+  function changeScope(/** @type {string} */ key, /** @type {number} */ next, /** @type {number} */ value, /** @type {string} */ label) {
     const isLevel = label === "Volume" || label === "Pan";
     const before = windows[key] ?? (isLevel ? 1 : 0),
       after = Math.max(-1, Math.min(1, next));
@@ -158,7 +158,7 @@ function __XenLaneControls(/** @type {Record<string, any>} */ { params, update, 
     const index = activeSlots.findIndex((row) => row.id === id);
     return index < 0 ? null : index + 1;
   };
-  const selectedTitle = (kind) => {
+  const selectedTitle = (/** @type {string} */ kind) => {
     const adapter = __XenQuick.adapters.get(kind),
       id = adapter?.selected ?? __XenQuick.snapshot().selectedByKind?.[kind];
     return (
@@ -168,12 +168,12 @@ function __XenLaneControls(/** @type {Record<string, any>} */ { params, update, 
     );
   };
   function slider(
-    owner,
-    label,
-    value,
-    min,
-    max,
-    step,
+    /** @type {string} */ owner,
+    /** @type {string} */ label,
+    /** @type {number} */ value,
+    /** @type {number} */ min,
+    /** @type {number} */ max,
+    /** @type {number} */ step,
     onChange,
     disabled = false,
     /** @type {string | null} */ scopeKey = null
@@ -348,7 +348,7 @@ function __XenLaneControls(/** @type {Record<string, any>} */ { params, update, 
       ]
     });
   }
-  function materialRow(id, index) {
+  function materialRow(id, /** @type {number} */ index) {
     const data = __XenMaterialVoiceMix.get(id, voiceState),
       owner = labelFor(id);
     const isPrimary = id === primaryId;
@@ -754,7 +754,7 @@ const __XenRackLiveBarEdits = (() => {
   };
   const valid = (id) => typeof id === "string" && id.length > 0;
   // A bar edit is an immediate Session intent, even if PCM preparation is pending.
-  function setIntent(id, front, back, ticket = epoch) {
+  function setIntent(id, /** @type {number} */ front, /** @type {number} */ back, ticket = epoch) {
     if (ticket !== epoch || !valid(id) || !Number.isInteger(front) || !Number.isInteger(back))
       return false;
     if (front === 0 && back === 0) {
@@ -767,7 +767,7 @@ const __XenRackLiveBarEdits = (() => {
     notify(id, false);
     return true;
   }
-  function publish(id, draft, front, back) {
+  function publish(id, draft, /** @type {number} */ front, /** @type {number} */ back) {
     const wanted = desired.get(id);
     if (wanted && (wanted.front !== front || wanted.back !== back)) return false;
     if (!valid(id) || !draft?.plan?.bars) return false;
@@ -809,7 +809,7 @@ const __XenRackLiveBarEdits = (() => {
     notify(id);
     return true;
   }
-  function snapshot(items) {
+  function snapshot(/** @type {import('../ts/live/quickRack').LibraryRef[]} */ items) {
     const ids = new Set(
       (Array.isArray(items) ? items : [])
         .filter((row) => row.kind === "material")
@@ -819,9 +819,9 @@ const __XenRackLiveBarEdits = (() => {
       .filter((row) => ids.has(row.id))
       .map((row) => ({ id: row.id, front: row.front, back: row.back }));
   }
-  async function hydrate(spec, ticket) {
+  async function hydrate(spec, /** @type {number} */ ticket) {
     const active = () => epoch === ticket && desired.get(spec.id) === spec;
-    let ctx = null;
+    let /** @type {AudioContext | null} */ ctx = null;
     try {
       await __ensureMaterialLibraryHydrated();
       if (!active()) return;
@@ -890,7 +890,7 @@ const __XenRackLiveBarEdits = (() => {
         } catch {}
     }
   }
-  function restoreSession(rows, items) {
+  function restoreSession(/** @type {import('../ts/live/sessionStore').LoopBarEdit[] | undefined} */ rows, /** @type {import('../ts/live/quickRack').LibraryRef[]} */ items) {
     epoch++;
     const ticket = epoch,
       affected = new Set([...overrides.keys(), ...desired.keys()]);
@@ -938,14 +938,14 @@ const __XenRackLiveBarEdits = (() => {
     setIntent,
     clear,
     intentFor: (id) => desired.get(id) || null,
-    get: (id) => overrides.get(id) || null,
+    /** @param {string} id */ get: id => overrides.get(id) || null,
     snapshot,
     restoreSession,
-    pendingFor: (id) => pending.get(id)?.promise ?? null,
+    pendingFor: (/** @type {string} */ id) => pending.get(id)?.promise ?? null,
     scopeVersion: () => epoch,
     subscribe: (fn) => (listeners.add(fn), () => listeners.delete(fn)),
     revision: () => serial,
-    version: (id) => versions.get(id) || 0,
+    version: (/** @type {string} */ id) => versions.get(id) || 0,
     bufferFor
   });
 })();
@@ -975,7 +975,7 @@ function __xenRackBarPlan(meta, front = 0, back = 0) {
   if (trimFront + trimBack >= bars) throw Error("At least one original bar must remain.");
   const result = bars + front + back;
   if (result < 1 || result > 128) throw Error("Edited loop must contain 1–128 bars.");
-  const framesAt = (bar) => Math.round((bar * rate * beats * 60) / bpm);
+  const framesAt = (/** @type {number} */ bar) => Math.round((bar * rate * beats * 60) / bpm);
   const frames = framesAt(result);
   if (frames * 8 > 80 * 1024 * 1024)
     throw Error("Edited PCM would exceed the 80 MiB safety budget.");
@@ -1030,7 +1030,7 @@ function __xenLoopBarPeaks(/** @type {AudioBuffer} */ buffer, source, n = 720) {
    the wrap of the loop and every audio/silence seam would be a jump = a click. Raised-cosine fade (first / last sample exactly 0) over the copied audio, in place, once per edit (cold, not in the audio thread).
    Not for an unedited loop (front = back = 0: the original plays as recorded). */
 const __XEN_LOOP_SEAM_SEC = 0.005;
-function __xenRackSeamFade(/** @type {Float32Array} */ left, /** @type {Float32Array} */ right, from, length, rate) {
+function __xenRackSeamFade(/** @type {Float32Array} */ left, /** @type {Float32Array} */ right, /** @type {number} */ from, /** @type {number} */ length, /** @type {number} */ rate) {
   const f = Math.min(Math.max(2, Math.round(__XEN_LOOP_SEAM_SEC * rate)), length >> 1);
   if (f < 2) return 0;
   for (let i = 0; i < f; i++) {
@@ -1046,9 +1046,9 @@ function __xenRackSeamFade(/** @type {Float32Array} */ left, /** @type {Float32A
 }
 async function __xenRackRenderBarEdit(
   /** @type {AudioBuffer} */ buffer,
-  source,
-  front,
-  back,
+  /** @type {Xen.MaterialEntry} */ source,
+  /** @type {number} */ front,
+  /** @type {number} */ back,
   cancelled = () => false,
   /** @type {((prepared: any) => void) | null} */ onPcmReady = null,
   pcmOnly = false
@@ -1124,7 +1124,7 @@ async function __xenRackRenderBarEdit(
 }
 /* XLRBE1 AUDIO PREVIEW START */
 /* Independent preview transport: never render the metronome into saved audio. */
-function __xenRackPhaseHandoff(old, edit, now) {
+function __xenRackPhaseHandoff(old, edit, /** @type {number} */ now) {
   const barSec = (60 * old.beatsPerBar) / old.bpm;
   const origin = old.origin;
   const nextBar = Math.max(1, Math.ceil((now - origin + 0.004) / barSec));
@@ -1173,11 +1173,11 @@ function __xenRackCreatePreviewTransport() {
     output = null,
     current = null,
     pending = null,
-    clickSource = null,
+    /** @type {AudioBufferSourceNode | null} */ clickSource = null,
     clickGain = null,
     metronome = false,
     closed = false;
-  let startingCtx = null,
+  let /** @type {AudioContext | null} */ startingCtx = null,
     startEpoch = 0;
   const mkBuffer = (draft) => {
     const raw = draft.pcm;
@@ -1187,7 +1187,7 @@ function __xenRackCreatePreviewTransport() {
     buffer.copyToChannel(raw.right, 1);
     return buffer;
   };
-  const makeSource = (draft, at, offset, gainStart = 1) => {
+  const makeSource = (draft, /** @type {number} */ at, /** @type {number} */ offset, gainStart = 1) => {
     const node = ctx.createBufferSource(),
       gain = ctx.createGain();
     node.buffer = mkBuffer(draft);
@@ -1204,7 +1204,7 @@ function __xenRackCreatePreviewTransport() {
     };
     return { node, gain, startAt: at, offset };
   };
-  const fadeOut = (part, at) => {
+  const fadeOut = (part, /** @type {number} */ at) => {
     if (!part) return;
     try {
       const /** @type {AudioParam} */ param = part.gain.gain;
@@ -1214,7 +1214,7 @@ function __xenRackCreatePreviewTransport() {
       part.node.stop(at + 0.014);
     } catch {}
   };
-  const deactivate = (part, now) => {
+  const deactivate = (part, /** @type {number} */ now) => {
     if (!part) return;
     try {
       part.node.stop(now);
@@ -1222,7 +1222,7 @@ function __xenRackCreatePreviewTransport() {
       part.gain.disconnect();
     } catch {}
   };
-  const tickOff = (now) => {
+  const tickOff = (/** @type {number} */ now) => {
     if (!clickSource) return;
     const old = clickSource;
     clickSource = null;
@@ -1316,7 +1316,7 @@ function __xenRackCreatePreviewTransport() {
     // The click continues on the original musical clock, never restarts.
     return handoff;
   }
-  function setMetronome(on) {
+  function setMetronome(/** @type {boolean} */ on) {
     metronome = !!on;
     if (!ctx) return;
     if (on) tickOn();
@@ -1380,7 +1380,7 @@ function __xenRackCreatePreviewTransport() {
 function __XenLoopBarMap({ bars, beatsPerBar, front, back, peaks, disabled, onEdges }) {
   const canvas = P.useRef(/** @type {HTMLCanvasElement | null} */ (null)),
     box = P.useRef(/** @type {HTMLDivElement | null} */ (null)),
-    drag = P.useRef(null),
+    drag = P.useRef(/** @type {string | null} */ (null)),
     [frozen, setFrozen] = P.useState(null),
     [width, setWidth] = P.useState(480);
   const s = -front,
@@ -1388,7 +1388,7 @@ function __XenLoopBarMap({ bars, beatsPerBar, front, back, peaks, disabled, onEd
     live = { lo: Math.min(0, s) - 1, hi: Math.max(bars, e) + 1 },
     view = frozen || live,
     span = Math.max(1, view.hi - view.lo);
-  const xOf = (b) => ((b - view.lo) / span) * 100;
+  const xOf = (/** @type {number} */ b) => ((b - view.lo) / span) * 100;
   P.useEffect(() => {
     const el = box.current;
     if (!el) return;
@@ -1413,7 +1413,7 @@ function __XenLoopBarMap({ bars, beatsPerBar, front, back, peaks, disabled, onEd
     const g = /** @type {CanvasRenderingContext2D} */ (cv.getContext("2d"));
     g.setTransform(dpr, 0, 0, dpr, 0, 0);
     g.clearRect(0, 0, W, H);
-    const X = (b) => ((b - view.lo) / span) * W,
+    const X = (/** @type {number} */ b) => ((b - view.lo) / span) * W,
       top = 16,
       mid = top + (H - top) / 2,
       amp = (H - top) / 2 - 3;
@@ -1489,7 +1489,7 @@ function __XenLoopBarMap({ bars, beatsPerBar, front, back, peaks, disabled, onEd
     const r = /** @type {HTMLElement} */ (box.current).getBoundingClientRect();
     return Math.round(view.lo + ((clientX - r.left) / Math.max(1, r.width)) * span);
   };
-  const down = (edge, /** @type {Xen.PointerInput} */ ev) => {
+  const down = (/** @type {string} */ edge, /** @type {Xen.PointerInput} */ ev) => {
     if (disabled) return;
     ev.preventDefault();
     ev.stopPropagation();
@@ -1509,7 +1509,7 @@ function __XenLoopBarMap({ bars, beatsPerBar, front, back, peaks, disabled, onEd
     drag.current = null;
     setFrozen(null);
   };
-  const key = (edge, /** @type {Xen.KeyInput} */ ev) => {
+  const key = (/** @type {string} */ edge, /** @type {Xen.KeyInput} */ ev) => {
     const d = ev.key === "ArrowLeft" ? -1 : ev.key === "ArrowRight" ? 1 : 0;
     if (!d || disabled) return;
     ev.preventDefault();
@@ -1517,7 +1517,7 @@ function __XenLoopBarMap({ bars, beatsPerBar, front, back, peaks, disabled, onEd
     if (edge === "front") onEdges(front - d, back);
     else onEdges(front, back + d);
   };
-  const handle = (edge, at, label, value) =>
+  const handle = (/** @type {string} */ edge, /** @type {number} */ at, /** @type {string} */ label, value) =>
     u.jsx("button", {
       type: "button",
       className: "xen-loop-bar-handle",
@@ -1572,7 +1572,7 @@ function __XenLoopBarMap({ bars, beatsPerBar, front, back, peaks, disabled, onEd
 }
 
 function __XenLoopRackBarEditor({ entry, onClose, onRemove, onDelete, onSaved, onRenamed }) {
-  const [source, setSource] = P.useState(null),
+  const [source, setSource] = P.useState(/** @type {Xen.MaterialEntry | null} */ (null)),
     [front, setFront] = P.useState(0),
     [back, setBack] = P.useState(0);
   const [draft, setDraft] = P.useState(null),
@@ -1582,7 +1582,7 @@ function __XenLoopRackBarEditor({ entry, onClose, onRemove, onDelete, onSaved, o
   const [playing, setPlaying] = P.useState(false),
     [metronome, setMetronome] = P.useState(false),
     [name, setName] = P.useState(""),
-    [peaks, setPeaks] = P.useState(null);
+    [peaks, setPeaks] = P.useState(/** @type {Float32Array | null} */ (null));
   const engine = P.useRef(null),
     decoded = P.useRef(/** @type {AudioBuffer | null} */ (null)),
     job = P.useRef(0),
@@ -1753,7 +1753,7 @@ function __XenLoopRackBarEditor({ entry, onClose, onRemove, onDelete, onSaved, o
       /* an impossible position (no bar of the take left, more than 128 bars) is simply not taken */
     }
   };
-  const adjust = (edge, amount) => {
+  const adjust = (/** @type {string} */ edge, /** @type {number} */ amount) => {
     if (!source || busy || saving) return;
     const f = front + (edge === "front" ? amount : 0),
       b = back + (edge === "back" ? amount : 0);
@@ -1897,7 +1897,7 @@ function __XenLoopRackBarEditor({ entry, onClose, onRemove, onDelete, onSaved, o
         back
       );
   } catch {}
-  const control = (edge, label, delta) =>
+  const control = (/** @type {string} */ edge, /** @type {string} */ label, /** @type {number} */ delta) =>
     u.jsx("button", {
       type: "button",
       disabled: busy || saving || !source,

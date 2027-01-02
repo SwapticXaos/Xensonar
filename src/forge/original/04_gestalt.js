@@ -12,16 +12,16 @@ function __f347OriginalGestaltFactory(){
     edgeFadeSec: 0.002,
     resamplingPhases: 2048,
   });
-  const clamp = (v, a, b) => Math.max(a, Math.min(b, Number.isFinite(v) ? v : a));
+  const clamp = (/** @type {number} */ v, /** @type {number} */ a, /** @type {number} */ b) => Math.max(a, Math.min(b, Number.isFinite(v) ? v : a));
 const {assertMaterialContract,fft,curve,nodeAt,read,makeSincKernel,resample,envelope}=__forgeGestaltToolsFactory(TAU,TUNING,clamp);
 
-  const wrap = (v) => v - TAU * Math.round(v / TAU);
+  const wrap = (/** @type {number} */ v) => v - TAU * Math.round(v / TAU);
   const tick = () => new Promise((resolve) => setTimeout(resolve, 0));
   const check = (o) => {
     if (o.isCancelled?.())
       throw new DOMException("Klanggestalt rendering cancelled.", "AbortError");
   };
-  function control(carrier, voice, sample, length) {
+  function control(carrier, voice, sample, /** @type {number} */ length) {
     const c = __F356MaterialOriginal.control(carrier, voice, sample, length);
     if (!c) return null;
     const b = carrier.bands[voice],

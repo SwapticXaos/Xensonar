@@ -42,7 +42,7 @@ const __XenClassicSynth = (() => {
     return Number.isFinite(prominence) && prominence >= 0.75;
   }
 
-  function computeTiming(ctx, intendedSec, delaySec) {
+  function computeTiming(ctx, /** @type {number} */ intendedSec, delaySec) {
     const nowSec = Number.isFinite(ctx?.currentTime) ? ctx.currentTime : 0;
     const isNative = !!ctx?.__xenNative;
     const isSab = !isNative && globalThis.crossOriginIsolated === true && typeof SharedArrayBuffer === 'function';
@@ -56,7 +56,7 @@ const __XenClassicSynth = (() => {
     return { startSec, immediate, leadSec };
   }
 
-  function bodyVoiceBudget(transientBodyScale, isDirectLive) {
+  function bodyVoiceBudget(transientBodyScale, /** @type {boolean} */ isDirectLive) {
     const s = Number.isFinite(transientBodyScale) ? transientBodyScale : 1;
     if (s <= 0) return 0;
     if (isDirectLive !== false) {
@@ -152,7 +152,7 @@ const __XenClassicSynth = (() => {
     const totalDemand = Math.max(1, scaledDemand + (includeBodyInDemand ? Math.min(2, CAe(presetId)) : 0));
     const wavePlan = e.beginTransientEvent('wave', totalDemand, volume * (e.isSector ? 1.25 : 1));
 
-    const playTone = (toneFreq, delay, duration, waveform, gain, resonance, cutoffHz, prominence, partialIndex) => VW({
+    const playTone = (/** @type {number} */ toneFreq, /** @type {number} */ delay, /** @type {number} */ duration, /** @type {string} */ waveform, /** @type {number} */ gain, /** @type {number} */ resonance, /** @type {number} */ cutoffHz, /** @type {number} */ prominence, /** @type {number} */ partialIndex) => VW({
       ctx: e.ctx,
       toneFreq,
       delay,
@@ -184,7 +184,7 @@ const __XenClassicSynth = (() => {
     });
 
     const triggerBody = useSharedBodyPlan
-      ? (profile, freq, gain, opts) => e.triggerBodyExciter(profile, freq, gain, {
+      ? (profile, /** @type {number} */ freq, /** @type {number} */ gain, opts) => e.triggerBodyExciter(profile, freq, gain, {
           ...opts,
           holdSession: e.options?.holdSession,
           acquireVoice: () => {

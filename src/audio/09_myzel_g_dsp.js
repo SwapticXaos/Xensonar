@@ -3,13 +3,13 @@
    offline and in AudioWorklet. No buffers or voices are allocated in process(). */
 function createMyzelGDSP(sampleRate) {
   const rate = Math.max(8000, Math.min(192000, Number.isFinite(sampleRate) ? sampleRate : 48000));
-  const TAU = Math.PI * 2, c = (v, lo=0, hi=1) => Math.max(lo, Math.min(hi, Number.isFinite(v) ? v : lo));
+  const TAU = Math.PI * 2, c = (/** @type {number} */ v, lo=0, hi=1) => Math.max(lo, Math.min(hi, Number.isFinite(v) ? v : lo));
   const kinds = ['resonator','formant_filter','spectral_tilt','wavefolder','sub_harmonic','shimmer_delay',
     'comb_filter','grain_blur','drive','chorus','bitcrusher'];
   const lag = Math.ceil(rate * .34) + 4, tableSize = 4096;
   const sine = new Float64Array(tableSize + 1);
   for (let i=0;i<=tableSize;i++) sine[i] = Math.sin(i/tableSize*TAU);
-  function sin(phase) { const p = (phase-Math.floor(phase))*tableSize, i=Math.floor(p);return sine[i]+(sine[i+1]-sine[i])*(p-i); }
+  /** @param {number} phase */ function sin(phase) { const p = (phase-Math.floor(phase))*tableSize, i=Math.floor(p);return sine[i]+(sine[i+1]-sine[i])*(p-i); }
   const channel = /** @returns {import('../ts/live/myzelSound').OrganChannel} */ () => ({ring:new Float32Array(lag), low:0, env:0, held:0, hold:0, subphase:0,
     filter:new Float64Array(12), dcX:0, dcY:0, aa1:0, aa2:0, previous:0});
   const organ = /** @returns {import('../ts/live/myzelSound').MyzelOrgan} */ () => ({id:'',type:'',hz:220,targetHz:220,power:0,goal:0,x:.5,y:.5,targetX:.5,targetY:.5,memory:1.7,coupling:0,
@@ -65,7 +65,7 @@ function createMyzelGDSP(sampleRate) {
     if(a!==1)continue;webRatios.push(1200*Math.log2(p/q));webRatioValues.push(1/(1+Math.log2(p*q)/2.6));}
   let webLinks=0,webQueued=0,webLive=false,webAwakeCount=0,webVoices=0,webCountdown=0,webTickIndex=0,webSx=1,webSy=1,webAttack=1,webRelease=1,webGateBefore=0,webBallHz=0,webSympClock=0;
   const web={sympathy:.6,glow:.3};
-  function webAffinity(ratio){
+  function webAffinity(/** @type {number} */ ratio){
     if(!(ratio>0)||!Number.isFinite(ratio))return 0;
     let cents=1200*Math.log2(ratio);cents-=1200*Math.floor(cents/1200);let best=0;
     for(let i=0;i<webRatios.length;i++){const d=Math.min(Math.abs(cents-webRatios[i]),Math.abs(cents-1200-webRatios[i]));
@@ -79,7 +79,7 @@ function createMyzelGDSP(sampleRate) {
     bodyRingL.fill(0);bodyRingR.fill(0);bodyCursor=0;bodyLowL=0;bodyLowR=0;
   }
   function webConfigure(/** @type {import('../ts/live/myzelSound').CosmosPayload} */ p){
-    const count=Math.min(WEB,Array.isArray(p?.ids)?p.ids.length:0),num=(list,i,v)=>Number.isFinite(list?.[i])?list[i]:v;
+    const count=Math.min(WEB,Array.isArray(p?.ids)?p.ids.length:0),num=(list,/** @type {number} */ i,/** @type {number} */ v)=>Number.isFinite(list?.[i])?list[i]:v;
     webSx=c(num([p?.sx],0,1),.1,20);webSy=c(num([p?.sy],0,1),.1,20);
     webTaken.fill(0);webSlot.fill(-1);webFresh.fill(0);
     for(let i=0;i<count;i++){const id=String(p.ids[i]).slice(0,160),slot=webIds.indexOf(id);if(slot>=0&&!webTaken[slot]){webTaken[slot]=1;webSlot[i]=slot;}}
@@ -217,7 +217,7 @@ function createMyzelGDSP(sampleRate) {
     for(let k=0;k<2;k++){const a=to.channels[k],b=from.channels[k];a.ring.set(b.ring);a.filter.set(b.filter);
       for(const key of ['low','env','held','hold','subphase','dcX','dcY','aa1','aa2','previous'])a[key]=b[key];}
   }
-  function coefficient(freq,q,out,offset) {
+  function coefficient(/** @type {number} */ freq,/** @type {number} */ q,/** @type {Float64Array} */ out,/** @type {number} */ offset) {
     const g=Math.tan(Math.PI*c(freq,25,rate*.34)/rate),k=1/c(q,.7,20),a=1/(1+g*(g+k));
     out[offset]=a;out[offset+1]=g*a;out[offset+2]=g*g*a;out[offset+3]=k;
   }
@@ -240,12 +240,12 @@ function createMyzelGDSP(sampleRate) {
       n.preparedType=n.type;n.preparedVowel=vowel;
     }
   }
-  function band(x,/** @type {import('../ts/live/myzelSound').MyzelOrgan} */ n,/** @type {import('../ts/live/myzelSound').OrganChannel} */ ch,index,offset) {
+  function band(/** @type {number} */ x,/** @type {import('../ts/live/myzelSound').MyzelOrgan} */ n,/** @type {import('../ts/live/myzelSound').OrganChannel} */ ch,/** @type {number} */ index,/** @type {number} */ offset) {
     const a=n.coeff,k=index*2,v3=x-ch.filter[k+1],v1=a[offset]*ch.filter[k]+a[offset+1]*v3;
     const v2=ch.filter[k+1]+a[offset+1]*ch.filter[k]+a[offset+2]*v3;
     ch.filter[k]=2*v1-ch.filter[k];ch.filter[k+1]=2*v2-ch.filter[k+1];return v1*a[offset+3];
   }
-  function reclaim(index) {
+  function reclaim(/** @type {number} */ index) {
     let n=nodes[index];const age=Math.max(0,clock-n.lastFrame)/rate;
     if(age>.035){const keep=Math.exp(-age/Math.max(.2,n.memory));
       for(const ch of n.channels){for(let i=0;i<lag;i++)ch.ring[i]*=keep;
@@ -317,11 +317,11 @@ function createMyzelGDSP(sampleRate) {
       bodyDelaySmoothR=c(rate/cosmosSmooth.bodyFreqB,12,bodySize-8);
     }
   }
-  function read(/** @type {import('../ts/live/myzelSound').OrganChannel} */ ch,/** @type {import('../ts/live/myzelSound').MyzelOrgan} */ n,delay) {
+  function read(/** @type {import('../ts/live/myzelSound').OrganChannel} */ ch,/** @type {import('../ts/live/myzelSound').MyzelOrgan} */ n,/** @type {number} */ delay) {
     const at=(n.cursor-c(delay,1,lag-3)+lag)%lag,i=Math.floor(at),f=at-i;
     return ch.ring[i]*(1-f)+ch.ring[(i+1)%lag]*f;
   }
-  function effect(x,/** @type {import('../ts/live/myzelSound').MyzelOrgan} */ n,channel) {
+  function effect(/** @type {number} */ x,/** @type {import('../ts/live/myzelSound').MyzelOrgan} */ n,/** @type {number} */ channel) {
     const ch=n.channels[channel],amount=n.power,pos=n.cursor,t=smooth;let wet=x;
     if(amount<.00001){ch.ring[pos]=x;return x;}
     switch(n.type){
@@ -580,7 +580,7 @@ function createMyzelGDSP(sampleRate) {
       queued:webQueued}};}
   return {controls,process,snapshot};
 }
-let __myzelGSourceCache=null;
+let /** @type {string | null} */ __myzelGSourceCache=null;
 function __getMyzelGSource(){
   if(__myzelGSourceCache)return __myzelGSourceCache;
   return __myzelGSourceCache=/* @xen-minify-worklet */ `const createMyzelGDSP=${createMyzelGDSP.toString()};

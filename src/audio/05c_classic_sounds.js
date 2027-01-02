@@ -121,7 +121,7 @@ const __XenClassicSounds = (() => {
     known = new Set(mine.map((s) => PREFIX + s.id));
     menu = mine.map((s) => ({ value: PREFIX + s.id, label: s.name, hint: 'Classic · own sound', originLabel: 'Classic' }));
   }
-  let stored = null;
+  let /** @type {string | null} */ stored = null;
   try { stored = localStorage.getItem('xensonar.classic.sounds.v1'); } catch {}
   if (stored) renew();
   store.subscribe((listed) => { renew(); if (listed) __XenSynthRegistry.changed(); });

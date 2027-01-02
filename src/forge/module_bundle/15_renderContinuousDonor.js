@@ -10,10 +10,10 @@ const donorHybridModel_1 = require("./donorHybridModel");
 const donorMaterialPlan_1 = require("./donorMaterialPlan");
 const renderCarrierSupport_1 = require("./renderCarrierSupport");
 const donorSpectralFilm_1 = require("./donorSpectralFilm");
-const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+const clamp = (/** @type {number} */ v, /** @type {number} */ a, /** @type {number} */ b) => Math.max(a, Math.min(b, v));
 function check(options) { if (options.isCancelled?.())
 throw new DOMException('Donor preview cancelled.', 'AbortError'); }
-const fraction = (sample, length) => clamp(sample / Math.max(1, length - 1), 0, 1);
+const fraction = (/** @type {number} */ sample, /** @type {number} */ length) => clamp(sample / Math.max(1, length - 1), 0, 1);
 function continuousFrequencyMap(sourceHz, targetHz, localF0, sourceCentroid, sourceSigma, targetSigma, blend, binHz) {
 const stretch = clamp(Math.max(targetSigma, binHz / Math.max(35, targetHz) * .35) / Math.max(.04, sourceSigma), .01, 8);
 const pitchLog = Math.log(Math.max(1, sourceHz) / Math.max(18, localF0));
@@ -24,12 +24,12 @@ return targetHz * Math.exp(pitchLog * (1 - blend) + regionLog * blend);
 // Zero is strictly legacy identity-phase-locking, an intentionally distinct sound.
 // When the same peak moves by ratio r, its spectral neighborhood can now move by r
 // rather than retaining its old absolute width. Only the experimental preset uses it.
-function coherentBinDestination(peakTargetBin, bin, peakBin, ratio, amount) {
+function coherentBinDestination(/** @type {number} */ peakTargetBin, /** @type {number} */ bin, /** @type {number} */ peakBin, /** @type {number} */ ratio, /** @type {number} */ amount) {
  if (!(amount > 0)) return peakTargetBin + (bin - peakBin);
  const widthScale=1+Math.max(0,Math.min(1,amount))*(Math.max(1e-6,ratio)-1);
  return peakTargetBin+(bin-peakBin)*widthScale;
 }
-function frameControl(plan, voice, center, hop, length) {
+function frameControl(plan, /** @type {number} */ voice, /** @type {number} */ center, /** @type {number} */ hop, /** @type {number} */ length) {
 for (const offset of [0, -.25, .25, -.5, .5]) {
 const at = clamp(center + offset * hop, 0, length - 1), control = (0, carrierContinuity_1.continuousControlAt)(plan, voice, fraction(at, length));
 if (control)
@@ -38,7 +38,7 @@ return { ...control, at };
 const width = plan.supportField.width, scale = Math.max(1, width - 1) / Math.max(1, length - 1);
 const first = Math.max(0, Math.ceil((center - hop / 2) * scale));
 const last = Math.min(width - 1, Math.floor((center + hop / 2) * scale));
-let nearest;
+let /** @type {number | undefined} */ nearest;
 for (let x = first; x <= last; x++)
 if (plan.bands[voice].gainCurve[x] > 0 &&
 (nearest === undefined || Math.abs(x / scale - center) < Math.abs(nearest / scale - center)))
@@ -50,7 +50,7 @@ return { ...control, at };
 }
 return undefined;
 }
-function sampleGain(plan, voice, sample, length) {
+function sampleGain(plan, /** @type {number} */ voice, /** @type {number} */ sample, /** @type {number} */ length) {
 const field = plan.supportField, p = fraction(sample, length), control = (0, carrierContinuity_1.continuousControlAt)(plan, voice, p);
 if (!control)
 return 0;
@@ -135,7 +135,7 @@ const mappingF0 = intrinsicMotion > 0 && model.kind === 'periodic' && localF0 > 
   ? localF0 * Math.pow(model.referenceHz / localF0, intrinsicMotion) : localF0;
 const stretch = clamp(Math.max(control.logSigma * params.spread, binHz / Math.max(35, control.centerHz) * .35) / Math.max(.04, evidence.logSigma), .01, 8);
 const pitchReference = Math.max(18, mappingF0), centroidReference = Math.max(35, evidence.centroidHz);
-const map = (hz) => {
+const map = (/** @type {number} */ hz) => {
 const pitchLog = Math.log(Math.max(1, hz) / pitchReference);
 const regionLog = Math.log(Math.max(1, hz) / centroidReference) * stretch;
 return control.centerHz * Math.exp(pitchLog * (1 - blend) + regionLog * blend);

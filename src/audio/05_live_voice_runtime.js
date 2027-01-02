@@ -727,7 +727,7 @@ const _1e = mL;
 let Y2 = null,
   /** The pilot of the current AudioContext. @type {Awaited<ReturnType<typeof j1e>> | null} */ Rn = null,
   xg = 0;
-function z1e(e, t) {
+function z1e(/** @type {string} */ e, /** @type {number} */ t) {
   return {
     ctx: null,
     node: null,
@@ -826,14 +826,14 @@ async function j1e(/** @type {BaseAudioContext} */ e) {
 function xu() {
   return Rn ? On(Nn(Rn.snapshot)) : (D1e() ?? On(Nn()));
 }
-async function Mg(e) {
+async function Mg(/** @type {AudioContext} */ e) {
   if (!e) return On(Nn({ status: "unsupported", detail: "missing-audio-context" }));
   if (Rn?.ctx === e) return On(Nn(/** @type {NonNullable<typeof Rn>} */ (Rn).snapshot));
   Y2 || (Y2 = j1e(e).then((n) => ((Rn = n), n)));
   const t = await Y2;
   return On(Nn(t.snapshot));
 }
-function G1e(e, t) {
+function G1e(/** @type {AudioContext} */ e, /** @type {Xen.WaveVoiceSpec} */ t) {
   return e
     ? (Mg(e).then((n) => {
         if (!Rn?.node || n.status !== "loaded") return;
@@ -888,7 +888,7 @@ function H1e(e, t) {
       xu())
     : On(Nn({ status: "unsupported", detail: "missing-audio-context" }));
 }
-function V1e(e, /** @type {import('../ts/live/waveStarterVoice').SampleCandidate} */ t) {
+function V1e(/** @type {AudioContext} */ e, /** @type {import('../ts/live/waveStarterVoice').SampleCandidate} */ t) {
   return e
     ? (Mg(e).then((n) => {
         if (!Rn?.node || n.status !== "loaded") return;
@@ -919,7 +919,7 @@ function V1e(e, /** @type {import('../ts/live/waveStarterVoice').SampleCandidate
       xu())
     : On(Nn({ status: "unsupported", detail: "missing-audio-context" }));
 }
-function W1e(e, /** @type {import('../ts/live/waveStarterVoice').SynthCandidate} */ t) {
+function W1e(/** @type {AudioContext} */ e, /** @type {import('../ts/live/waveStarterVoice').SynthCandidate} */ t) {
   return e
     ? (Mg(e).then((n) => {
         if (!Rn?.node || n.status !== "loaded") return;
@@ -997,7 +997,7 @@ function jW(/** @type {{ ctx: AudioContext; messageType: string; candidate: impo
       xu())
     : On(Nn({ status: "unsupported", detail: "missing-audio-context" }));
 }
-function q1e(e, /** @type {import('../ts/live/waveStarterVoice').SynthCandidate} */ t, /** @type {import('../ts/live/waveStarterVoice').VoiceOwnership} */ n) {
+function q1e(/** @type {AudioContext} */ e, /** @type {import('../ts/live/waveStarterVoice').SynthCandidate} */ t, /** @type {import('../ts/live/waveStarterVoice').VoiceOwnership} */ n) {
   return jW({
     ctx: e,
     messageType: "wave-starter-synth-processor-runtime-voice",
@@ -1005,7 +1005,7 @@ function q1e(e, /** @type {import('../ts/live/waveStarterVoice').SynthCandidate}
     ownership: n
   });
 }
-function Q1e(e, /** @type {import('../ts/live/waveStarterVoice').SampleCandidate} */ t, /** @type {import('../ts/live/waveStarterVoice').VoiceOwnership} */ n) {
+function Q1e(/** @type {AudioContext} */ e, /** @type {import('../ts/live/waveStarterVoice').SampleCandidate} */ t, /** @type {import('../ts/live/waveStarterVoice').VoiceOwnership} */ n) {
   return jW({
     ctx: e,
     messageType: "wave-starter-sample-processor-runtime-voice",
@@ -1015,10 +1015,10 @@ function Q1e(e, /** @type {import('../ts/live/waveStarterVoice').SampleCandidate
 }
 
 const K1e = "__XENSONAR_WAVE_STARTER_VOICE_POOL_LIVE_REPORT__";
-function jI(e) {
+function jI(/** @type {number | null} */ e) {
   return typeof e == "number" && Number.isFinite(e) ? e : null;
 }
-function np(e, t) {
+function np(/** @type {number} */ e, /** @type {number | null} */ t) {
   const n = jI(t);
   return n === null || !Number.isFinite(e) ? null : Math.max(0, Math.round(e - n));
 }
@@ -1097,8 +1097,8 @@ function Z1e(e) {
   let t = !1,
     n = null,
     r = !1,
-    a = null,
-    o = null,
+    /** @type {string | null} */ a = null,
+    /** @type {string | null} */ o = null,
     i = null,
     s = null,
     l = null;
@@ -1237,7 +1237,7 @@ function $w(/** @type {string | null | undefined} */ e) {
         : { kind: "preset", presetId: LF(e)?.waveStarterPresetId ?? S8 }
     : { kind: "preset", presetId: S8 };
 }
-function aAe(e) {
+function aAe(/** @type {string} */ e) {
   switch (e) {
     case "fm_bell":
     case "steel_pan":
@@ -1522,7 +1522,7 @@ function VW(/** @type {import('../ts/live/waveStarterVoice').WaveToneNote} */ e)
     });
   const d = e.activeScheduledTonesRef.current.length,
     p = Math.max(l, e.ctx.currentTime + 0.005);
-  let f = null,
+  let /** @type {import('../ts/runtime/voiceAdmission').VoiceAdmissionHandle | null} */ f = null,
     b = 1,
     g = 1,
     y = /** @type {readonly (AudioNode | null | undefined)[]} */ (e.waveTargets);

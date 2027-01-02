@@ -14,7 +14,7 @@ const __F35640OfflineJob = (() => {
     let cancel;
     const promise = new Promise((resolve, reject) => {
       let worker = null, url = null, done = false, ready = false, recovering = false;
-      let poll = null, boot = null, idle = null, deadline = null;
+      let /** @type {number | null} */ poll = null, /** @type {number | null} */ boot = null, /** @type {number | null} */ idle = null, /** @type {number | null} */ deadline = null;
       const cleanup = () => {
         clearInterval(poll); clearTimeout(boot); clearTimeout(idle); clearTimeout(deadline);
         if (worker) {
@@ -29,7 +29,7 @@ const __F35640OfflineJob = (() => {
         }
         options.signal?.removeEventListener?.('abort', onAbort);
       };
-      const finish = (error, value) => {
+      const finish = (/** @type {DOMException | Error | null} */ error, value) => {
         if (done) return;
         done = true; cleanup(); error ? reject(error) : resolve(value);
       };
@@ -43,7 +43,7 @@ const __F35640OfflineJob = (() => {
         return done;
       };
       const needsPoll = typeof options.isCancelled === 'function';
-      const recover = reason => {
+      const recover = (/** @type {string} */ reason) => {
         if (done || recovering || cancelled()) return;
         recovering = true; cleanup();
         if (!fallback) { finish(Error(label + ': worker startup unavailable (' + reason + ').')); return; }

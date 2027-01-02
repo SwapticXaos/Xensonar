@@ -34,7 +34,7 @@ const __XenForgeAcceptedIcons = {
   morph:
     '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="presentation" aria-hidden="true" focusable="false"><defs><linearGradient id="xenSfMorphBg01" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#05112b"/><stop offset="1" stop-color="#0e2963"/></linearGradient><radialGradient id="xenSfMorphDome01" cx="42%" cy="44%" r="48%"><stop offset="0" stop-color="#38bdf8" stop-opacity=".36"/><stop offset=".55" stop-color="#2563eb" stop-opacity=".16"/><stop offset="1" stop-color="#05112b" stop-opacity="0"/></radialGradient><radialGradient id="xenSfMorphCore01" cx="50%" cy="52%" r="32%"><stop offset="0" stop-color="#020714" stop-opacity=".68"/><stop offset=".65" stop-color="#020714" stop-opacity=".32"/><stop offset="1" stop-color="#020714" stop-opacity="0"/></radialGradient><linearGradient id="xenSfMorphGold01" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ffe78a"/><stop offset=".5" stop-color="#ffc130"/><stop offset="1" stop-color="#e58805"/></linearGradient><clipPath id="xenSfMorphClip01"><rect width="64" height="64" rx="10"/></clipPath><filter id="xenSfMorphDrop01" x="-20%" y="-20%" width="140%" height="140%"><feDropShadow dx="0" dy="0" stdDeviation="1.6" flood-color="#010510" flood-opacity=".98"/></filter></defs><g clip-path="url(#xenSfMorphClip01)"><rect width="64" height="64" fill="url(#xenSfMorphBg01)"/><rect width="64" height="64" fill="url(#xenSfMorphDome01)"/><g fill="none" stroke-linecap="round" stroke-linejoin="round"><path d="M8 -4.8L8 -2.2L8 0.4L7.9 2.8L7.9 5.1L7.8 7.4L7.6 9.6L7.4 11.8L7.1 14.2L6.8 16.6L6.5 19.3L6.2 22.3L6 25.4L5.9 28.8L5.9 32.4L6 36.1L6.2 39.9L6.5 43.6L6.7 47.3L7 50.9L7.2 54.4L7.4 57.8L7.6 61.2L7.7 64.4L7.8 67.6M57.1 -4.3L57.2 -1.5L57.3 1.4L57.4 4.2L57.5 7L57.6 9.9L57.8 12.9L57.9 16L58 19.4L58.1 22.9L58.1 26.6L58.1 30.4L58 34.2L57.9 37.8L57.8 41.2L57.6 44.2L57.5 47L57.4 49.6L57.2 52L57.2 54.4L57.1 56.9L57.1 59.5L57 62.3L57 65.1L57 68" stroke="#2557b8" stroke-width="1.35" opacity=".72"/><path d="M18.1 -5.4L18.2 -3.1L18.2 -0.9L18.3 1.1L18.3 2.9L18.2 4.5L18 6.1L17.8 7.7L17.4 9.5L16.8 11.6L16.1 14.1L15.4 17.2L14.8 20.9L14.5 24.9L14.5 29.1L14.8 33.3L15.1 37.6L15.6 41.7L16 45.8L16.4 49.7L16.8 53.5L17.1 57.2L17.4 60.7L17.6 64.1L17.7 67.4M48.3 -4.8L48.4 -2.1L48.6 0.5L48.8 3L49 5.6L49.3 8.2L49.6 10.9L49.9 13.9L50.2 17.2L50.4 20.9L50.4 24.9L50.3 29.2L50.1 33.4L49.8 37.5L49.4 41.2L49.1 44.5L48.7 47.4L48.5 49.9L48.3 52.2L48.1 54.5L48 56.9L48 59.4L48 62.2L48 65L48 67.9" stroke="#4282e6" stroke-width="1.55" opacity=".82"/><path d="M28.3 -5.7L28.5 -3.5L28.6 -1.5L28.8 0.3L29.1 1.9L29.3 3.4L29.5 4.8L29.6 6.3L29.7 8L29.5 10.1L29.1 12.7L28.1 16.3L26.5 21.6L25.9 26.4L25.7 30.7L25.7 34.8L25.9 38.7L26.1 42.6L26.4 46.4L26.7 50.1L27 53.7L27.2 57.3L27.4 60.7L27.6 64.1L27.7 67.4M38.4 -5.4L38.6 -3L38.8 -0.8L39.1 1.3L39.5 3.3L39.9 5.3L40.3 7.3L40.8 9.6L41.2 12.2L41.5 15.4L41.7 19.2L41.5 23.4L40.9 28L40 32.4L39.2 36.5L38.5 40.2L38.1 43.5L37.8 46.6L37.6 49.5L37.6 52.5L37.6 55.4L37.7 58.4L37.7 61.4L37.8 64.5L37.9 67.6" stroke="#68aaf9" stroke-width="1.75" opacity=".88"/><path d="M-4.1 6.2L-1.1 5.9L1.9 5.4L4.9 4.9L7.9 4.4L11 3.7L14.1 3.1L17.2 2.5L20.4 2L23.6 1.6L26.8 1.4L30.1 1.5L33.2 1.7L36.3 2.1L39.3 2.7L42.3 3.3L45.2 3.9L48 4.5L50.8 5.1L53.7 5.6L56.5 6L59.4 6.3L62.3 6.5L65.2 6.7L68.1 6.8" stroke="#2c63c9" stroke-width="1.65" opacity=".84"/><path d="M-4.2 13.6L-1.3 13L1.6 12.3L4.6 11.4L7.5 10.3L10.5 9.2L13.7 8.1L16.9 7L20.2 6.1L23.7 5.5L27.2 5.2L30.7 5.4L34.2 6L37.4 6.9L40.5 8L43.4 9.3L46.1 10.5L48.8 11.5L51.5 12.5L54.2 13.2L56.9 13.8L59.7 14.2L62.5 14.4L65.3 14.6L68.2 14.8" stroke="#5395f6" stroke-width="1.95" opacity=".92"/><path d="M-4.5 22L-1.7 21.2L1.1 20.2L3.9 18.9L6.7 17.5L9.5 15.9L12.4 14.3L15.5 12.8L18.8 11.6L22.5 10.7L26.5 10.5L30.9 11.2L35 12.6L38.5 14.6L41.6 16.6L44.4 18.6L47 20.3L49.6 21.8L52.1 22.9L54.6 23.6L57.2 24L59.9 24.2L62.6 24.2L65.4 24.2L68.3 24.1" stroke="#8fd0ff" stroke-width="2.35"/><path d="M-4.6 31L-1.9 30.2L0.8 29.1L3.4 27.9L6 26.6L8.5 25.1L11.1 23.7L13.7 22.5L16.5 21.7L19.6 21.5L23.2 22.2L28.1 24L33.2 25.8L37.2 27.5L40.6 29.5L43.6 31.4L46.4 33.2L49.1 34.5L51.8 35.3L54.4 35.6L57.1 35.5L59.8 35.1L62.6 34.6L65.4 34.1L68.3 33.7" stroke="#e4f6ff" stroke-width="2.65"/><path d="M-4.6 40.5L-1.8 39.9L0.9 39.2L3.5 38.3L6.1 37.4L8.7 36.4L11.3 35.5L14 34.9L16.8 34.6L19.9 34.7L23.3 35.4L27 36.5L30.9 38L34.7 39.6L38.3 41.3L41.7 42.9L44.9 44.3L48 45.3L50.9 45.8L53.8 45.8L56.6 45.4L59.5 44.8L62.4 44.1L65.3 43.4L68.2 42.9" stroke="#bde4ff" stroke-width="2.45"/><path d="M-4.4 50.2L-1.5 49.8L1.3 49.4L4.1 49L6.8 48.5L9.6 48L12.4 47.5L15.2 47.2L18.1 47L21.2 47L24.3 47.3L27.6 47.8L30.9 48.6L34.3 49.5L37.6 50.5L40.9 51.5L44.1 52.3L47.2 52.8L50.2 53.1L53.2 53.1L56.2 52.9L59.2 52.6L62.2 52.2L65.1 51.8L68.1 51.5" stroke="#78b8fc" stroke-width="2.1" opacity=".95"/><path d="M-4.2 58.6L-1.3 58.5L1.6 58.3L4.5 58.1L7.4 57.8L10.3 57.6L13.2 57.4L16.1 57.2L19.1 57.1L22.1 57.1L25.2 57.1L28.3 57.3L31.4 57.6L34.5 58L37.7 58.4L40.8 58.8L43.9 59.1L47 59.4L50 59.5L53 59.6L56.1 59.6L59.1 59.5L62 59.4L65 59.2L68 59.2" stroke="#4783e0" stroke-width="1.75" opacity=".88"/></g><rect width="64" height="64" fill="url(#xenSfMorphCore01)"/><g filter="url(#xenSfMorphDrop01)" stroke-linejoin="miter" stroke-miterlimit="6"><path d="M36 29.2L43.2 24.9Q41.5 23.4 39.1 22.7Q44.4 23.5 51.5 21.3Q46.2 26.5 44.4 31.6Q44.9 29.1 44.4 26.9L37.2 31.2ZM35.8 37L40.1 44.2Q41.6 42.5 42.3 40.1Q41.5 45.4 43.7 52.5Q38.5 47.2 33.4 45.4Q35.9 45.9 38.1 45.4L33.8 38.2ZM28 36.8L20.8 41.1Q22.5 42.6 24.9 43.3Q19.6 42.5 12.5 44.7Q17.8 39.5 19.6 34.4Q19.1 36.9 19.6 39.1L26.8 34.8ZM28.2 29L23.9 21.8Q22.4 23.5 21.7 25.9Q22.5 20.6 20.3 13.5Q25.5 18.8 30.6 20.6Q28.1 20.1 25.9 20.6L30.2 27.8Z" fill="url(#xenSfMorphGold01)" stroke="#020714" stroke-width="2.4" paint-order="stroke"/><path d="M51.5 21.3Q44.4 23.5 39.1 22.7Q41.5 23.4 44.2 25.7ZM43.7 52.5Q41.5 45.4 42.3 40.1Q41.6 42.5 39.3 45.2ZM12.5 44.7Q19.6 42.5 24.9 43.3Q22.5 42.6 19.8 40.3ZM20.3 13.5Q22.5 20.6 21.7 25.9Q22.4 23.5 24.7 20.8Z" fill="#fffbe8" opacity=".82"/><path d="M32 27.4L34.9 15.6Q32.1 15.8 29.4 17.1Q34.6 13.4 38.8 5.6Q38.9 14.5 41.8 20.2Q40 17.8 37.6 16.2L34.6 28.1ZM37.6 33L49.4 35.9Q49.2 33.1 47.9 30.4Q51.6 35.6 59.4 39.8Q50.5 39.9 44.8 42.8Q47.2 41 48.8 38.6L36.9 35.6ZM32 38.6L29.1 50.4Q31.9 50.2 34.6 48.9Q29.4 52.6 25.2 60.4Q25.1 51.5 22.2 45.8Q24 48.2 26.4 49.8L29.4 37.9ZM26.4 33L14.6 30.1Q14.8 32.9 16.1 35.6Q12.4 30.4 4.6 26.2Q13.5 26.1 19.2 23.2Q16.8 25 15.2 27.4L27.1 30.4Z" fill="url(#xenSfMorphGold01)" stroke="#020714" stroke-width="2.6" paint-order="stroke"/><path d="M38.8 5.6Q34.6 13.4 29.4 17.1Q32.1 15.8 36.4 15.5ZM59.4 39.8Q51.6 35.6 47.9 30.4Q49.2 33.1 49.5 37.4ZM25.2 60.4Q29.4 52.6 34.6 48.9Q31.9 50.2 27.6 50.5ZM4.6 26.2Q12.4 30.4 16.1 35.6Q14.8 32.9 14.5 28.6Z" fill="#fffce8" opacity=".88"/><path d="M32.5 32.5L32.8 32.6L33.1 32.8L33.4 33.2L33.4 33.7L33.3 34.3L32.9 34.9L32.3 35.3L31.5 35.5L30.7 35.4L29.8 35L29.1 34.3L28.6 33.3L28.4 32.2L28.7 31L29.3 29.9L30.4 29L31.7 28.5L33.2 28.4L34.7 28.8L36.1 29.7L37.1 31.1L37.7 32.8L37.7 34.6L37.1 36.5L35.9 38.1L34.1 39.2" fill="none" stroke="#020714" stroke-width="5.6" stroke-linecap="round" stroke-linejoin="round"/><path d="M32.5 32.5L32.8 32.6L33.1 32.8L33.4 33.2L33.4 33.7L33.3 34.3L32.9 34.9L32.3 35.3L31.5 35.5L30.7 35.4L29.8 35L29.1 34.3L28.6 33.3L28.4 32.2L28.7 31L29.3 29.9L30.4 29L31.7 28.5L33.2 28.4L34.7 28.8L36.1 29.7L37.1 31.1L37.7 32.8L37.7 34.6L37.1 36.5L35.9 38.1L34.1 39.2" fill="none" stroke="#f59e0b" stroke-width="3.6" stroke-linecap="round" stroke-linejoin="round"/><path d="M32.5 32.5L32.8 32.6L33.1 32.8L33.4 33.2L33.4 33.7L33.3 34.3L32.9 34.9L32.3 35.3L31.5 35.5L30.7 35.4L29.8 35L29.1 34.3L28.6 33.3L28.4 32.2L28.7 31L29.3 29.9L30.4 29L31.7 28.5L33.2 28.4L34.7 28.8L36.1 29.7L37.1 31.1L37.7 32.8L37.7 34.6L37.1 36.5L35.9 38.1L34.1 39.2" fill="none" stroke="#fffbe6" stroke-width="2.15" stroke-linecap="round" stroke-linejoin="round"/><circle cx="32.2" cy="32.8" r="1.65" fill="#fffef2"/></g></g><rect x=".75" y=".75" width="62.5" height="62.5" rx="9.5" fill="none" stroke="#60a5fa" stroke-opacity=".42" stroke-width="1.5"/></svg>'
 };
-function __XenForgeSvgIcon(svg, label) {
+function __XenForgeSvgIcon(/** @type {string} */ svg, /** @type {string} */ label) {
   return u.jsx("span", {
     className: "xen-forge-vector-icon",
     style: {
@@ -140,7 +140,7 @@ const PE = (/** @type {Xen.FieldInput} */ e) => {
   },
   tA = { tabIndex: -1, onPointerUp: PE, onMouseUp: (/** @type {Xen.FieldInput} */ e) => e.currentTarget.blur() };
 /* xen-lazy:lab */
-function n_(/** @type {AudioBuffer} */ e, t) {
+function n_(/** @type {AudioBuffer} */ e, /** @type {number} */ t) {
   const { length: n, numberOfChannels: r } = e,
     a = new Float32Array(n);
   if (r <= 0) return a;
@@ -167,7 +167,7 @@ function P4e(/** @type {Float32Array} */ e, /** @type {Float32Array} */ t) {
   }
   return { mid: r, side: a };
 }
-function I4e(e) {
+function I4e(/** @type {number} */ e) {
   const t = new Float32Array(e);
   for (let n = 0; n < e; n++) t[n] = 0.5 * (1 - Math.cos((2 * Math.PI * n) / Math.max(1, e - 1)));
   return t;
@@ -220,7 +220,7 @@ function QU(/** @type {Float32Array} */ e, t = -160) {
   }
   return a;
 }
-async function UU(/** @type {Xen.SourceAsset} */ e, t, n, r) {
+async function UU(/** @type {Xen.SourceAsset} */ e, /** @type {number} */ t, /** @type {number} */ n, r) {
   const a = e.monoSamples,
     o = e.sampleRate,
     i = Math.max(0.05, e.importDurationSec),
@@ -263,7 +263,7 @@ async function UU(/** @type {Xen.SourceAsset} */ e, t, n, r) {
   }
   return (r?.(1), f);
 }
-function KU(/** @type {Xen.SourceAsset} */ e, t) {
+function KU(/** @type {Xen.SourceAsset} */ e, /** @type {number} */ t) {
   const n = new Float32Array(t),
     r = e.sampleRate,
     a = Math.max(0.05, e.importDurationSec),
@@ -369,7 +369,7 @@ async function Cg(/** @type {File} */ file, onProgress) {
     const length = decoded.length;
     if (!channels || !length || !Number.isFinite(length))
       throw new Error("Audio file contains no decodable samples.");
-    let mono, left, right, mid, side;
+    let /** @type {Float32Array} */ mono, /** @type {Float32Array} */ left, /** @type {Float32Array} */ right, /** @type {Float32Array} */ mid, /** @type {Float32Array} */ side;
     if (channels === 2) {
       /* STAB-02: left / right ARE the decoded channels (read-only audio arrays, like every asset channel): no second copy of the
          file next to the decoder's (the import peak was AudioBuffer + 4 copies, now AudioBuffer + mono + side). */
@@ -484,7 +484,7 @@ function L4e(/** @type {CanvasRenderingContext2D} */ e, /** @type {Xen.SourceAss
   }
   e.stroke();
 }
-async function PB(e, t, n, r) {
+async function PB(e, /** @type {Xen.SpectralGrid | ph} */ t, n, r) {
   const a = typeof n == "function" || !n ? { readMode: "legacy" } : n,
     o = typeof n == "function" ? n : r,
     i = a.readMode ?? "legacy";
@@ -527,7 +527,7 @@ async function PB(e, t, n, r) {
     }
   );
 }
-function D4e(e) {
+function D4e(/** @type {boolean} */ e) {
   return e ? "Body active" : "Body inactive";
 }
 const _M = 512,
@@ -583,7 +583,7 @@ function j4e(e) {
     Math.max(1, e.bpm || 108)
   );
 }
-function G4e(e) {
+function G4e(/** @type {import('../../ts/forge/hearing').HearingRequest} */ e) {
   return (
     e.valueSource ??
     (e.selectionOverride || e.synthLabOverride || e.harmonicXploreOverride
@@ -591,10 +591,10 @@ function G4e(e) {
       : "stored-entry")
   );
 }
-function $U(e) {
+function $U(/** @type {string} */ e) {
   return e === "right-override" ? "right-hand device settings" : "saved entry values";
 }
-function H4e(e, t) {
+function H4e(/** @type {string} */ e, t) {
   const n = mo(e);
   return t && UQ(e, t)
     ? t
@@ -718,7 +718,7 @@ function K4e(e) {
       ? "synthetic-root-follow-config-body"
       : "unsupported-body";
 }
-function $4e(e) {
+function $4e(/** @type {string} */ e) {
   switch (e) {
     case "raw-material-body":
       return "raw-oscillator-carrier";
@@ -728,7 +728,7 @@ function $4e(e) {
       return "unsupported-source";
   }
 }
-function X4e(e) {
+function X4e(/** @type {string} */ e) {
   switch (e) {
     case "raw-material-body":
       return "raw-rendered-audio-material";
@@ -738,7 +738,7 @@ function X4e(e) {
       return "unsupported";
   }
 }
-function Y4e(e) {
+function Y4e(/** @type {string} */ e) {
   switch (e) {
     case "raw-material-body":
       return "raw-spectral-buffer";
@@ -963,7 +963,7 @@ function u3e(e) {
     guardrail: a3e(t.id)
   };
 }
-function FB(e) {
+function FB(/** @type {string} */ e) {
   return e === "raw-darkpsy-oscillator"
     ? "pure-dieter-raw-rendered"
     : e === "harmonic-xplore-direct-carrier" || e === "spektral-synthese-body"
@@ -971,17 +971,17 @@ function FB(e) {
       : "synthetic-root-follow";
 }
 const d3e = 3;
-function $l(e, t, n) {
+function $l(/** @type {number} */ e, /** @type {number} */ t, /** @type {number} */ n) {
   return Number.isFinite(e) ? (e < t ? t : e > n ? n : e) : t;
 }
-function YU(e, t) {
+function YU(/** @type {number} */ e, /** @type {number} */ t) {
   return hs($l(e, 0, Math.max(1, t) - 1), Math.max(1, t));
 }
-function m3e(e, t, n = 1) {
+function m3e(/** @type {number} */ e, /** @type {number} */ t, n = 1) {
   const r = YU(e, t) * $l(n, 0.0625, 16);
   return Math.log2($l(r, 16, 2e4));
 }
-function p3e(e, t, n) {
+function p3e(/** @type {number} */ e, /** @type {number} */ t, /** @type {number} */ n) {
   const a = (1 - $l(e, 0, Math.max(1, t) - 1) / Math.max(1, t - 1) - 0.5) * d3e;
   return Math.log2($l(n, 16, 2e4)) + a;
 }
@@ -1002,17 +1002,17 @@ function JU(/** @type {Xen.SpectralGrid} */ e, t = 1) {
 }
 const IE = "harmonic-xplore-direct-carrier-engine-3.2.91.7.6.1-klangfarben-erweiterung",
   h3e = "harmonic-xplore-prime-spine";
-function nn(e, t, n) {
+function nn(/** @type {number} */ e, /** @type {number} */ t, /** @type {number} */ n) {
   return Number.isFinite(e) ? (e < t ? t : e > n ? n : e) : t;
 }
-function Ey(e) {
+function Ey(/** @type {number} */ e) {
   const t = nn(e, 0, 1);
   return t * t * (3 - 2 * t);
 }
-function Qb(e, t) {
+function Qb(/** @type {number} */ e, /** @type {number} */ t) {
   return e <= 0 ? 1 : 1 - Math.exp(-1 / (t * (e / 1e3)));
 }
-function ZU(/** @type {import('../../ts/runtime/harmonicXploreLens').HarmonicXploreOscillatorType} */ e, t) {
+function ZU(/** @type {import('../../ts/runtime/harmonicXploreLens').HarmonicXploreOscillatorType} */ e, /** @type {number} */ t) {
   const n = (((t / (Math.PI * 2)) % 1) + 1) % 1;
   switch (e) {
     case "square":
@@ -1026,7 +1026,7 @@ function ZU(/** @type {import('../../ts/runtime/harmonicXploreLens').HarmonicXpl
       return Math.sin(t);
   }
 }
-function r_(e, t, n = 0) {
+function r_(/** @type {string} */ e, /** @type {number} */ t, n = 0) {
   let r = 2166136261;
   const a = `${e}|${t}|${n}`;
   for (let o = 0; o < a.length; o += 1)
@@ -1081,7 +1081,7 @@ function g3e(e) {
   }
   return e.baseTilt;
 }
-function b3e(e, t, n = 2) {
+function b3e(/** @type {number} */ e, /** @type {number} */ t, n = 2) {
   const r = Math.max(1, Math.round(e)),
     a = Math.max(8e3, Math.round(t || 44100)),
     o = globalThis.OfflineAudioContext || globalThis.webkitOfflineAudioContext;
@@ -1184,13 +1184,13 @@ function y3e(/** @type {Xen.SpectralGrid} */ e) {
     columnSampleCount: d
   };
 }
-function TB(e) {
+function TB(/** @type {import('../../ts/runtime/carrierBodyProfiles').SynthLabState | null} */ e) {
   return Rg(e);
 }
 function LR(e) {
   return TB(e);
 }
-function eK(e, /** @type {import('../../ts/runtime/harmonicXploreLens').HarmonicXploreSelection} */ t) {
+function eK(/** @type {import('../../ts/runtime/carrierBodyProfiles').SynthLabState} */ e, /** @type {import('../../ts/runtime/harmonicXploreLens').HarmonicXploreSelection} */ t) {
   const n = TB(e),
     r = oi(t ?? wR()),
     a = yB(n),
@@ -1204,7 +1204,7 @@ function eK(e, /** @type {import('../../ts/runtime/harmonicXploreLens').Harmonic
     oscillators: nU(o.partials, 32)
   };
 }
-function EE(e, t, n) {
+function EE(/** @type {number} */ e, /** @type {number} */ t, n) {
   return m3e(e, t);
 }
 function S3e(e) {
@@ -1275,7 +1275,7 @@ async function BR(e) {
     T = !!(e.cooperative && e.onProgress),
     _ = Math.max(1024, Math.round(t / 60));
   let G = -_;
-  const j = async (W) => {
+  const j = async (/** @type {number} */ W) => {
     T &&
       ((W - G < _ && W < r - 1) ||
         ((G = W),
@@ -1409,7 +1409,7 @@ async function BR(e) {
                 (ue[_e] = kt),
                 (fe[_e] = Ke));
             }
-        const st = (He, _e = !1) => {
+        const st = (/** @type {number} */ He, _e = !1) => {
             Xe >= V ||
               he[He] ||
               ((Q[Xe] = oe[He]),

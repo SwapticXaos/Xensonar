@@ -1,17 +1,17 @@
 var __XenDrumSessionWorkspace=(()=>{
- let bank={},pending=null,pendingTurns=0,sessionId=null,restorePhase=false,allowLegacyBoot=true;
+ let bank={},pending=null,pendingTurns=0,/** @type {string | null} */ sessionId=null,restorePhase=false,allowLegacyBoot=true;
  const listeners=new Set(),voices=['kick','snare','hatClosed','hatOpen','clap','perc'];
  const clone=x=>x==null?null:JSON.parse(JSON.stringify(x));
  const neutral=()=>({schema:'drum-lane-eq-v1',enabled:false,lowDb:0,midDb:0,highDb:0});
- const effective=(/** @type {import('../ts/live/drumMachine').DrumSelection | null} */ snapshot,edit,lane)=>edit?.laneKitOverrides?.[lane]||snapshot?.laneKitOverrides?.[lane]||snapshot?.exported?.laneKitOverrides?.[lane]||edit?.kit||snapshot?.kit||'dusty_tape';
+ const effective=(/** @type {import('../ts/live/drumMachine').DrumSelection | null} */ snapshot,edit,/** @type {string} */ lane)=>edit?.laneKitOverrides?.[lane]||snapshot?.laneKitOverrides?.[lane]||snapshot?.exported?.laneKitOverrides?.[lane]||edit?.kit||snapshot?.kit||'dusty_tape';
  const currentSource=()=>__mlSharedDrumMachine?.snapshot?__f351DrumSource(__mlSharedDrumMachine.snapshot):'';
  const tell=()=>{if(restorePhase||__f351PreviewActive)return;for(const cb of listeners)try{cb()}catch(e){console.warn('[drum workspace listener]',e)}};
- const remember=(kit,lane,/** @type {import('../ts/runtime/drumEqAndBeatLibrary').DrumLaneEqConfig | undefined} */ eq)=>{
+ const remember=(kit,/** @type {string} */ lane,/** @type {import('../ts/runtime/drumEqAndBeatLibrary').DrumLaneEqConfig | undefined} */ eq)=>{
   if(!kit||!voices.includes(lane))return;
   const value=__f52EQNormalize(eq),row=bank[kit]||(bank[kit]={});
   row[lane]=clone(value);
  };
- const liveEQ=(/** @type {import('../ts/live/drumMachine').DrumEdit | null} */ edit,/** @type {import('../ts/live/drumMachine').DrumSelection} */ snapshot,lane)=>edit?.laneSettings?.[lane]?.eq??snapshot?.exported?.laneSettings?.[lane]?.eq??snapshot?.laneSettings?.[lane]?.eq;
+ const liveEQ=(/** @type {import('../ts/live/drumMachine').DrumEdit | null} */ edit,/** @type {import('../ts/live/drumMachine').DrumSelection} */ snapshot,/** @type {string} */ lane)=>edit?.laneSettings?.[lane]?.eq??snapshot?.exported?.laneSettings?.[lane]?.eq??snapshot?.laneSettings?.[lane]?.eq;
  const capture=()=>{
   const machine=__mlSharedDrumMachine;
   const edit=machine?.liveEdit;
@@ -99,7 +99,7 @@ var __XenDrumSessionWorkspace=(()=>{
     }
    }
   },
-  restore(value,{sessionId:id=/** @type {string | null} */ (null),allowLegacy=false}={}){
+  restore(/** @type {import('../ts/live/drumWorkspace').DrumWorkspace | undefined} */ value,{sessionId:id=/** @type {string | null} */ (null),allowLegacy=false}={}){
    const row=__xenDrumWorkspaceSafe(value),machine=__mlSharedDrumMachine;
    restorePhase=true;
    try{

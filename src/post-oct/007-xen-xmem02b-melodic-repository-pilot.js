@@ -13,7 +13,7 @@ const DB='xensonar-xmem-melodic-repository-pilot-v1';
 const RECORDS='records',CONTROL='control',HEAD='head',VERSION=1;
 const MAX_COUNT=5000,MAX_CHARS=16*1024*1024;
 let localBusy=false;
-function fail(message){throw Error('XMEM-02B: '+message)}
+function fail(/** @type {string} */ message){throw Error('XMEM-02B: '+message)}
 function validateProject(project){
  if(!project||typeof project!=='object'||Array.isArray(project)||
   typeof project.id!=='string'||!project.id.trim()||
@@ -32,7 +32,7 @@ async function digest(data){
  return Array.from(new Uint8Array(sha),b=>b.toString(16).padStart(2,'0')).join('');
 }
 async function snapshotLegacy(){
- let raw;try{raw=localStorage.getItem(LEGACY)}catch(e){fail('Legacy source unreadable: '+e.message)}
+ let /** @type {string | undefined | null} */ raw;try{raw=localStorage.getItem(LEGACY)}catch(e){fail('Legacy source unreadable: '+e.message)}
  if(raw===null)fail('Legacy library missing; migration cannot start');
  let projects;try{projects=JSON.parse(/** @type {string} */ (raw))}catch{fail('Legacy JSON invalid')}
  validateList(projects);
@@ -55,10 +55,10 @@ async function openExisting(){
  if(!dbs.some(item=>item.name===DB))fail('Pilot database missing; run prepare() explicitly');
  return open();
 }
-function transactionalWrite(db,{expectedHead,changes,nextHead,bootstrap=false}){
+function transactionalWrite(/** @type {IDBDatabase} */ db,{expectedHead,changes,nextHead,bootstrap=false}){
  return new Promise((resolve,reject)=>{
   let tx,settled=false;
-  const rejectOnce=e=>{if(!settled){settled=true;reject(e)}};
+  const rejectOnce=(/** @type {Error | DOMException} */ e)=>{if(!settled){settled=true;reject(e)}};
   try{
    tx=db.transaction([RECORDS,CONTROL],'readwrite');
    const headStore=tx.objectStore(CONTROL),rows=tx.objectStore(RECORDS);
@@ -81,8 +81,8 @@ function transactionalWrite(db,{expectedHead,changes,nextHead,bootstrap=false}){
   }catch(e){try{tx?.abort()}catch{}rejectOnce(e)}
  })
 }
-function readRaw(db){return new Promise((resolve,reject)=>{
- let tx,head=null,rows=[],cursorMismatch=false;
+function readRaw(/** @type {IDBDatabase} */ db){return new Promise((resolve,reject)=>{
+ let /** @type {IDBTransaction} */ tx,head=null,rows=[],cursorMismatch=false;
  try{
   tx=db.transaction([RECORDS,CONTROL],'readonly');
   const a=tx.objectStore(CONTROL).get(HEAD),c=tx.objectStore(RECORDS).openCursor();
@@ -115,7 +115,7 @@ async function ledger(rows){
  if(live>MAX_COUNT||totalChars>MAX_CHARS)fail('Repository exceeds pilot limits');
  return {digest:await digest(lines.join('\n')),live,totalChars};
 }
-async function verified(db){
+async function verified(/** @type {IDBDatabase} */ db){
  const {head,rows}=await readRaw(db);
  if(!head)return {present:false,valid:false};
  if(head.id!==HEAD||head.version!==VERSION||!Number.isSafeInteger(head.revision)||head.revision<1||
@@ -126,7 +126,7 @@ async function verified(db){
   fail('Repository head/records inconsistent');
  return {present:true,valid:true,head,rows};
 }
-async function assertLegacyUnchanged(expected){
+async function assertLegacyUnchanged(/** @type {string} */ expected){
  const raw=localStorage.getItem(LEGACY);
  const released=globalThis.__XMEMRelease01?.releasedSourceHash('melodic',LEGACY,raw);
  if(released){if(released!==expected)fail('Release witness differs from IDB');return}

@@ -27,7 +27,7 @@ function __XenForgeNoAudioP32({onImport,disabled=false,controls,controlsPortalTa
   const schedule=()=>{if(!frame)frame=requestAnimationFrame(update)};
   schedule();const timer=setTimeout(schedule,160);
   window.addEventListener('resize',schedule);window.addEventListener('scroll',schedule,true);window.addEventListener('xensonar:forge-layout-swap',schedule);
-  let observer=null;
+  let /** @type {ResizeObserver | null} */ observer=null;
   if(typeof ResizeObserver==='function'){
    observer=new ResizeObserver(schedule);
    if(mirror.current instanceof Element)observer.observe(mirror.current);
@@ -113,7 +113,7 @@ function __XenForgeNoAudioP32({onImport,disabled=false,controls,controlsPortalTa
    }
   };
   const schedule=()=>{if(active&&!raf&&visible&&!document.hidden)raf=requestAnimationFrame(tick);};
-  const tick=now=>{
+  /** @param {number} now */ const tick=now=>{
    raf=0;if(!active||!visible||document.hidden)return;
    if(!reduce&&now-last<1000/30){schedule();return;}
    last=now;if(dirty)measure();

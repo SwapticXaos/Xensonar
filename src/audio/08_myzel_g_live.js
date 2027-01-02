@@ -7,7 +7,7 @@ const MYZEL_G_ORGANS=Object.freeze({resonator:'resonator',formant_filter:'forman
   grain_blur:'grain_blur',drive:'drive',chorus:'chorus',bitcrusher:'bitcrusher'});
 // NODAL-GATE-01: the gate's sound. A sweep asked for before the engine exists waits (briefly) for its creation.
 let myzelGLive=/** @type {import('../ts/live/myzelSound').MyzelEngine | null} */ (null),myzelGGatePending=/** @type {{ hold: number; ramp: number; at: number } | null} */ (null);
-function myzelGGateApply(/** @type {import('../ts/live/myzelSound').MyzelEngine} */ g,hold,ramp){
+function myzelGGateApply(/** @type {import('../ts/live/myzelSound').MyzelEngine} */ g,/** @type {number} */ hold,/** @type {number} */ ramp){
   const /** @type {AudioParam} */ f=g.gateLp.frequency,t=g.ctx.currentTime;
   f.cancelScheduledValues(t);f.setValueAtTime(180,t);if(hold>0)f.setValueAtTime(180,t+hold);
   f.exponentialRampToValueAtTime(g.ctx.sampleRate/2,t+hold+ramp);
@@ -146,7 +146,7 @@ function myzelGCreate(/** @type {BaseAudioContext} */ ctx,/** @type {{ __myzelG?
   });
   return refs;
 }
-function myzelGGesture(/** @type {import('../ts/live/myzelSound').MyzelEngine} */ engine, /** @type {import('../ts/live/myzelSound').FieldSnapshot} */ s, now, dt, couplingEnabled, /** @type {import('../ts/live/myzelSound').SpatialFrame} */ frame, decay=.72) {
+function myzelGGesture(/** @type {import('../ts/live/myzelSound').MyzelEngine} */ engine, /** @type {import('../ts/live/myzelSound').FieldSnapshot} */ s, /** @type {number} */ now, /** @type {number} */ dt, /** @type {boolean | undefined} */ couplingEnabled, /** @type {import('../ts/live/myzelSound').SpatialFrame} */ frame, decay=.72) {
   const c=myzelGClamp, memoryScale=.3+c(decay)*1.2;
   frame=frame||myzelGSpatialFrame(s,220);
   const fallbackType=s.myzelNearestIsCustomResident?null:(s.myzelNearestModuleTypes||[]).find(t=>MYZEL_G_ORGANS[t]);
@@ -187,7 +187,7 @@ function myzelGUpdate(/** @type {BaseAudioContext} */ ctx,/** @type {{ __myzelG?
   const g=refs.__myzelG;if(!g||g.ctx!==ctx||g.disposed)return;
   const now=ctx.currentTime,c=myzelGClamp,dt=c(now-g.lastUpdate,0,.25);g.lastUpdate=now;
   const active=!!(request.enabled&&request.mode==='installation'&&request.audible!==false);
-  const set=(/** @type {AudioParam} */ param,value,seconds=.08)=>param.setTargetAtTime(value,now,seconds);
+  const set=(/** @type {AudioParam} */ param,/** @type {number} */ value,seconds=.08)=>param.setTargetAtTime(value,now,seconds);
   if(!active){
     if(g.active){g.active=false;set(g.output.gain,0,.06);g.history.length=0;g.candidate=null;g.gestureEnergy=0;
       g.ballToneState={};g.lastControls={active:0,rootLevel:0,ballLevel:0,nodeLevel:0,ballToneLevel:0,ballToneHz:0,ballToneGate:0,webLevel:0,stages:[]};g.worklet?.port.postMessage(g.lastControls);}

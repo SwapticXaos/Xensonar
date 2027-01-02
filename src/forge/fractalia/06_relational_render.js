@@ -3,13 +3,13 @@
 async function renderFractaliaRelationalPCM({tracks=[],durationSec,atlas,sampleRate=48000,check=()=>{},onProgress=/** @type {(...progress: any[]) => void} */ (()=>{}),diagnostics=/** @type {Record<string, any>} */ ({})}) {
  if(!Number.isFinite(durationSec)||durationSec<=0||durationSec>600||!Number.isFinite(sampleRate)||sampleRate<8000||sampleRate>192000)throw Error('Invalid Fractalia render bounds');
  const frames=Math.ceil(durationSec*sampleRate);if(frames>24000000)throw Error('Fractalia figure is too long for this sample rate');
- const left=new Float32Array(frames),clamp=(v,a=0,b=1)=>Math.max(a,Math.min(b,Number.isFinite(v)?v:a)),lerp=(a,b,t)=>a+(b-a)*t,wrap=v=>v-Math.floor(v),TAU=2*Math.PI;
- const sample=(table,phase)=>{const pos=wrap(phase)*table.length,i=Math.floor(pos);return lerp(table[i],table[(i+1)%table.length],pos-i)};
- const curve=(array,u,log=false)=>{const pos=clamp(u)*(array.length-1),a=Math.floor(pos),b=Math.min(array.length-1,a+1),t=pos-a;return log?Math.exp(lerp(Math.log(Math.max(1e-8,array[a])),Math.log(Math.max(1e-8,array[b])),t)):lerp(array[a],array[b],t)};
+ const left=new Float32Array(frames),clamp=(/** @type {number} */ v,a=0,b=1)=>Math.max(a,Math.min(b,Number.isFinite(v)?v:a)),lerp=(/** @type {number} */ a,/** @type {number} */ b,/** @type {number} */ t)=>a+(b-a)*t,wrap=(/** @type {number} */ v)=>v-Math.floor(v),TAU=2*Math.PI;
+ const sample=(table,/** @type {number} */ phase)=>{const pos=wrap(phase)*table.length,i=Math.floor(pos);return lerp(table[i],table[(i+1)%table.length],pos-i)};
+ const curve=(array,/** @type {number} */ u,log=false)=>{const pos=clamp(u)*(array.length-1),a=Math.floor(pos),b=Math.min(array.length-1,a+1),t=pos-a;return log?Math.exp(lerp(Math.log(Math.max(1e-8,array[a])),Math.log(Math.max(1e-8,array[b])),t)):lerp(array[a],array[b],t)};
  const p=atlas.recipe.params,positions=atlas.statePositions,levels=atlas.levels;let lastYield=Date.now();
  for(let ti=0;ti<tracks.length;ti++){
   const track=tracks[ti],phases=new Float64Array(atlas.modes.length);
-  const explicit=Number.isFinite(track.startSec)&&Number.isFinite(track.endSec),gainAt=typeof track.gainAt==='function'?t=>clamp(track.gainAt(t)):t=>clamp(track.at(t)?.gain);
+  const explicit=Number.isFinite(track.startSec)&&Number.isFinite(track.endSec),gainAt=typeof track.gainAt==='function'?(/** @type {number} */ t)=>clamp(track.gainAt(t)):t=>clamp(track.at(t)?.gain);
   let phase=0,age=0,lastHz=220,lastGain=0,releaseAge=0,active=false,started=false,stateIndex=0;
   const audible=hz=>{hz=Number.isFinite(hz)&&hz>0?hz:lastHz;const top=Math.min(12000,sampleRate*.43);if(hz<20)hz*=2**Math.ceil(Math.log2(20/Math.max(1e-20,hz)));if(hz>top)hz*=2**Math.floor(Math.log2(top/hz));return clamp(hz,20,top)};
   for(let start=0;start<frames;start+=64){

@@ -5,7 +5,7 @@
  */
  usesFastSprite(tool=this.tool){return FAST_SPRITE_TOOLS.has(tool)}
  clearHwCursor(/** @type {HTMLCanvasElement | null} */ extraCanvas=null){
-  const clearEl=el=>{
+  const clearEl=(/** @type {HTMLCanvasElement} */ el)=>{
    const st=el&&el.style;if(!st)return;
    if(typeof st.removeProperty==='function')st.removeProperty('cursor');
    else st.cursor='';
@@ -13,7 +13,7 @@
   if(this._hwCursorTarget){clearEl(this._hwCursorTarget);this._hwCursorTarget=null;this._hwCursorKey=''}
   if(extraCanvas&&extraCanvas!==this._hwCursorTarget)clearEl(extraCanvas);
  }
- applyHwCursor(canvas,cssVal,key){
+ applyHwCursor(/** @type {HTMLCanvasElement} */ canvas,cssVal,/** @type {string} */ key){
   if(!canvas||!cssVal)return;
   if(this._hwCursorTarget&&this._hwCursorTarget!==canvas)this.clearHwCursor();
   if(this._hwCursorTarget===canvas&&this._hwCursorKey===key)return;
@@ -23,7 +23,7 @@
   this._hwCursorTarget=canvas;
   this._hwCursorKey=key;
  }
- buildHwCursorCss(info,tool){
+ buildHwCursorCss(info,/** @type {string} */ tool){
   if(!info||info.isLens||!this.spriteEl)return '';
   const cssSize=info.pad*2;
   if(!(cssSize>=8&&cssSize<=124))return '';
@@ -136,10 +136,10 @@
   if(el.style.height!==h)el.style.height=h;
   return el;
  }
- traceChaosStar(/** @type {CanvasRenderingContext2D} */ ctx,hx,hy,srx,sry){
-  const starRay=(ang,tip,neck,bR,bW,sw,base,tcR,tcW)=>{
+ traceChaosStar(/** @type {CanvasRenderingContext2D} */ ctx,/** @type {number} */ hx,/** @type {number} */ hy,/** @type {number} */ srx,/** @type {number} */ sry){
+  const starRay=(/** @type {number} */ ang,/** @type {number} */ tip,/** @type {number} */ neck,/** @type {number} */ bR,/** @type {number} */ bW,/** @type {number} */ sw,/** @type {number} */ base,/** @type {number} */ tcR,/** @type {number} */ tcW)=>{
    const c=Math.cos(ang),s=Math.sin(ang),ucR=neck+(tip-neck)*.08,ucW=sw*1.4;
-   const X=(x,y)=>hx+(x*c-y*s)*srx,Y=(x,y)=>hy+(x*s+y*c)*sry;
+   const X=(/** @type {number} */ x,/** @type {number} */ y)=>hx+(x*c-y*s)*srx,Y=(/** @type {number} */ x,/** @type {number} */ y)=>hy+(x*s+y*c)*sry;
    ctx.moveTo(X(base,-sw),Y(base,-sw));ctx.lineTo(X(neck,-sw),Y(neck,-sw));
    ctx.quadraticCurveTo(X(ucR,-ucW),Y(ucR,-ucW),X(bR,-bW),Y(bR,-bW));
    ctx.quadraticCurveTo(X(tcR,-tcW),Y(tcR,-tcW),X(tip,0),Y(tip,0));
@@ -159,7 +159,7 @@
     blits only the tiny star-sized patch from the spectrogram (+ live warp overlay when active)
     and applies W3C canvas blend modes ('difference' + 'luminosity') directly on GPU —
     ZERO getImageData() stalls, ZERO shadowBlur, ZERO stacking-context mix-blend-mode breakage. */
- drawChaosStarLens(/** @type {CanvasRenderingContext2D} */ ctx,hx,hy,srx,sry,cm,lensSrc){
+ drawChaosStarLens(/** @type {CanvasRenderingContext2D} */ ctx,/** @type {number} */ hx,/** @type {number} */ hy,/** @type {number} */ srx,/** @type {number} */ sry,/** @type {string} */ cm,lensSrc){
   const srcCanvas=lensSrc?.canvas,rect=lensSrc?.rect;
   if(!srcCanvas||!rect||!(srcCanvas.width>0&&srcCanvas.height>0&&rect.width>0&&rect.height>0))return false;
   const lw=Math.max(4,Math.ceil(srx*2)),lh=Math.max(4,Math.ceil(sry*2));
@@ -232,7 +232,7 @@
   ctx.restore();
   return true;
  }
- drawChaosStarTo(/** @type {CanvasRenderingContext2D} */ ctx,hx,hy,srx,sry,k,cm,prof,/** @type {Record<string, any> | null} */ lensSrc=null){
+ drawChaosStarTo(/** @type {CanvasRenderingContext2D} */ ctx,/** @type {number} */ hx,/** @type {number} */ hy,/** @type {number} */ srx,/** @type {number} */ sry,/** @type {number} */ k,/** @type {string} */ cm,prof,/** @type {Record<string, any> | null} */ lensSrc=null){
   const [pr,pg,pb]=spectralStopRgb(prof,.72),[hr,hg,hb]=spectralStopRgb(prof,.88);
   const [cr,cg,cb]=compRgb(pr,pg,pb);
   const lw=Math.min(1.15*k,Math.max(.75*k,srx*.045));
@@ -260,7 +260,7 @@
   ctx.stroke();
   ctx.restore();
  }
- renderCursorSprite(tool,k,ky){
+ renderCursorSprite(/** @type {string} */ tool,/** @type {number} */ k,/** @type {number} */ ky){
   const dpr=Math.min(2,Math.max(1,Math.round((root.devicePixelRatio||k||1)*4)/4));
   const sz=Math.max(4,this.size||16);
   const isTip=TIP_TOOLS.has(tool),air=isTip&&this.flow<1;
@@ -295,7 +295,7 @@
   this._spriteInfo=info;
   if(!ctx)return {...info,rebuilt:true};
   ctx.clearRect(0,0,bw,bh);
-  const strokeDual=(lw,col)=>{
+  const strokeDual=(/** @type {number} */ lw,/** @type {string} */ col)=>{
    ctx.strokeStyle='rgba(2,6,23,.46)';ctx.lineWidth=lw+.85*dpr;ctx.stroke();
    ctx.strokeStyle=col;ctx.lineWidth=lw;ctx.stroke();
   };
@@ -313,7 +313,7 @@
    if(this.hardness<.95&&tool!=='spray'){ctx.save();ctx.globalAlpha=.45;ctx.setLineDash([3*dpr,3*dpr]);ctx.beginPath();ctx.ellipse(hx,hy,r*Math.max(.05,this.hardness),ry*Math.max(.05,this.hardness),0,0,TAU);strokeDual(1.1*dpr,'rgba(255,255,255,.88)');ctx.restore()}
   }
   if(tool==='morph'){
-   const a=r*.5,ay=ry*.5,t=4*dpr,inward=m==='pinch',arrow=(x1,y1,x2,y2)=>{ctx.moveTo(x1,y1);ctx.lineTo(x2,y2);const ang=Math.atan2(y2-y1,x2-x1);ctx.lineTo(x2-t*Math.cos(ang-.5),y2-t*Math.sin(ang-.5));ctx.moveTo(x2,y2);ctx.lineTo(x2-t*Math.cos(ang+.5),y2-t*Math.sin(ang+.5))};
+   const a=r*.5,ay=ry*.5,t=4*dpr,inward=m==='pinch',arrow=(/** @type {number} */ x1,/** @type {number} */ y1,/** @type {number} */ x2,/** @type {number} */ y2)=>{ctx.moveTo(x1,y1);ctx.lineTo(x2,y2);const ang=Math.atan2(y2-y1,x2-x1);ctx.lineTo(x2-t*Math.cos(ang-.5),y2-t*Math.sin(ang-.5));ctx.moveTo(x2,y2);ctx.lineTo(x2-t*Math.cos(ang+.5),y2-t*Math.sin(ang+.5))};
    if(m==='push'&&ax==='free'){
     if(cm&&cm!=='off'&&!isLens){
      this.drawChaosStarTo(ctx,hx,hy,srx,sry,dpr,cm,prof);
@@ -353,7 +353,7 @@
   if(this._lensFrame)return;
   this._lensFrame=root.requestAnimationFrame(()=>{this._lensFrame=0;this.compositeChaosStarLens()});
  }
- renderMirrorSprite(tool,k,ky){
+ renderMirrorSprite(/** @type {string} */ tool,/** @type {number} */ k,/** @type {number} */ ky){
   const dpr=Math.min(2,Math.max(1,Math.round((root.devicePixelRatio||k||1)*4)/4));
   const sz=Math.max(4,this.size||16),isTip=TIP_TOOLS.has(tool);
   const key=`${isTip?1:0}|${sz}|${dpr}|${isTip?this.roundness.toFixed(3)+'|'+this.angle:''}`;
@@ -376,7 +376,7 @@
   ctx.save();ctx.globalAlpha=.38;ctx.setLineDash([4*dpr,3*dpr]);ctx.strokeStyle='rgba(255,255,255,.90)';ctx.lineWidth=1.2*dpr;ctx.stroke();ctx.restore();
   return pad;
  }
- updateLaneLockGuide(geo,/** @type {Xen.WaveDocument} */ doc,cx,cy){
+ updateLaneLockGuide(geo,/** @type {Xen.WaveDocument} */ doc,/** @type {number} */ cx,/** @type {number} */ cy){
   if(!this._spaceHeld||this.laneLock==null){this.hideLaneLock();return}
   const /** @type {HTMLElement} */ parent=geo.parent,rect=geo.rect,stereo=doc.channels.length===2,laneH=stereo?rect.height/2:rect.height;
   const ln=stereo?clamp(this.laneLock,0,1):0,topY=ln*laneH,botY=topY+laneH;
@@ -542,15 +542,15 @@
    }
   }
  }
- drawCursor(/** @type {CanvasRenderingContext2D} */ ctx,rect,k,ky,W,H,skipLaneLock=false){
+ drawCursor(/** @type {CanvasRenderingContext2D} */ ctx,rect,/** @type {number} */ k,/** @type {number} */ ky,/** @type {number} */ W,/** @type {number} */ H,skipLaneLock=false){
   const hover=/** @type {import('../ts/wave/spectralPaint').HoverPoint} */ (this.hover),doc=this.ed.doc,hx=(hover.x-rect.left)*k,hy=(hover.y-rect.top)*ky,r=this.size*k,ry=this.size*ky,tool=this.tool,core=P();
   const activeLane=this.stroke?this.stroke.lane:this.laneLock;
   const g=this.geometry(hover.x,hover.y,activeLane,rect),R=core.ROWS;
   const ext=this.toolExtentPx(rect),exW=Math.max(r,ext.rx*k),exH=Math.max(ry,ext.ry*ky);
   if(hx<-exW||hx>W+exW||hy<-exH||hy>H+exH)return;
   ctx.save();ctx.strokeStyle='rgba(255,255,255,.92)';ctx.lineWidth=1.3*k;
-  const laneTop=(g.lane*g.laneH)*ky,lanePixH=g.laneH*ky,yOfU=u=>laneTop+(1-(u-this.fv().lo)/(this.fv().hi-this.fv().lo))*lanePixH;
-  const clipToLane=lane=>{if(!g.stereo)return;ctx.beginPath();ctx.rect(0,(lane*g.laneH)*ky,W,lanePixH);ctx.clip()};
+  const laneTop=(g.lane*g.laneH)*ky,lanePixH=g.laneH*ky,yOfU=(/** @type {number} */ u)=>laneTop+(1-(u-this.fv().lo)/(this.fv().hi-this.fv().lo))*lanePixH;
+  const clipToLane=(/** @type {number} */ lane)=>{if(!g.stereo)return;ctx.beginPath();ctx.rect(0,(lane*g.laneH)*ky,W,lanePixH);ctx.clip()};
   const drawLaneLockGuide=()=>{
    if(skipLaneLock||!this._spaceHeld||this.laneLock==null)return;
    const ln=g.stereo?clamp(this.laneLock,0,1):0,topY=ln*lanePixH,botY=topY+lanePixH;
@@ -608,7 +608,7 @@
     }else{
      const lo=soft*.5,hi=1-lo,seg=18,pt={x:0,y:0};
      let first=true;
-     const push=(u,v)=>{cw.forward(u,v,pt);const px=pt.x*st.width,py=pt.y*st.height;if(first){ctx.moveTo(px,py);first=false}else ctx.lineTo(px,py)};
+     const push=(/** @type {number} */ u,/** @type {number} */ v)=>{cw.forward(u,v,pt);const px=pt.x*st.width,py=pt.y*st.height;if(first){ctx.moveTo(px,py);first=false}else ctx.lineTo(px,py)};
      for(let i=0;i<seg;i++)push(lo+(hi-lo)*i/seg,lo);
      for(let i=0;i<seg;i++)push(hi,lo+(hi-lo)*i/seg);
      for(let i=0;i<seg;i++)push(hi-(hi-lo)*i/seg,hi);
@@ -633,7 +633,7 @@
    if(!this.stroke)off=this.cloneOffset(g,'hover',!!hover.alt);
    ctx.save();clipToLane(g.lane);
    if(this.cloneMode==='clone'&&this.cloneShape==='lasso'){/* CLONE-LASSO-01: the traced shape at the source (dashed) and where it lands (solid) */
-    const X=fr=>(fr-v.start)/span*W,path=(pts,df,du)=>{ctx.beginPath();pts.forEach((q,i)=>{const x=X(q.frame+df),y=yOfU(q.u+du);if(i)ctx.lineTo(x,y);else ctx.moveTo(x,y)});ctx.closePath()};
+    const X=fr=>(fr-v.start)/span*W,path=(pts,/** @type {number} */ df,/** @type {number} */ du)=>{ctx.beginPath();pts.forEach((q,i)=>{const x=X(q.frame+df),y=yOfU(q.u+du);if(i)ctx.lineTo(x,y);else ctx.moveTo(x,y)});ctx.closePath()};
     ctx.font=`600 ${10*k}px system-ui`;ctx.textBaseline='bottom';
     if(this.cloneTrace){ctx.strokeStyle='rgba(249,168,212,.95)';ctx.setLineDash([3*k,2*k]);path(this.cloneTrace.pts,0,0);ctx.stroke();ctx.setLineDash([])}
     else if(this.cloneLasso){const Lz=this.cloneLasso;ctx.save();ctx.strokeStyle='rgba(249,168,212,.95)';ctx.setLineDash([4*k,3*k]);path(Lz.pts,0,0);ctx.stroke();ctx.restore();
@@ -648,8 +648,8 @@
    drawLaneLockGuide();ctx.restore();return}
   if(tool==='partial'){
    const hov=this._partialDragging?null:this._pHover;
-   const fmtHz=hz=>hz>=1000?(hz/1000).toFixed(2)+' kHz':hz.toFixed(1)+' Hz';
-   const drawBadge=(text,bx,by,accent,border)=>{
+   const fmtHz=(/** @type {number} */ hz)=>hz>=1000?(hz/1000).toFixed(2)+' kHz':hz.toFixed(1)+' Hz';
+   const drawBadge=(/** @type {string} */ text,/** @type {number} */ bx,/** @type {number} */ by,/** @type {string} */ accent,/** @type {string} */ border)=>{
     ctx.save();ctx.font=`600 ${10*k}px system-ui`;
     const padX=6*k,padY=3.5*k,tw=ctx.measureText(text).width,bw=tw+padX*2,bh=13*k+padY*2;
     let rx=bx+10*k,ry=by-bh-6*k;
@@ -660,7 +660,7 @@
     ctx.fillStyle=accent;ctx.textBaseline='middle';ctx.fillText(text,rx+padX,ry+bh/2+.5*k);
     ctx.restore();
    };
-   const drawVertArrows=(cx,cy,color)=>{
+   const drawVertArrows=(/** @type {number} */ cx,/** @type {number} */ cy,/** @type {string} */ color)=>{
     const d=9*k,a=3.5*k;
     ctx.save();ctx.strokeStyle=color;ctx.lineWidth=1.5*k;ctx.lineCap='round';ctx.lineJoin='round';
     ctx.beginPath();
@@ -778,7 +778,7 @@
    ctx.lineWidth=1.3*k;ctx.strokeStyle='rgba(255,255,255,.9)';
   }
   if(tool==='morph'){
-   const a=r*.5,ay=ry*.5,t=4*k,m=this.morphMode,inward=m==='pinch',ax=hover.shift?'vert':(this.morphAxis||'free'),arrow=(x1,y1,x2,y2)=>{ctx.moveTo(x1,y1);ctx.lineTo(x2,y2);const ang=Math.atan2(y2-y1,x2-x1);ctx.lineTo(x2-t*Math.cos(ang-.5),y2-t*Math.sin(ang-.5));ctx.moveTo(x2,y2);ctx.lineTo(x2-t*Math.cos(ang+.5),y2-t*Math.sin(ang+.5))};
+   const a=r*.5,ay=ry*.5,t=4*k,m=this.morphMode,inward=m==='pinch',ax=hover.shift?'vert':(this.morphAxis||'free'),arrow=(/** @type {number} */ x1,/** @type {number} */ y1,/** @type {number} */ x2,/** @type {number} */ y2)=>{ctx.moveTo(x1,y1);ctx.lineTo(x2,y2);const ang=Math.atan2(y2-y1,x2-x1);ctx.lineTo(x2-t*Math.cos(ang-.5),y2-t*Math.sin(ang-.5));ctx.moveTo(x2,y2);ctx.lineTo(x2-t*Math.cos(ang+.5),y2-t*Math.sin(ang+.5))};
    if(m==='push'&&ax==='free'){
     const cm=this.morphCursor||'complement';
     if(cm!=='off'){
@@ -841,7 +841,7 @@
   for(const l of s.layers)if(l?.fields)for(const k of Object.keys(l.fields))set.add(k);
   return [...set];
  }
- markCompDirty(/** @type {import('../ts/wave/spectralPaint').PaintSession} */ s,c0,c1){
+ markCompDirty(/** @type {import('../ts/wave/spectralPaint').PaintSession} */ s,/** @type {number} */ c0,/** @type {number} */ c1){
   if(!s)return;
   if(!s.compFields){s.compKey='';s.compStructKey='';s.compDirty=null;return}
   const al=this.activeLayer(s),off=al?(al.offsetCols|0):0,M=s.lay.frames;
@@ -898,7 +898,7 @@
    layers:s.layers.map(l=>({...l,fields:layApi.cloneFields(l.fields)})),
   };
  }
- pushLayerOpUndo(/** @type {import('../ts/wave/spectralPaint').PaintSession} */ s,label,beforeSnap){
+ pushLayerOpUndo(/** @type {import('../ts/wave/spectralPaint').PaintSession} */ s,/** @type {string} */ label,beforeSnap){
   const afterSnap=this.snapshotLayerStack(s);
   if(!beforeSnap||!afterSnap)return;
   const R=P().ROWS,M=s.lay.frames;

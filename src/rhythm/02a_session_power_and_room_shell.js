@@ -24,7 +24,7 @@ function ZG(e = sc()) {
   const t = new Map(e.clips.map((n) => [n.id, n]));
   return e.order.map((n) => t.get(n)).filter((n) => !!n);
 }
-function eH(id) {
+function eH(/** @type {string} */ id) {
   if (!id) return null;
   if (__xenSessionBassClip?.id === id) return __xenSessionBassClip;
   if (id === __f351BassScratchId) return __f351BassDraft?.clip || null;
@@ -47,7 +47,7 @@ function Pce(e, t) {
     ) ?? r
   );
 }
-function Ice(e, params) {
+function Ice(e, /** @type {Xen.BassTimbre} */ params) {
   const t = sc(),
     n = Pr({
       ...e,
@@ -62,7 +62,7 @@ function Ice(e, params) {
     order: t.order.includes(n.id) ? t.order : [...t.order, n.id]
   });
 }
-function Ece(e, t) {
+function Ece(/** @type {string} */ e, /** @type {string} */ t) {
   const n = sc(),
     r = t.trim();
   return !e || !r
@@ -816,7 +816,7 @@ function __XenPowerRecContour() {
         c1y = top;
       const c2x = joinX - tangentX * finalHandle,
         c2y = joinY - tangentY * finalHandle;
-      const fmt = (n) => Number(n.toFixed(2));
+      const fmt = (/** @type {number} */ n) => Number(n.toFixed(2));
       const gap = outX - recRight;
       const closeRight =
         gap > 10
@@ -844,7 +844,7 @@ function __XenPowerRecContour() {
       if (echoes.length === 3) {
         const y1 = top,
           y2 = bottom;
-        const xAt = (y) => left + 5 + (prowX - left - 5) * ((y - top) / Math.max(1, bottom - top));
+        const xAt = (/** @type {number} */ y) => left + 5 + (prowX - left - 5) * ((y - top) / Math.max(1, bottom - top));
         echoes.forEach((line, i) =>
           line.setAttribute(
             "d",
@@ -877,7 +877,7 @@ function __XenPowerRecContour() {
     const power = dock.querySelector(".xen-qc-wrap");
     if (observer && power instanceof Element) observer.observe(power);
     // Observe the currently mounted transport after each visibility switch.
-    let observedRec = null;
+    let /** @type {HTMLElement | null} */ observedRec = null;
     const syncRecObserver = () => {
       const current = dock.querySelector("[data-xen-loop-rec]");
       if (current === observedRec) return;
@@ -1297,7 +1297,7 @@ function qce(e, t = {}) {
       meta: { queueLength: e.waveCollisionQueueRef?.current?.length ?? null, ...t }
     }));
 }
-function Qce(e, t, n = {}) {
+function Qce(e, /** @type {number} */ t, n = {}) {
   MI ||
     ((MI = !0),
     Ya({
@@ -1431,7 +1431,7 @@ function Jce(e) {
     enabled: e.waveSoundEnabled,
     volume: e.waveSoundVolume
   };
-  const changeWave = (field, setter, value) => {
+  const changeWave = (/** @type {string} */ field, setter, value) => {
     wave[field] = value;
     setter(value);
     __XenMetaSessions.scheduleWorkingCopy();

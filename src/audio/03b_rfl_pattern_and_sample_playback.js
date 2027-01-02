@@ -9,7 +9,7 @@ function Kye(e) {
     e.synthPattern?.repetitionModel === "frequency-ratio"
   );
 }
-function fM(e) {
+function fM(/** @type {string} */ e) {
   switch (e) {
     case "body":
       return 0;
@@ -39,7 +39,7 @@ function $ye(/** @type {import('../ts/live/rootFollowLoop').NoteTraffic | null} 
     minReleaseSec: l
   };
 }
-function Xye(e) {
+function Xye(/** @type {string} */ e) {
   return e === "tritave" ? 3 : 2;
 }
 function Yye(/** @type {import('../ts/live/rootFollowLoop').PlannedNote[]} */ e) {
@@ -220,7 +220,7 @@ function nSe(/** @type {{ ctx: AudioContext; [own: string]: any }} */ e) {
 
 /* LIVE-TEMPO-01: the RFL synth pattern plans notes in its own constant-tempo time; during/after a Live Room tempo ramp the window is
    handed over in follower time and the notes come back in audio time (start, end, length follow the gliding beat). No ramp: unchanged. */
-function __xenLiveTempoWarpEvents(/** @type {{ events: import('../ts/live/rootFollowLoop').PlannedNote[]; [own: string]: any }} */ F, anchor, bpm) {
+function __xenLiveTempoWarpEvents(/** @type {{ events: import('../ts/live/rootFollowLoop').PlannedNote[]; [own: string]: any }} */ F, /** @type {number} */ anchor, bpm) {
   const L = __XenLiveTempo;
   if (!L.mappedFor(bpm)) return F;
   for (const ev of F.events) {
@@ -580,8 +580,8 @@ function useRootFollowLoop({
     const rootHold = { value: null, lastAcceptedTimeSec: null };
     /** @type {{ transportAnchor: any, nextSliceStart: any }} set by phaseRfl before the first window */
     const timeline = { transportAnchor: null, nextSliceStart: null };
-    let sessionAnchorHz = null,
-      materialSmoothedRootHz = null,
+    let /** @type {number | null} */ sessionAnchorHz = null,
+      /** @type {number | null} */ materialSmoothedRootHz = null,
       started = false,
       samplesReady = null,
       residentPrepared = false;
@@ -603,7 +603,7 @@ function useRootFollowLoop({
         message: error instanceof Error ? error.message : String(error)
       });
     };
-    const lookAgain = (delayMs) => {
+    const lookAgain = (/** @type {number} */ delayMs) => {
       refs.timerRef.current = window.setTimeout(() => tick().catch(fail), delayMs);
     };
     const loadSource = async () => {
@@ -763,7 +763,7 @@ function pSe({ getCursorY: e, freqFromY: t, minHz: n = 27.5, maxHz: r = 3520 }) 
 function hSe() {
   const e = P.useRef({ inside: !1 }),
     [t, n] = P.useState(!1),
-    r = P.useCallback((a) => {
+    r = P.useCallback((/** @type {boolean} */ a) => {
       e.current.inside !== a &&
         ((e.current.inside = a),
         __XenRFLPitchReentryProbe.event("rfl-playfield-gate", { inside: a }),
@@ -894,11 +894,11 @@ function MSe(e) {
         '[data-wheel-allow-scroll="true"], [data-xensonar-scroll-island], [data-spectralforge-scroll-root="true"], .overflow-y-auto, .overflow-auto, .overflow-y-scroll, .overflow-scroll'
       );
 }
-function RSe(e) {
+function RSe(/** @type {string} */ e) {
   const t = e.toLowerCase();
   return kT.includes(t) || t === "#" || t === "'" || t === "ö" || t === "ä" || t === "ü";
 }
-function CSe(/** @type {Xen.KeyInput} */ e, t) {
+function CSe(/** @type {Xen.KeyInput} */ e, /** @type {boolean} */ t) {
   return (
     e.code === "Space" ||
     e.code === "Backspace" ||
@@ -916,10 +916,10 @@ function ng(e) {
 function kSe(e) {
   return wW(e) === "material-loop-manager";
 }
-function PSe(e) {
+function PSe(/** @type {EventTarget | null} */ e) {
   return MSe(e);
 }
-function ISe(/** @type {Xen.KeyInput} */ e, t) {
+function ISe(/** @type {Xen.KeyInput} */ e, /** @type {boolean} */ t) {
   return CSe(e, t);
 }
 const ESe = [
@@ -1032,7 +1032,7 @@ const jSe = [
     { value: "stotter", label: "Stutter Sub" },
     { value: "arpeggio", label: "Arpeggio-Rise" }
   ];
-function WSe(e, t) {
+function WSe(e, /** @type {number[]} */ t) {
   const n = Zd(e);
   return [...new Set(t.map((r) => ((r % n) + n) % n))].sort((r, a) => r - a);
 }
@@ -1066,11 +1066,11 @@ const QSe = 48,
         .join(",");
     return `${e.gridTuning}|${e.gridBase.toFixed(6)}|m:${t}|o:${n}`;
   },
-  KSe = (e) => {
+  KSe = (/** @type {string} */ e) => {
     const t = Ep.get(e);
     return t ? (Ep.delete(e), Ep.set(e, t), t) : null;
   },
-  Q2 = (e, t) => {
+  Q2 = (/** @type {string} */ e, t) => {
     if ((Ep.set(e, t), Ep.size > QSe)) {
       const n = Ep.keys().next().value;
       n && Ep.delete(n);
@@ -1146,13 +1146,13 @@ function $Se(/** @type {Pick<Xen.LiveParams, 'gridTuning' | 'gridBase' | 'manual
   }
   return Q2(t, b);
 }
-const My = (e) => {
+const My = (/** @type {number} */ e) => {
     const t = Math.max(0, Math.floor(e / 1e3)),
       n = Math.floor(t / 60),
       r = t % 60;
     return `${n}:${r.toString().padStart(2, "0")}`;
   },
-  J3 = (e, t) => {
+  J3 = (/** @type {number} */ e, /** @type {string | undefined} */ t) => {
     const n = clampNum(e, 0, 1);
     return t === "abrupt"
       ? 1
@@ -1185,7 +1185,7 @@ function YSe(e) {
 function JSe(e = Date.now(), t = Math.random().toString(36).slice(2, 7)) {
   return `logo-pulse-${e}-${t}`;
 }
-function ZSe(e, t = Date.now(), n = Math.random().toString(36).slice(2, 7)) {
+function ZSe(/** @type {string} */ e, t = Date.now(), n = Math.random().toString(36).slice(2, 7)) {
   return `side-pulse-${e}-${t}-${n}`;
 }
 /** @param {number} e start of the recording @param {number} t number of marks so far @returns {import('../ts/runtime/recorderState').RecordingMarker} */
@@ -1265,7 +1265,7 @@ const ave = (/** @type {AudioBuffer} */ e, t = 1400) => {
     }
     return i;
   },
-  ove = (/** @type {AudioBuffer} */ e, t, n) => {
+  ove = (/** @type {AudioBuffer} */ e, /** @type {number} */ t, /** @type {number} */ n) => {
     const r = Math.round(e.duration * 1e3),
       a = clampNum(Math.floor((t / 1e3) * e.sampleRate), 0, e.length),
       o = clampNum(Math.ceil((n / 1e3) * e.sampleRate), 0, e.length),
@@ -1495,7 +1495,7 @@ async function fve(/** @type {Xen.Props<'setRecordingState' | 'lastRecordingSour
   x.current = pendingCapture;
   /** @type {any} */
   let captureCandidate = null;
-  let capturedBpm = null;
+  let /** @type {number | null} */ capturedBpm = null;
   try {
     const live = Number(__XenMainRoomSessionBridge.liveClock().bpm);
     if (Number.isFinite(live) && live > 0) capturedBpm = live;
@@ -1521,7 +1521,7 @@ async function fve(/** @type {Xen.Props<'setRecordingState' | 'lastRecordingSour
     });
     let /** @type {any} */ F,
       E = "audio/wav",
-      longSink = null;
+      /** @type {import('../ts/runtime/longRecording').LongTakeWriter | null} */ longSink = null;
     const createDiskSink = async (/** @type {number} */ sampleRate) => {
       const sink = await __xenLongMasterPCM.create(sampleRate);
       sink.metadata = () => ({
@@ -1678,7 +1678,7 @@ function U2(e, t, n) {
 function gve(e) {
   return Math.abs(e.endMs - e.startMs);
 }
-function bve(e, t, n) {
+function bve(/** @type {number} */ e, /** @type {number} */ t, n) {
   return n(Math.round(e * t), 0, t);
 }
 /** Length of the take in ms. @param {AudioBuffer | null | undefined} e @param {number} t if it is not in memory */

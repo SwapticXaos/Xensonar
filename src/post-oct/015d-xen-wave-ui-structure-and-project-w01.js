@@ -122,7 +122,7 @@
 
   /* Zone 3: 3 Context-Aware Macro Sliders (always <= 3 visible!) */
   const macroZone=$('div',{class:'xwe-str-zone xwe-str-macros'});
-  const makeMacro=(key,label,tip)=>{
+  const makeMacro=(/** @type {string | number} */ key,/** @type {string | number} */ label,/** @type {string | number} */ tip)=>{
    const wrap=$('label',{class:'xwe-str-macro',title:tip,'data-xwe-str-macro':key});
    const lbl=$('span',{class:'xwe-str-macro-lbl'},label);
    const input=$('input',{type:'range',min:0,max:100,value:80,'aria-label':label});
@@ -185,7 +185,7 @@
   /* Interactive pointer handling on the Full-Width Structure Map */
   const MODE_CYCLE=['','groove','mosaic','contour','fracture'];
   const DEPTH_STOPS=[0,10,20,25,30,40,50,60,70,75,80,90,100];
-  const snapDepth=pct=>{
+  const snapDepth=(/** @type {number} */ pct)=>{
    let best=DEPTH_STOPS[0],dist=Infinity;
    for(const v of DEPTH_STOPS){const d=Math.abs(v-pct);if(d<dist){dist=d;best=v}}
    return best;
@@ -203,7 +203,7 @@
    const bodyY=clamp(1-(y-24)/Math.max(1,rect.height-24),0,1);
    return {barIdx,inHeader,bodyY,bars};
   };
-  const setBarDepth=(barIdx,bodyY)=>{
+  const setBarDepth=(/** @type {number} */ barIdx,/** @type {number} */ bodyY)=>{
    const ui=this.structureUI;if(!ui||ui.route.value!=='hybrid')return;
    const field=ui.depths[barIdx];if(!field)return;
    const pct=snapDepth(Math.round(bodyY*100));
@@ -263,7 +263,7 @@
    fineBtn.setAttribute('aria-pressed',String(open));
   });
   const fineRow1=$('div',{class:'xwe-str-fine-row'});
-  const fineField=(lbl,el)=>{const w=$('label',{class:'xwe-str-fine-field'});w.append($('span',{class:'xwe-paint-label'},lbl),el);return w};
+  const fineField=(/** @type {string} */ lbl,/** @type {HTMLSelectElement | HTMLInputElement} */ el)=>{const w=$('label',{class:'xwe-str-fine-field'});w.append($('span',{class:'xwe-paint-label'},lbl),el);return w};
   const fPreset=$('select',{class:'xwe-paint-select','aria-label':'Fine preset'});
   const fBars=$('select',{class:'xwe-paint-select','aria-label':'Fine bars'});
   for(const [value,title] of this.structureBarChoices())fBars.append($('option',{value},title));
@@ -309,7 +309,7 @@
   fineDrawer.append(fineRow1,fineRow2);
 
   /* Bind Fine drawer controls -> canonical structureUI */
-  const bindVal=(el,getTarget,ev='input')=>{
+  const bindVal=(/** @type {HTMLSelectElement | HTMLInputElement} */ el,getTarget,ev='input')=>{
    el.addEventListener(ev,()=>{
     const t=getTarget();if(!t)return;
     t.value=el.value;
@@ -485,7 +485,7 @@
   };
   return rootEl;
  }
- drawStructureSparkline(profileData,ready){
+ drawStructureSparkline(profileData,/** @type {boolean} */ ready){
   const r=this.structureRibbonUI;if(!r?.spark)return;
   const cv=r.spark,ctx=/** @type {CanvasRenderingContext2D} */ (cv.getContext('2d')),W=cv.width,H=cv.height;
   ctx.clearRect(0,0,W,H);
@@ -907,7 +907,7 @@
   const route=$('select',{'aria-label':'Processing path'});
   for(const [value,name] of [['arrange','Arrange · native slices'],['spectral','Spectral · continuous'],['hybrid','Hybrid · arrange → spectral']])route.append($('option',{value},name));
   const sequence=$('div',{class:'xwe-sequence'});
-  const select=(title,choices,value)=>{
+  const select=(/** @type {string} */ title,choices,/** @type {string} */ value)=>{
    const field=$('select',{'aria-label':title});
    for(const [key,name] of choices)field.append($('option',{value:key},name));
    field.value=value;sequence.append(field);return field;
@@ -921,7 +921,7 @@
   const arrange=$('details',{class:'xwe-structure-bars'});
   arrange.append($('summary',{},'Arrange individual bars'));
   const overrides=[],barRows=[],depths=[];
-  const ensureBars=count=>{for(let i=overrides.length+1;i<=count;i++){
+  const ensureBars=(/** @type {number} */ count)=>{for(let i=overrides.length+1;i<=count;i++){
    const row=$('label',{},'Bar '+i),field=$('select',{'aria-label':'Bar '+i+' mode'});
    field.append($('option',{value:''},'Follow main mode'));
    for(const [value,name] of choices)field.append($('option',{value},name.split(' · ')[0]));
@@ -1013,7 +1013,7 @@
    syncDesc();
   });
 
-  const run=action=>this.runStructureTransfer(action);
+  const run=(/** @type {string} */ action)=>this.runStructureTransfer(action);
   const actions=$('div',{class:'xwe-edit-grid'});
   const preview=button('Preview',()=>run('play'),{'data-xwe-structure-preview':'true'});
   const diff=button('Difference',()=>run('diff'),{'data-xwe-structure-diff':'true',title:'Listen to the transformed audio minus the untouched selection'});
@@ -1100,10 +1100,10 @@
    'Structure worker failed.'
   );
  }
- async runStructureTransfer(action){
+ async runStructureTransfer(/** @type {string} */ action){
   const ui=this.structureUI;if(!ui||!this.doc)return;
   const r=this.structureRibbonUI;
-  const show=text=>{ui.info.textContent=text;if(r?.stageReadout)r.stageReadout.textContent=text;this.setStatus(text)};
+  const show=(/** @type {string} */ text)=>{ui.info.textContent=text;if(r?.stageReadout)r.stageReadout.textContent=text;this.setStatus(text)};
   if(this.structureJob||(this.structureNode&&this.structureMode===action&&action!=='apply')){
    this.stopStructureTransfer();show('Stopped.');return;
   }
@@ -1234,7 +1234,7 @@
   finally{if(this.structureJob===controller){ui.apply.disabled=false;if(r)r.applyBtn.disabled=false;this.structureJob=null;if(!this.structureNode){ui.preview.textContent='Preview';if(r)r.previewBtn.textContent='▶ Preview'}}}
  }
  /* WAVE-REPAIR-01: the noise fingerprint for Noise Reduction, from the selected pure-noise moment (main thread, same STFT as the worker) */
- learnNoiseProfile(node){try{if(!this.doc)return;const api=root.__XenWaveRepairDSP;if(!api?.noiseProfile)throw Error('Restoration engine is not loaded.');
+ learnNoiseProfile(/** @type {import('../ts/wave/editorAndPaint').WaveEffectNode=} */ node){try{if(!this.doc)return;const api=root.__XenWaveRepairDSP;if(!api?.noiseProfile)throw Error('Restoration engine is not loaded.');
   const r=this.range();if(r.end<=r.start)throw Error('Select a moment that is only noise first (at least 50 ms).');
   const profile=api.noiseProfile(this.doc.channels,this.doc.sampleRate,r);this.noiseProfile=profile;
   const targets=node?[node]:this.nodes.filter(n=>n.type==='denoise');for(const n of targets){n.noiseProfile=profile;n.params.profile=1}
@@ -1243,7 +1243,7 @@
   if(this.noiseNotice)this.noiseNotice.textContent=text;this.setStatus(text);this.drawParameters?.();return profile}catch(error){this.setStatus(error.message||String(error));if(this.noiseNotice)this.noiseNotice.textContent=error.message||String(error)}}
  measureRange(){const r=this.range();return r.end>r.start?{range:r,whole:r.start===0&&r.end===this.doc.frames}:{range:{start:0,end:this.doc.frames},whole:true}}
  analyze(){const {range,whole}=this.measureRange(),rows=[];for(const [index,samples] of this.doc.channels.entries()){let peak=0,sum=0,dc=0,clips=0;for(let f=range.start;f<range.end;f++){const v=samples[f];peak=Math.max(peak,Math.abs(v));sum+=v*v;dc+=v;if(Math.abs(v)>1)clips++}const count=Math.max(1,range.end-range.start);rows.push(`${this.doc.channels.length>1?index?'R':'L':'Mono'}  Peak ${peak?fmt(20*Math.log10(peak),2):'−∞'} dBFS · RMS ${sum?fmt(10*Math.log10(sum/count),2):'−∞'} dBFS\nDC ${fmt(dc/count,6)} · >0 dBFS ${clips} Frames`)}
-  const m=core().loudness(this.doc.channels,this.doc.sampleRate,range),db=(v,unit)=>Number.isFinite(v)?fmt(v,1)+' '+unit:'−∞ '+unit;
+  const m=core().loudness(this.doc.channels,this.doc.sampleRate,range),db=(/** @type {number} */ v,/** @type {string} */ unit)=>Number.isFinite(v)?fmt(v,1)+' '+unit:'−∞ '+unit;
   const programme=`Loudness ${db(m.integrated,'LUFS')} integrated${m.gated?'':' (shorter than 0.4 s: ungated)'}`+(m.shortTermMax!==null?` · range ${fmt(m.range,1)} LU · max short-term ${db(m.shortTermMax,'LUFS')}`:` · max momentary ${db(m.momentaryMax,'LUFS')}`)+`\nTrue peak ${db(m.truePeakDb,'dBTP')}`+(Number.isFinite(m.truePeakDb)&&Number.isFinite(m.integrated)?` · peak to loudness ${fmt(m.truePeakDb-m.integrated,1)} dB`:'')+(m.correlation!==null?` · L/R correlation ${m.correlation>=0?'+':''}${fmt(m.correlation,2)}`:'')+(m.truePeakDb>0?'\nTrue peak is above 0 dBTP: it will clip in PCM16 / PCM24 and after lossy encoding.':'');
   let repairText='';try{const d=root.__XenWaveRepairDSP?.diagnose?.(this.doc.channels,this.doc.sampleRate,range);if(d){const tips=[];
    if(d.clipRuns)tips.push(`${d.clipRuns} clipped peak(s) (flat tops) → De-Clip`);if(d.clicks)tips.push(`${d.clicks} click(s) / pop(s) → De-Click`);if(d.hum)tips.push(`hum at ${fmt(d.hum.hz,2)} Hz (+${fmt(d.hum.strengthDb,0)} dB over its surroundings) → De-Hum`);
@@ -1256,12 +1256,12 @@
   if(!this.doc?.frames||!this.tonalButton)return;
   if(this.tonalAbort){this.tonalAbort.abort();return}
   const wa=root.__XenLazyLoader.loadChunk('wave-analysis');
-  const doc=this.doc,sr=doc.sampleRate,{range,whole}=this.measureRange(),a=range.start,b=Math.min(range.end,a+Math.round(wa.MAX_SEC*sr)),out=/** @type {HTMLElement} */ (this.tonalElement),show=text=>{out.classList.remove('xwe-hidden');out.textContent=text};
+  const doc=this.doc,sr=doc.sampleRate,{range,whole}=this.measureRange(),a=range.start,b=Math.min(range.end,a+Math.round(wa.MAX_SEC*sr)),out=/** @type {HTMLElement} */ (this.tonalElement),show=(/** @type {string} */ text)=>{out.classList.remove('xwe-hidden');out.textContent=text};
   if(b-a<4*sr){show('Select at least 4 seconds for the analysis, or place the caret to analyse the whole file.');this.setStatus('Analysis: select at least 4 seconds.');return}
   const picked=this.channel==='all'||doc.channels.length<2?doc.channels:[doc.channels[this.channel==='R'?1:0]],mono=new Float32Array(b-a);
   for(const channel of picked)for(let i=0;i<mono.length;i++)mono[i]+=channel[a+i]/picked.length;
   const abort=new AbortController(),button=this.tonalButton,name=/** @type {HTMLElement} */ (button.querySelector('.xwe-chromatic-label')),label=name.textContent;/** @type {AbortController | null} */ this.tonalAbort=abort;
-  const set=(fraction)=>{name.textContent='Cancel · '+Math.round(fraction*100)+' %';show('Analysing tempo, tuning and scale in the background … '+Math.round(fraction*100)+' %')};set(0);
+  const set=(/** @type {number} */ fraction)=>{name.textContent='Cancel · '+Math.round(fraction*100)+' %';show('Analysing tempo, tuning and scale in the background … '+Math.round(fraction*100)+' %')};set(0);
   try{
     const result=await wa.run(mono,sr,{signal:abort.signal,onProgress:set});
     if(this.doc?.revision!==doc.revision){show('The audio was edited during the analysis. Press the button again.');return}
@@ -1361,7 +1361,7 @@
    }
 }
 /* PLAYHEAD-CLOCK: the running time above a playhead, e.g. 2:33.4; one formatter for the editor's own playhead and the Forge loop playhead (m:ss.t) */
-function clockLabel(sec){const t=Math.max(0,Number(sec)||0),m=Math.floor(t/60),s=t-m*60,x=s.toFixed(1);return (x==='60.0'?(m+1)+':00.0':m+':'+(s<10?'0':'')+x)}
+function clockLabel(/** @type {number} */ sec){const t=Math.max(0,Number(sec)||0),m=Math.floor(t/60),s=t-m*60,x=s.toFixed(1);return (x==='60.0'?(m+1)+':00.0':m+':'+(s<10?'0':'')+x)}
 root.__XenWaveUIW01=Object.freeze({attach,setAwake(on){forgeAwake=!!on;spectralApi()?.setPaused?.(!forgeAwake);for(const e of liveEditors)e.setAwake(forgeAwake)},stopAllAudio(){for(const e of liveEditors){try{e.stopAudio()}catch{}try{e.paint?.loupeStop?.()}catch{}}},/* STAB-02: an edit is being computed in slices (autosaves wait for it: no full-size save copy next to the edit's own) */anyEditing(){for(const e of liveEditors)if(e.editBusy)return true;return false},anyPlaying(){for(const e of liveEditors)if(e.audioNode)return true;return false},peaks,drawStereo,clockLabel,parseInterval,enabled(canvas){const e=instances.get(canvas);return !!(e?.enabled&&e?.overlay)},anyOpen(){for(const e of liveEditors)if(e.overlay)return true;return false},open(canvas){instances.get(canvas)?.open()},getEditor(canvas){return instances.get(canvas)},drawEditSelection(ctx,canvas,view,width,height){instances.get(canvas)?.drawEditOverlay(ctx,view,width,height)},viewMode(){return viewPrefs.mode},spectralProfile(){return viewPrefs.spectral},editorOpenPref(){return !!viewPrefs.editorOpen},version:'W15-mixpaste-perchannel-percent'});
 })(/** @type {Window & typeof globalThis} */ (globalThis));
 globalThis.__XenWaveUIW01;

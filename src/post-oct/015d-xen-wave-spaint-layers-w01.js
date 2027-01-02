@@ -35,10 +35,10 @@ const DEFAULT_FIELD_DEFAULTS=Object.freeze({
  lv:0,pin:0,add:0,grain:0.5,blur:0,gate:0,smear:0,dodge:0,phase:0,width:0,freeze:0,
 });
 
-const clamp=(x,a,b)=>x<a?a:x>b?b:x;
-const fieldDef=(defs,name)=>defs&&Object.prototype.hasOwnProperty.call(defs,name)?defs[name]:(DEFAULT_FIELD_DEFAULTS[name]||0);
+/** @param {number} x @param {number} a @param {number} b */ const clamp=(x,a,b)=>x<a?a:x>b?b:x;
+const fieldDef=(defs,/** @type {string} */ name)=>defs&&Object.prototype.hasOwnProperty.call(defs,name)?defs[name]:(DEFAULT_FIELD_DEFAULTS[name]||0);
 
-function paletteEntry(index){
+function paletteEntry(/** @type {number} */ index){
  const i=((index|0)%LAYER_PALETTE.length+LAYER_PALETTE.length)%LAYER_PALETTE.length;
  return LAYER_PALETTE[i];
 }
@@ -121,7 +121,7 @@ function duplicateLayer(layer,opts={}){
  };
 }
 
-function isFieldNonDefault(arr,def){
+function isFieldNonDefault(arr,/** @type {number} */ def){
  if(!arr)return false;
  for(let c=0;c<arr.length;c++){
   const f=arr[c];
@@ -143,7 +143,7 @@ function summarizeLayer(layer,defs=DEFAULT_FIELD_DEFAULTS){
  const kinds=[];
  let cells=0;
  const F=layer.fields;
- const scanCount=(name,pred)=>{
+ const scanCount=(/** @type {string} */ name,pred)=>{
   const arr=F[name];if(!arr)return 0;
   let cnt=0;
   for(let c=0;c<arr.length;c++){const f=arr[c];for(let i=0;i<f.length;i++)if(pred(f[i]))cnt++}
@@ -198,7 +198,7 @@ function layersSignature(layers){
  return layers.map(l=>`${l.id}:${l.visible?1:0}:${l.solo?1:0}:${Math.round(l.opacity*1000)}:${l.blendMode}:${l.offsetCols|0}:${l.offsetRows|0}:${l.rev|0}`).join(';');
 }
 
-function isUnipolarMask(name){
+function isUnipolarMask(/** @type {string} */ name){
  return UNIPOLAR_MASKS.has(name)||name.startsWith('fx:')||name.startsWith('dn:');
 }
 
@@ -219,7 +219,7 @@ function compositeLayers(layers,frames,C,defs=DEFAULT_FIELD_DEFAULTS,opts={}){
  }
 
  const out=createEmptyFields(frames,C,rows);
- const ensureOut=name=>{
+ const ensureOut=(/** @type {string} */ name)=>{
   if(!out[name]){
    const d=fieldDef(defs,name);
    out[name]=Array.from({length:C},()=>{const f=new Float32Array(n);if(d)f.fill(d);return f});
@@ -228,7 +228,7 @@ function compositeLayers(layers,frames,C,defs=DEFAULT_FIELD_DEFAULTS,opts={}){
  };
 
  // Track weighted grain accumulation across layers that paint energy (`add`).
- let grainNum=null,/** @type {Float32Array[] | null} */ grainDen=null;
+ let /** @type {Float32Array[] | null} */ grainNum=null,/** @type {Float32Array[] | null} */ grainDen=null;
  // Track next free output Space-Lift slot (0..3) so multiple layers using Space-Lift don't collide.
  let nextLiftSlot=0;
  const liftPlan=[];
@@ -345,7 +345,7 @@ function compositeLayers(layers,frames,C,defs=DEFAULT_FIELD_DEFAULTS,opts={}){
   for(let si=0;si<LIFT_SLOTS.length;si++){
    const [lxN,lyN,lgN]=LIFT_SLOTS[si];
    if(!F[lgN]||!isFieldNonDefault(F[lgN],0))continue;
-   let slotIdx;
+   let /** @type {number} */ slotIdx;
    if(nextLiftSlot<LIFT_SLOTS.length){
     slotIdx=nextLiftSlot++;
    }else{
@@ -532,7 +532,7 @@ function compositeLayersColumns(layers,frames,C,defs=DEFAULT_FIELD_DEFAULTS,opts
   const def=fieldDef(defs,name);
   for(let ch=0;ch<C;ch++)if(arr[ch])arr[ch].fill(def,i0,i1);
  }
- let grainNum=null,/** @type {Float32Array[] | null} */ grainDen=null;
+ let /** @type {Float32Array[] | null} */ grainNum=null,/** @type {Float32Array[] | null} */ grainDen=null;
  for(let li=0;li<eff.length;li++){
   const layer=eff[li],F=layer.fields;if(!F)continue;
   const alpha=clamp(layer.opacity,0,1);if(alpha<=1e-4)continue;

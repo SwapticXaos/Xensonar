@@ -62,6 +62,8 @@ Lazy room chunks such as `js-019-xen-room-lab` and `js-018-xen-room-canonical` c
   - A field that a class fills outside its constructor (`build()`, `open()`): `/** @type {HTMLButtonElement} */ this.playButton = …` where it is made. The named type means it is there when it is read; write `| null` if readers must check.
   - If a test looks a function up by its text, put the types in `@param` lines above it instead of inside the brackets.
   - `node tools/typecheck_app.cjs --list <text>` names every finding. The baseline is empty: fix a new finding or type it, do not add it to the baseline.
+  - Type the parameters of a new function, otherwise the share of unknown reads rises and the check fails (`--unknown` shows where).
+  - Several tests find a function by its text in `src/`. Write its types in front, as `/** @param {number} x */ function f(x)`, not inside the brackets. In `const a = …, b = …` the comment goes directly before the name.
 - Every text a user can see is English; coined names such as "Taktometer" stay as they are. `tests/ui_text_english.cjs` reads all strings in `src/` and reports German ones. Some code recognises an error by its wording (package backup retries), so change message and check together.
 - Always register any new file in `source-manifest.json` and run:
   ```bash

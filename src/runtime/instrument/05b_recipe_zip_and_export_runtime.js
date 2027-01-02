@@ -494,7 +494,7 @@ function __xenDetectOs() {
         ? "linux"
         : "windows";
 }
-const __xenH = (t, p, ...c) =>
+const __xenH = (/** @type {string} */ t, p, ...c) =>
   (c.length > 1 ? u.jsxs : u.jsx)(t, { ...(p || {}), children: c.length > 1 ? c : c[0] });
 function __XenDesktopDownloadButton() {
   const [open, setOpen] = P.useState(!1),
@@ -952,7 +952,7 @@ function __xenHeaderDrag(/** @type {HTMLElement | null} */ el) {
   const D = __xenIsDesktop() ? window.__XenDesktop : null;
   if (!el || !D?.window) return () => {};
   let st = null,
-    last = null,
+    /** @type {number[] | null} */ last = null,
     raf = 0,
     swallow = !1,
     prevUserSelect = "";
@@ -1031,7 +1031,7 @@ function __xenHeaderDrag(/** @type {HTMLElement | null} */ el) {
         if (last && st && !st.nativeMove) D.window("dragTo", last[0], last[1]);
       });
   };
-  const up = (ev) => {
+  const up = (/** @type {PointerEvent} */ ev) => {
     if (!st || ev.pointerId !== st.id) return;
     finish();
   };
@@ -1074,7 +1074,7 @@ function __XenWindowControls() {
   const apply = (r) => {
     if (r && typeof r.fullscreen === "boolean") setFs(r.fullscreen);
   };
-  const act = (a) =>
+  const act = (/** @type {string} */ a) =>
     Promise.resolve(D.window(a))
       .then(apply)
       .catch(() => {});
@@ -1094,7 +1094,7 @@ function __XenWindowControls() {
     };
   }, []);
   const cls = "h-[31px] w-[34px] rounded border border-neutral-600 text-neutral-100";
-  const b = (key, label, title, fn, hover) =>
+  const b = (/** @type {string} */ key, /** @type {string} */ label, /** @type {string} */ title, fn, /** @type {string} */ hover) =>
     u.jsx(
       "button",
       {
@@ -1189,7 +1189,7 @@ function __XenDesktopMenu() {
       if (!panelRef.current?.contains(ev.target) && !btnRef.current?.contains(ev.target))
         setOpen(!1);
     };
-    const key = (ev) => {
+    const key = (/** @type {KeyboardEvent} */ ev) => {
       if (ev.key === "Escape") setOpen(!1);
     };
     document.addEventListener("pointerdown", out, !0);
@@ -1238,7 +1238,7 @@ function __XenDesktopMenu() {
       letterSpacing: ".08em",
       textTransform: "uppercase"
     };
-  const item = (key, label, note, fn) =>
+  const item = (/** @type {string} */ key, /** @type {string} */ label, /** @type {string} */ note, fn) =>
     h(
       "button",
       {
@@ -1263,7 +1263,7 @@ function __XenDesktopMenu() {
       h("span", { style: { fontWeight: 600 } }, label),
       note ? h("span", { style: { display: "block", color: "#9ca3af", fontSize: 11 } }, note) : null
     );
-  const choice = (key, on, label, note, fn) =>
+  const choice = (/** @type {string} */ key, /** @type {boolean} */ on, /** @type {string} */ label, /** @type {string} */ note, fn) =>
     h(
       "button",
       {
@@ -1287,7 +1287,7 @@ function __XenDesktopMenu() {
       h("span", { style: { fontWeight: 600 } }, (on ? "◉ " : "○ ") + label),
       h("span", { style: { display: "block", color: "#9ca3af", fontSize: 11 } }, note)
     );
-  const setR = (v) => {
+  const setR = (/** @type {boolean} */ v) => {
     setRoute(!!D.setRouteToNative(v));
   };
   const setB = (val) => {
@@ -1300,7 +1300,7 @@ function __XenDesktopMenu() {
       })
       .catch(() => {});
   };
-  const setNB = (frames) => {
+  const setNB = (/** @type {number} */ frames) => {
     Promise.resolve(D.nativeBuffer?.(frames))
       .then((v) => v && setNb(v))
       .catch(() => {});
@@ -2269,7 +2269,7 @@ function __XenFullscreenButton() {
     [hint, setHint] = P.useState(!1);
   P.useEffect(() => {
     const cb = () => setSt(read());
-    const key = (ev) => {
+    const key = (/** @type {KeyboardEvent} */ ev) => {
       if (ev.key === "Escape" && document.fullscreenElement) {
         try {
           document.exitFullscreen?.()?.catch?.(() => {});
@@ -2636,7 +2636,7 @@ function _re(e, t, n, r) {
     (o.current = r),
     P.useEffect(() => {
       if (e !== t || o.current?.useRouter) return;
-      const i = (b, g, y) => {
+      const i = (/** @type {string} */ b, /** @type {string | undefined} */ g, y) => {
           o.current?.onInputEvent?.({ room: t, type: b, key: g, pointer: y });
         },
         s = (/** @type {Xen.KeyInput} */ b) => {
@@ -2646,7 +2646,7 @@ function _re(e, t, n, r) {
             y === "select" ||
             (i("keydown", b.key), a.current.onKeyDown?.(b));
         },
-        l = (b) => {
+        /** @param {KeyboardEvent} b */ l = (b) => {
           (i("keyup", b.key), a.current.onKeyUp?.(b));
         },
         c = (/** @type {Xen.ClientPoint} */ b) => {
@@ -2690,10 +2690,10 @@ const Gre = 18,
 function Wre(e, t) {
   if (e != null && Number.isFinite(e) && e > 0) return e;
 }
-function qre(e, t) {
+function qre(/** @type {number} */ e, t) {
   return t != null && e * 1e3 > t;
 }
-function Qre(e, t) {
+function Qre(e, /** @type {number} */ t) {
   t < Vre;
 }
 function Ure({
@@ -2727,7 +2727,7 @@ function Ure({
           const w = v.getContext("2d");
           return ((f.current = w), (b.current = v), w);
         },
-        M = (v) => {
+        M = (/** @type {number} */ v) => {
           const w = c.current,
             R = w === 0 ? 0 : Math.min((v - w) / 1e3, Hre);
           c.current = v;

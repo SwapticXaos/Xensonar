@@ -7,11 +7,11 @@ function __f352CreatePipeline(adapters,{maxBytes=96*1024*1024}={}){
  let status=Object.freeze({phase:'idle',stage:'',progress:0,error:'',result:null});
  const stats={donorRenders:0,syntheticRenders:0,combinations:0,cacheHits:0};
  function publish(fields){status=Object.freeze({...status,...fields,result});for(const f of listeners)f();}
- const check=t=>{if(disposed||t!==epoch)throw new DOMException("Rendering cancelled or superseded by a newer state.",'AbortError');};
+ const check=(/** @type {number} */ t)=>{if(disposed||t!==epoch)throw new DOMException("Rendering cancelled or superseded by a newer state.",'AbortError');};
  function materialBytes(material){return (material?.runs??[]).reduce((n,r)=>n+1024+(r.states?.length??0)*512+(r.gestalt?.sourceCurve?.byteLength??0)+(r.gestalt?.widthCurve?.byteLength??0),0);}
  function size(v){return (v?.pcm?.byteLength??0)+materialBytes(v?.material);}
- function put(key,value){const count=size(value);if(count>maxBytes)return value;const old=cache.get(key);if(old)bytes-=size(old);cache.delete(key);cache.set(key,value);bytes+=count;while(bytes>maxBytes&&cache.size){const first=cache.keys().next().value;bytes-=size(cache.get(first));cache.delete(first);}return value;}
- function get(key){const value=cache.get(key);if(value){cache.delete(key);cache.set(key,value);stats.cacheHits++;}return value;}
+ function put(/** @type {string} */ key,value){const count=size(value);if(count>maxBytes)return value;const old=cache.get(key);if(old)bytes-=size(old);cache.delete(key);cache.set(key,value);bytes+=count;while(bytes>maxBytes&&cache.size){const first=cache.keys().next().value;bytes-=size(cache.get(first));cache.delete(first);}return value;}
+ /** @param {string} key */ function get(key){const value=cache.get(key);if(value){cache.delete(key);cache.set(key,value);stats.cacheHits++;}return value;}
  function remember(artifact){
   const buffers=new Set([artifact.pcm.buffer,artifact.stems.donor?.buffer,artifact.stems.synthetic?.buffer,artifact.spectrum?.values?.buffer].filter(Boolean));
   const size=[...buffers].reduce((n,b)=>n+b.byteLength,0)+materialBytes(artifact.material);
@@ -20,10 +20,10 @@ function __f352CreatePipeline(adapters,{maxBytes=96*1024*1024}={}){
   artifacts.delete(artifact.key);artifacts.set(artifact.key,{artifact,size});artifactBytes+=size;
   while(artifactBytes>budget||artifacts.size>8){const k=artifacts.keys().next().value;artifactBytes-=artifacts.get(k).size;artifacts.delete(k);}
  }
- async function stage(key,name,run,t,start,end){check(t);const hit=get(key);if(hit){publish({stage:name,progress:end});return hit;}publish({stage:name,progress:start});
+ async function stage(/** @type {string} */ key,/** @type {string} */ name,run,/** @type {number} */ t,/** @type {number} */ start,/** @type {number} */ end){check(t);const hit=get(key);if(hit){publish({stage:name,progress:end});return hit;}publish({stage:name,progress:start});
   const value=await run({isCancelled:()=>t!==epoch,onProgress:p=>{if(t===epoch)publish({stage:name,progress:start+Math.max(0,Math.min(1,p))*(end-start)});}});check(t);return put(key,value);
  }
- async function execute(job,t){try{
+ async function execute(job,/** @type {number} */ t){try{
   publish({phase:'rendering',stage:'Preparing carrier',progress:0,error:''});
   const donor=await stage('d:'+job.donorKey,"Donor Sound Body",async o=>{stats.donorRenders++;return adapters.donor(job,o);},t,0,.44);
   let synthetic=null,combined=donor;

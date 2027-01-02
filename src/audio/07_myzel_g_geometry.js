@@ -2,7 +2,7 @@
    Distances between differently labelled organs change the source material.
    IDs identify state only; they never seed random timbre. */
 /** @returns {import('../ts/live/myzelSound').SpatialFrame} */
-function myzelGSpatialFrame(/** @type {import('../ts/live/myzelSound').FieldSnapshot} */ snapshot, rootHz, cosmosAmount = 0) {
+function myzelGSpatialFrame(/** @type {import('../ts/live/myzelSound').FieldSnapshot} */ snapshot, /** @type {number} */ rootHz, cosmosAmount = 0) {
   const c = (v, lo = 0, hi = 1) => Math.max(lo, Math.min(hi, Number.isFinite(v) ? v : lo));
   const width = Math.max(1, snapshot.myzelAudioWidth || 1000);
   const height = Math.max(1, snapshot.myzelAudioHeight || 600);
@@ -17,7 +17,7 @@ function myzelGSpatialFrame(/** @type {import('../ts/live/myzelSound').FieldSnap
     .sort((a,b) => a.frequency-b.frequency || a.x-b.x || a.y-b.y || a.type.localeCompare(b.type));
   const originals = nodes.filter(n => !n.custom).slice(0, 12);
   const bx = c(snapshot.cursorNormalizedX ?? .5), by = c(snapshot.cursorNormalizedY ?? .5);
-  const weight = n => Math.exp(-Math.pow(distance(n,{x:bx,y:by}) / n.radius, 2) * 1.4);
+  const weight = (/** @type {import('../ts/live/myzelSound').NearNode} */ n) => Math.exp(-Math.pow(distance(n,{x:bx,y:by}) / n.radius, 2) * 1.4);
   let localSum = 0, localX = 0, localY = 0;
   for (const n of originals) { n.weight = weight(n); localSum += n.weight; localX += n.x * n.weight; localY += n.y * n.weight; }
   const rank = originals.slice().sort((a, b) => b.weight - a.weight);
@@ -40,7 +40,7 @@ function myzelGSpatialFrame(/** @type {import('../ts/live/myzelSound').FieldSnap
   // 2.4x, so the shared colour follows each constellation audibly. At 0 the
   // values are exactly the G2 values.
   const gainWide = 1 + 1.4 * c(cosmosAmount);
-  const widen = (value, mean) => pairCount && cosmosAmount > 0 ? c(mean + (value - mean) * gainWide) : value;
+  const widen = (/** @type {number} */ value, /** @type {number} */ mean) => pairCount && cosmosAmount > 0 ? c(mean + (value - mean) * gainWide) : value;
   const rawDensity = pairCount ? c(links / pairCount) : 0;
   const density = widen(rawDensity, .276);
   const spread = pairCount ? widen(c(distanceSum / pairCount / diagonal), .28) : .4;
@@ -94,7 +94,7 @@ const MYZEL_COSMOS_GROUPS=Object.freeze({wavefolder:'n',drive:'n',bitcrusher:'n'
 const MYZEL_COSMOS_NODE_TYPE=Object.freeze({sub_harmonic:0,resonator:0,formant_filter:1,spectral_tilt:1,
   wavefolder:2,drive:2,bitcrusher:2,shimmer_delay:3,grain_blur:3,comb_filter:4,chorus:4});
 const MYZEL_COSMOS_CHORDS=Object.freeze([0.5,2/3,3/4,4/5,5/6,9/8,6/5,5/4,4/3,11/8,3/2,8/5,5/3,7/4,15/8,2.0,2.25,2.5,3.0]);
-function myzelCosmosRank(table,value){
+function myzelCosmosRank(table,/** @type {number} */ value){
   if(!table||!Number.isFinite(value))return .5;
   const last=table.length-1;if(value<=table[0])return 0;if(value>=table[last])return 1;
   for(let i=1;i<=last;i++)if(value<=table[i]){const span=table[i]-table[i-1];return (i-1+(span>0?(value-table[i-1])/span:.5))/last;}
@@ -102,7 +102,7 @@ function myzelCosmosRank(table,value){
 }
 // Harmonic simplicity of an interval: 1 for 1/1 and 2/1, falling with the
 // Tenney height of the nearest ratio p/q (p,q <= 16) within 14 cents.
-function myzelCosmosAffinity(ratio){
+function myzelCosmosAffinity(/** @type {number} */ ratio){
   if(!(ratio>0)||!Number.isFinite(ratio))return 0;
   let r=ratio;while(r>=2)r/=2;while(r<1)r*=2;
   let best=0;
@@ -117,8 +117,8 @@ function myzelCosmosAffinity(ratio){
 let __myzelCosmosCache=/** @type {import('../ts/live/myzelSound').Constellation | null} */ (null),__myzelCosmosView=/** @type {{ cosmos: import('../ts/live/myzelSound').Constellation; at: number; wall: number } | null} */ (null),__myzelCosmosVersion=0;
 function myzelGConstellationRaw(/** @type {import('../ts/live/myzelSound').CosmosPoint[]} */ points){
   // points: [{X,Y,u,v,f,type,custom}], X/Y aspect-corrected (short side = 1).
-  const n=points.length,c=(v,lo=0,hi=1)=>Math.max(lo,Math.min(hi,Number.isFinite(v)?v:lo));
-  const dist=(a,b)=>Math.hypot(a.X-b.X,a.Y-b.Y);
+  const n=points.length,c=(/** @type {number} */ v,lo=0,hi=1)=>Math.max(lo,Math.min(hi,Number.isFinite(v)?v:lo));
+  const dist=(/** @type {import('../ts/live/myzelSound').CosmosPoint} */ a,/** @type {import('../ts/live/myzelSound').CosmosPoint} */ b)=>Math.hypot(a.X-b.X,a.Y-b.Y);
   const edges=/** @type {import('../ts/live/myzelSound').CosmosEdge[]} */ ([]),seen=new Set();
   for(let i=0;i<n;i++){
     const order=[];for(let j=0;j<n;j++)if(j!==i)order.push([dist(points[i],points[j]),j]);
@@ -132,11 +132,11 @@ function myzelGConstellationRaw(/** @type {import('../ts/live/myzelSound').Cosmo
     for(let k=j+1;k<n;k++)if(seen.has(j*64+k)&&seen.has(i*64+k))triangles.push([i,j,k]);
   }
   // connected parts of the link graph
-  const parent=points.map((_,i)=>i),find=i=>parent[i]===i?i:(parent[i]=find(parent[i]));
+  const parent=points.map((_,i)=>i),find=(/** @type {number} */ i)=>parent[i]===i?i:(parent[i]=find(parent[i]));
   for(const e of edges)parent[find(e.a)]=find(e.b);
   let components=0;for(let i=0;i<n;i++)if(find(i)===i)components++;
   let nearest=0;for(let i=0;i<n;i++){let m=Infinity;for(let j=0;j<n;j++)if(j!==i)m=Math.min(m,dist(points[i],points[j]));if(Number.isFinite(m))nearest+=m;}
-  const mean=k=>points.reduce((s,p)=>s+p[k],0)/Math.max(1,n);
+  const mean=(/** @type {string} */ k)=>points.reduce((s,p)=>s+p[k],0)/Math.max(1,n);
   const mu=mean('u'),mv=mean('v');let suu=0,svv=0,suv=0,skewX=0,skewY=0;
   for(const p of points){const du=p.u-mu,dv=p.v-mv;suu+=du*du;svv+=dv*dv;suv+=du*dv;skewX+=du*du*du;skewY+=dv*dv*dv;}
   suu/=Math.max(1,n);svv/=Math.max(1,n);suv/=Math.max(1,n);
@@ -178,7 +178,7 @@ function myzelGConstellation(/** @type {import('../ts/live/myzelSound').FieldSna
   for(const node of list)key+='|'+node.id+','+(node.muted?1:0)+','+Math.round(node.x*2)+','+Math.round(node.y*2)+','+
     Math.round((node.frequency||0)*100)+','+(node.config?.modules?.[0]?.type||'')+','+(node.isCustomResident?1:0)+','+Math.round(node.config?.auraRadius||150);
   if(__myzelCosmosCache?.key===key)return __myzelCosmosCache;
-  const c=(v,lo=0,hi=1)=>Math.max(lo,Math.min(hi,Number.isFinite(v)?v:lo));
+  const c=(/** @type {number} */ v,lo=0,hi=1)=>Math.max(lo,Math.min(hi,Number.isFinite(v)?v:lo));
   const short=Math.min(width,height),sx=width/short,sy=height/short;
   const points=list.filter(node=>!node.muted&&node.frequency>0)
     .map(node=>({id:String(node.id),f:c(node.frequency,35,8000),u:c(node.x/width),v:c(node.y/height),
@@ -187,7 +187,7 @@ function myzelGConstellation(/** @type {import('../ts/live/myzelSound').FieldSna
     .sort((a,b)=>a.f-b.f||a.u-b.u||a.v-b.v||a.id.localeCompare(b.id)).slice(0,16);
   for(const p of points){p.X=p.u*sx;p.Y=p.v*sy;}
   const R=MYZEL_COSMOS_RANKS,{edges,triangles,components,raw}=myzelGConstellationRaw(points);
-  const few=points.length<3,q=(name,value)=>few?.5:myzelCosmosRank(R[name],value);
+  const few=points.length<3,q=(/** @type {string} */ name,/** @type {number} */ value)=>few?.5:myzelCosmosRank(R[name],value);
   const cluster=1-q('nearest',raw.nearest),elong=q('elongation',raw.elongation),vertical=q('vertical',raw.vertical);
   const cons=q('consonance',raw.consonance),reach=q('linkLength',raw.linkLength),cx=q('centreX',raw.centreX),cy=q('centreY',raw.centreY);
   const vspread=q('vspread',raw.vspread),hspread=q('hspread',raw.hspread),nonlinear=q('nonlinear',raw.nonlinear),resonant=q('resonant',raw.resonant);
@@ -207,12 +207,12 @@ function myzelGConstellation(/** @type {import('../ts/live/myzelSound').FieldSna
     glow:.10+.40*cluster};
   // Links: travel time grows with distance; a node passes on at most `web`
   // of each impulse, shared by proximity and interval simplicity.
-  const out=points.map(()=>0),weight=e=>Math.exp(-e.d*1.2)*(.45+.55*e.affinity);
+  const out=points.map(()=>0),weight=(/** @type {import('../ts/live/myzelSound').CosmosEdge} */ e)=>Math.exp(-e.d*1.2)*(.45+.55*e.affinity);
   for(const e of edges){out[e.a]+=weight(e);out[e.b]+=weight(e);}
   const links=edges.map(e=>({a:e.a,b:e.b,d:e.d,affinity:e.affinity,delay:Math.min(1.8,.03+e.d*params.travel),
     gainAB:params.web*weight(e)/Math.max(1e-9,out[e.a]),gainBA:params.web*weight(e)/Math.max(1e-9,out[e.b])}));
   // Resonator organs ring with the intervals of their two strongest links (folded into 2..4).
-  const fold=r=>{let x=r;while(x>=4)x/=2;while(x<2)x*=2;return x;};
+  const fold=(/** @type {number} */ r)=>{let x=r;while(x>=4)x/=2;while(x<2)x*=2;return x;};
   const partners=new Map();
   points.forEach((p,i)=>{const own=links.filter(l=>l.a===i||l.b===i).sort((x,y)=>(y.a===i?y.gainAB:y.gainBA)-(x.a===i?x.gainAB:x.gainBA)).slice(0,2)
     .map(l=>fold(points[l.a===i?l.b:l.a].f/p.f));if(own.length)partners.set(p.id,own);});
@@ -281,7 +281,7 @@ function myzelGConstellation(/** @type {import('../ts/live/myzelSound').FieldSna
 }
 // Shared cosmos color helper: converts HSL to rgba while keeping R >= min(G,B) - 12
 // so rich cosmic/bioluminescent rendering never triggers the pure-cyan grid detector.
-function __xenCosmosHsla(hDeg,sPct,lPct,alpha){
+function __xenCosmosHsla(/** @type {number} */ hDeg,/** @type {number} */ sPct,/** @type {number} */ lPct,/** @type {number} */ alpha){
   const H=((hDeg%360)+360)%360/60,S=Math.max(0,Math.min(1,sPct/100)),L=Math.max(0,Math.min(1,lPct/100));
   const C=(1-Math.abs(2*L-1))*S,X=C*(1-Math.abs(H%2-1)),m=L-C/2;
   let r1=0,g1=0,b1=0;

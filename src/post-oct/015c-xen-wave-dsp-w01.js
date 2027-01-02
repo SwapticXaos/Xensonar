@@ -2,7 +2,7 @@
 (function installWaveDSP(/** @type {any} */ global) {
   "use strict";
   function makeRegistry() {
-    const p = (label, unit, min, max, value, neutral, log) => ({
+    const p = (/** @type {string} */ label, /** @type {string} */ unit, /** @type {number} */ min, /** @type {number} */ max, /** @type {number} */ value, /** @type {(number | null)=} */ neutral, /** @type {boolean=} */ log) => ({
       type: "number",
       label,
       unit,
@@ -17,7 +17,7 @@
     });
     const frequency = () => p("Frequency", "Hz", 20, 20000, 1000, null, true);
     const q = () => p("Resonance Q", "", 0.1, 30, 0.70710678118);
-    const wet = (value) => p("Wet Mix", "", 0, 1, value, 0);
+    const wet = (/** @type {number} */ value) => p("Wet Mix", "", 0, 1, value, 0);
     const rate = () => p("LFO Rate", "Hz", 0.01, 20, 0.5, null, true);
     const slope = () =>
       Object.assign(p("Slope", "", 0, 3, 0, 0), {
@@ -25,7 +25,7 @@
         step: 1,
         options: ["12 dB/oct", "24 dB/oct", "36 dB/oct", "48 dB/oct"]
       });
-    const effect = (label, category, params, description) => ({
+    const effect = (/** @type {string} */ label, /** @type {string} */ category, params, /** @type {string} */ description) => ({
       label,
       category,
       params,
@@ -691,8 +691,8 @@
   /* This function is serialized into the Blob worker. It deliberately closes over nothing. */
   function workerEngine(registry) {
     "use strict";
-    const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
-    const db = (value) => Math.pow(10, value / 20);
+    const clamp = (/** @type {number} */ v, /** @type {number} */ a, /** @type {number} */ b) => Math.max(a, Math.min(b, v));
+    const db = (/** @type {number} */ value) => Math.pow(10, value / 20);
     const TAU = Math.PI * 2;
     const MAX_TAIL_SECONDS = globalThis.__xenDesktopHiRes ? 60 : 20;
     let sampleRate = 48000;
@@ -700,7 +700,7 @@
       globalThis.__XenWaveRepairDSP && typeof globalThis.__XenWaveRepairDSP.factory === "function"
         ? globalThis.__XenWaveRepairDSP.factory()
         : null;
-    function fail(message) {
+    function fail(/** @type {string} */ message) {
       throw new Error(message);
     }
     function selectedIndices(node, count) {
@@ -785,7 +785,7 @@
       }
       return Object.assign({}, node, { params, automation });
     }
-    function isConstant(node, key, value) {
+    function isConstant(node, /** @type {string} */ key, /** @type {number} */ value) {
       const lane = node.automation[key];
       return lane ? lane.points.every((p) => p.value === value) : node.params[key] === value;
     }
@@ -831,7 +831,7 @@
           return repair && repair.has(node.type) ? repair.neutral(node, count, isConstant) : false;
       }
     }
-    function evaluators(node, start) {
+    function evaluators(node, /** @type {number} */ start) {
       const result = {};
       for (const key of Object.keys(registry[node.type].params)) {
         const lane = node.automation[key],
@@ -870,7 +870,7 @@
       }
       return result;
     }
-    function bounds(node, key) {
+    function bounds(node, /** @type {string} */ key) {
       const lane = node.automation[key];
       return lane
         ? lane.points.reduce(
@@ -900,13 +900,13 @@
       // Its internal all-pass feedback is processed within selection only.
       return Math.ceil(Math.min(MAX_TAIL_SECONDS, seconds) * sampleRate);
     }
-    function biquad(type, frequency, q, gain) {
+    function biquad(/** @type {string} */ type, /** @type {number} */ frequency, /** @type {number} */ q, /** @type {number} */ gain) {
       const w = (TAU * clamp(frequency, 5, sampleRate * 0.49)) / sampleRate,
         c = Math.cos(w),
         s = Math.sin(w),
         alpha = s / (2 * q),
         A = Math.pow(10, gain / 40);
-      let b0, b1, b2, a0, a1, a2;
+      let /** @type {number} */ b0, /** @type {number} */ b1, /** @type {number} */ b2, /** @type {number} */ a0, /** @type {number} */ a1, /** @type {number} */ a2;
       if (type === "lowpass") {
         b0 = (1 - c) / 2;
         b1 = 1 - c;
@@ -972,7 +972,7 @@
       if (node.type !== "lowpass" && node.type !== "highpass") return 1;
       return Math.round(clamp(node.params.slope ?? 0, 0, 3)) + 1;
     }
-    function stageCoeffs(node, freq, userQ, gain, stages) {
+    function stageCoeffs(node, freq, userQ, gain, /** @type {number} */ stages) {
       if (stages <= 1) return [biquad(node.type, freq, userQ, gain)];
       const qs = BUTTER_Q[stages - 1],
         qScale = userQ / Math.SQRT1_2,
@@ -985,7 +985,7 @@
     }
     // State belongs to each processed channel; a warm-up pass may seed it
     // from untouched *preceding* audio. The warm-up audio is never committed.
-    function processFilter(/** @type {Float32Array[]} */ data, node, ev, start, initialStates) {
+    function processFilter(/** @type {Float32Array[]} */ data, node, ev, /** @type {number} */ start, initialStates) {
       const stages = filterStageCount(node);
       const states = initialStates || Array.from({ length: stages }, () => data.map(() => [0, 0]));
       const n = data[0].length;
@@ -1072,7 +1072,7 @@
     // The render buffer normally starts exactly at the purple range boundary.
     // Warm-up the seven stateful Biquads using a bounded preceding input window
     // (with absolute-frame automation) so they do not start at a false zero.
-    function processSelectionFilter(/** @type {Float32Array[]} */ data, node, ev, start, indices, channels, serialContext) {
+    function processSelectionFilter(/** @type {Float32Array[]} */ data, node, ev, /** @type {number} */ start, /** @type {number[]} */ indices, channels, serialContext) {
       const length = data[0].length;
       const stages = filterStageCount(node);
       const minFreq = Math.max(20, Math.min(...bounds(node, "frequency")));
@@ -1111,7 +1111,7 @@
         2,
         Math.min(Math.round(sampleRate * 0.003), Math.floor(length / 2))
       );
-      const blendAt = (i, x) => {
+      const blendAt = (/** @type {number} */ i, /** @type {number} */ x) => {
         const wet = 0.5 - 0.5 * Math.cos(Math.PI * x);
         for (let c = 0; c < indices.length; c++) {
           const dry = serialContext
@@ -1133,7 +1133,7 @@
           blendAt(at, i / transition);
         }
     }
-    function dynamics(/** @type {Float32Array[]} */ data, node, ev, start) {
+    function dynamics(/** @type {Float32Array[]} */ data, node, ev, /** @type {number} */ start) {
       const n = data[0].length;
       if (node.type === "limiter") {
         const look = Math.max(0, Math.round((bounds(node, "lookaheadMs")[1] * sampleRate) / 1000));
@@ -1302,7 +1302,7 @@
         }
       }
     }
-    function cubicRead(/** @type {Float64Array} */ buffer, position) {
+    function cubicRead(/** @type {Float64Array} */ buffer, /** @type {number} */ position) {
       const n = buffer.length;
       position = ((position % n) + n) % n;
       const i1 = Math.floor(position),
@@ -1319,7 +1319,7 @@
       const c3 = 1.5 * (y1 - y2) + 0.5 * (y3 - y0);
       return y1 + t * (c1 + t * (c2 + t * c3));
     }
-    function delay(/** @type {Float32Array[]} */ data, node, ev, start) {
+    function delay(/** @type {Float32Array[]} */ data, node, ev, /** @type {number} */ start) {
       const n = data[0].length,
         mod = node.type !== "delay",
         chorus = node.type === "chorus",
@@ -1345,7 +1345,7 @@
         toneA = 0,
         lowA = 0;
       // C1-continuous soft-knee saturation above 1.0 toward ceiling 1.5 (zero step clicks)
-      const softLimit = (w) => {
+      const softLimit = (/** @type {number} */ w) => {
         const a = Math.abs(w);
         return a <= 1.0 ? w : (w < 0 ? -1 : 1) * (1.0 + 0.5 * Math.tanh((a - 1.0) * 2.0));
       };
@@ -1437,7 +1437,7 @@
         }
       }
     }
-    function reverb(/** @type {Float32Array[]} */ data, node, ev, start) {
+    function reverb(/** @type {Float32Array[]} */ data, node, ev, /** @type {number} */ start) {
       // 8-line modulated Hadamard FDN Hall: pre-delay -> input low-cut -> 2x input allpass diffusion
       // -> 8 mutually-prime modulated delay lines mixed by orthogonal 8x8 Walsh-Hadamard matrix -> stereo tap & width.
       const n = data[0].length,
@@ -1540,7 +1540,7 @@
         // Read modulated, damped outputs from all 8 FDN lines
         for (let k = 0; k < 8; k++) {
           const ln = lines[k];
-          let rd;
+          let /** @type {number} */ rd;
           if (modAmt > 0.01 && (k & 1) === 0) {
             ln.phase = (ln.phase + TAU * ln.rate * invSr) % TAU;
             const dly = ln.len + modAmt * Math.sin(ln.phase);
@@ -1609,7 +1609,7 @@
       }
     }
     const PHASER_STAGES = [2, 4, 6, 8, 12];
-    function phaser(/** @type {Float32Array[]} */ data, node, ev, start) {
+    function phaser(/** @type {Float32Array[]} */ data, node, ev, /** @type {number} */ start) {
       const stages = PHASER_STAGES[Math.round(clamp(node.params.stages ?? 2, 0, 4))] || 6;
       const spread = new Float64Array(stages);
       for (let st = 0; st < stages; st++) spread[st] = Math.pow(1.42, st - (stages - 1) * 0.5);
@@ -1669,7 +1669,7 @@
     // 4x/8x oversampling and matched 65/129-tap windowed-sinc FIR are kept
     // entirely in the existing Worker. This is alias REDUCTION, not an assertion
     // of alias-free clipping or an exact analog circuit emulation.
-    const distortionFIR = (factor) => {
+    const distortionFIR = (/** @type {number} */ factor) => {
       const count = factor === 8 ? 129 : 65,
         center = (count - 1) / 2,
         cutoff = 0.42 / factor,
@@ -1690,7 +1690,7 @@
     };
     const distortionFIR4 = distortionFIR(4),
       distortionFIR8 = distortionFIR(8);
-    function buildSincPhases(factor) {
+    function buildSincPhases(/** @type {number} */ factor) {
       /** @type {any[]} */
       const phases = [null];
       for (let q = 1; q < factor; q++) {
@@ -1714,7 +1714,7 @@
     }
     const sincPhases4 = buildSincPhases(4),
       sincPhases8 = buildSincPhases(8);
-    function processGuitarDistortion(/** @type {Float32Array[]} */ data, node, ev, start) {
+    function processGuitarDistortion(/** @type {Float32Array[]} */ data, node, ev, /** @type {number} */ start) {
       const factor = node.type === "hardDistortion" || node.type === "fuzz" ? 8 : 4;
       const taps = factor === 8 ? distortionFIR8 : distortionFIR4;
       const phases = factor === 8 ? sincPhases8 : sincPhases4;
@@ -1740,7 +1740,7 @@
         // The 32-highrate-frame FIR delay is compensated before writing to
         // the project frame. The input lookahead is safe: outIdx always trails
         // the samples used by the interpolator by at least 8 original frames.
-        const raw = (idx) =>
+        const raw = (/** @type {number} */ idx) =>
           idx < 0 || idx >= length
             ? 0
             : idx <= lastWritten
@@ -1775,7 +1775,7 @@
           const i = Math.floor(high / factor),
             phase = high % factor,
             frame = start + Math.min(i, length - 1);
-          let sample;
+          let /** @type {number} */ sample;
           if (phase === 0) sample = raw(i);
           else {
             sample = 0;
@@ -1859,7 +1859,7 @@
     function fftMag(/** @type {Float64Array} */ re) {
       return globalThis.__XenFFT.fftMag(re);
     }
-    function detectRootHz(/** @type {Float32Array[]} */ data, length) {
+    function detectRootHz(/** @type {Float32Array[]} */ data, /** @type {number} */ length) {
       const N = 8192;
       if (length < N / 2) return 110;
       const frames = Math.max(1, Math.min(48, Math.floor(length / N))),
@@ -1877,7 +1877,7 @@
         for (let k = 0; k < avg.length; k++) avg[k] += m[k];
       }
       const bin = sampleRate / N,
-        at = (hz) => {
+        /** @param {number} hz */ at = (hz) => {
           const k = hz / bin,
             a = Math.floor(k);
           return a + 1 < avg.length ? avg[a] * (1 - (k - a)) + avg[a + 1] * (k - a) : 0;
@@ -1894,9 +1894,9 @@
       }
       return score > 0 ? best : 110;
     }
-    function pitchSet(set, root, edo, low, high) {
+    function pitchSet(/** @type {number} */ set, root, edo, low, /** @type {number} */ high) {
       const out = [],
-        add = (f) => {
+        add = (/** @type {number} */ f) => {
           if (f >= low && f <= high && f < sampleRate * 0.45) out.push(f);
         };
       const lists = [
@@ -1926,7 +1926,7 @@
       return thin;
     }
     /* FX-NET-03: set 5 = the open degrees of the Live Room grid (sent with the node as gridHz by the main thread); thinned like the other sets */
-    function gridSet(hz, low, high) {
+    function gridSet(hz, low, /** @type {number} */ high) {
       const out = (Array.isArray(hz) ? hz : [])
         .filter((f) => Number.isFinite(f) && f >= low && f <= high && f < sampleRate * 0.45)
         .sort((a, b) => a - b);
@@ -1937,7 +1937,7 @@
       for (let i = 0; i < MAX; i++) thin.push(out[Math.floor(i * step)]);
       return thin;
     }
-    function tuningResonator(/** @type {Float32Array[]} */ data, node, ev, start, length) {
+    function tuningResonator(/** @type {Float32Array[]} */ data, node, ev, /** @type {number} */ start, /** @type {number} */ length) {
       const set = Math.round(clamp(node.params.set, 0, 5)),
         root = node.params.rootHz > 0 ? node.params.rootHz : detectRootHz(data, length),
         high = Math.max(node.params.lowHz * 1.01, node.params.highHz);
@@ -2022,7 +2022,7 @@
       { q: 6, spread: 1.1, shimmer: 0.74, bright: 0.78, fb: 0.22, stereo: 0.56, under: 0.18 },
       { q: 14, spread: 1.86, shimmer: 2.15, bright: 1.32, fb: 0.48, stereo: 1, under: 0.38 }
     ];
-    function materialResonator(/** @type {Float32Array[]} */ data, node, ev, start, length) {
+    function materialResonator(/** @type {Float32Array[]} */ data, node, ev, /** @type {number} */ start, /** @type {number} */ length) {
       const M = MATERIALS[Math.round(clamp(node.params.material, 0, 5))],
         n = data[0].length,
         B = 128,
@@ -2067,7 +2067,7 @@
         fS = 0,
         cS = 1000,
         prevR = 0;
-      const run = (co, /** @type {Float64Array} */ s, o, x) => {
+      const run = (/** @type {number[]} */ co, /** @type {Float64Array} */ s, /** @type {number} */ o, /** @type {number} */ x) => {
         const y = co[0] * x + co[1] * s[o] + co[2] * s[o + 1] - co[3] * s[o + 2] - co[4] * s[o + 3];
         s[o + 1] = s[o];
         s[o] = x;
@@ -2125,7 +2125,7 @@
             wetIn[c] = h * hv * 3 + r + u;
           }
           /* braid: two delay lines, crossed feedback (L <- R, R <- L) through a one-pole tone filter */
-          const rd = (k) => ring[k][(pos - dl[k] + ring[k].length) % ring[k].length],
+          const rd = (/** @type {number} */ k) => ring[k][(pos - dl[k] + ring[k].length) % ring[k].length],
             yL = rd(0),
             yR = rd(1);
           tone[0] = yR + (tone[0] - yR) * toneA;
@@ -2145,7 +2145,7 @@
       return { material: Math.round(node.params.material) };
     }
     /* Continuous LFO wave: shape 0 = pure Sine, 0.5 = Triangle, 1 = soft anti-click Chop/Square. Returns [-1, 1]. */
-    function lfoWave(phase, shape) {
+    function lfoWave(/** @type {number} */ phase, shape) {
       const s = Math.sin(phase);
       if (shape <= 1e-6) return s;
       const u = (((phase / TAU) % 1) + 1) % 1;
@@ -2159,7 +2159,7 @@
       return tri + (sq - tri) * t;
     }
     /* FX-PALETTE-01 · Wavefolder (4x polyphase windowed-sinc oversampling + 65-tap FIR decimation + post-tone + DC blocker) */
-    function wavefolder(/** @type {Float32Array[]} */ data, node, ev, start) {
+    function wavefolder(/** @type {Float32Array[]} */ data, node, ev, /** @type {number} */ start) {
       const factor = 4,
         taps = distortionFIR4,
         phases = sincPhases4,
@@ -2167,7 +2167,7 @@
         delay = (taps.length - 1) / 2,
         F = taps.length;
       const dcAlpha = 1 - Math.exp((-TAU * 10) / rate);
-      const fold = (x, shape) => {
+      const fold = (/** @type {number} */ x, /** @type {number} */ shape) => {
         const sn = Math.sin(x * Math.PI * 0.5);
         let t = (((x + 1) % 4) + 4) % 4;
         t = t < 2 ? t - 1 : 3 - t;
@@ -2186,7 +2186,7 @@
           bias = 0,
           biasZero = 0,
           lpAlpha = 1;
-        const raw = (idx) =>
+        const raw = (/** @type {number} */ idx) =>
           idx < 0 || idx >= length
             ? 0
             : idx <= lastWritten
@@ -2196,7 +2196,7 @@
           const i = Math.floor(high / factor),
             phase = high % factor,
             frame = start + Math.min(i, length - 1);
-          let sample;
+          let /** @type {number} */ sample;
           if (phase === 0) sample = raw(i);
           else {
             sample = 0;
@@ -2231,7 +2231,7 @@
       }
     }
     /* Upgraded Saturation (4x polyphase windowed-sinc oversampling + Soft / Tape / Tube character + post-tone + DC blocker) */
-    function processSaturation(/** @type {Float32Array[]} */ data, node, ev, start) {
+    function processSaturation(/** @type {Float32Array[]} */ data, node, ev, /** @type {number} */ start) {
       const mode = Math.round(clamp(node.params.mode ?? 0, 0, 2));
       const factor = 4,
         taps = distortionFIR4,
@@ -2253,7 +2253,7 @@
           normal = 1,
           amount = 0,
           lpAlpha = 1;
-        const raw = (idx) =>
+        const raw = (/** @type {number} */ idx) =>
           idx < 0 || idx >= length
             ? 0
             : idx <= lastWritten
@@ -2263,7 +2263,7 @@
           const i = Math.floor(high / factor),
             phase = high % factor,
             frame = start + Math.min(i, length - 1);
-          let sample;
+          let /** @type {number} */ sample;
           if (phase === 0) sample = raw(i);
           else {
             sample = 0;
@@ -2279,7 +2279,7 @@
               fc = clamp(1200 * Math.pow(16, tone), 1200, Math.min(18500, sampleRate * 0.47));
             lpAlpha = tone >= 0.995 ? 1 : 1 - Math.exp((-TAU * fc) / rate);
           }
-          let shaped;
+          let /** @type {number} */ shaped;
           if (amount <= 1e-6) {
             shaped = sample;
           } else if (mode === 1) {
@@ -2318,9 +2318,9 @@
       /** @type {Float32Array[]} */ data,
       node,
       ev,
-      start,
-      originalLength,
-      channelIndices,
+      /** @type {number} */ start,
+      /** @type {number} */ originalLength,
+      /** @type {number[]} */ channelIndices,
       allChannels,
       channelOrigin = 0
     ) {
@@ -2388,7 +2388,7 @@
       "vibrato",
       "autoPan"
     ]);
-    function blendSelectionEdges(/** @type {Float32Array[]} */ data, drySource, start, selectionLength, totalFrames, tail) {
+    function blendSelectionEdges(/** @type {Float32Array[]} */ data, drySource, /** @type {number} */ start, /** @type {number} */ selectionLength, totalFrames, /** @type {number} */ tail) {
       if (selectionLength < 8) return;
       const leftSeam = start > 0,
         rightSeam = tail === 0 && start + selectionLength < totalFrames;
@@ -2785,7 +2785,7 @@
   }
   /* FX-NET-01 · graph effects: devices of other rooms (Psy Lab worklet, Multitrack Web Audio buses) rendered offline on the main thread with the SAME
      selection / tail / write-back rules as the worker effects (selection replaced, tail overlaid or extending the document, 20 ms tail fade). */
-  const lazyRoom = (name) => {
+  const lazyRoom = (/** @type {string} */ name) => {
     try {
       return typeof __xenLoadDeferred === "function" ? __xenLoadDeferred(name) : null;
     } catch {
@@ -2898,7 +2898,7 @@
     return d?.options || null;
   }
   /* FX-NET-04: the Mix of a room device follows its automation lane: the device renders fully wet, the Wave Editor mixes per sample (one place for all devices) */
-  function laneEval(node, key, def) {
+  function laneEval(node, /** @type {string} */ key, def) {
     const lane = node.automation?.[key],
       d = registry[node.type]?.params?.[key],
       lo = d?.min ?? 0,
@@ -2913,7 +2913,7 @@
     if (!pts.length) return null;
     const hold = lane.interpolation === "hold";
     let k = 0;
-    return (f) => {
+    return (/** @type {number} */ f) => {
       if (f <= pts[0].frame) return c(pts[0].value);
       if (k > 0 && pts[k].frame > f) k = 0;
       while (k + 1 < pts.length && pts[k + 1].frame <= f) k++;
@@ -3067,7 +3067,7 @@
     const effects = [],
       base = request.jobId === undefined ? "w01-g" + ++serial : request.jobId;
     let step = 0;
-    const flush = async (last) => {
+    const flush = async (/** @type {boolean} */ last) => {
       if (!run.length && !last) return;
       const r = await renderWorker(
         { ...request, jobId: base + "-" + step++, channels, nodes: run },
@@ -3190,7 +3190,7 @@
         );
         global.__XenWorker?.trackUrl?.(workerURL);
       }
-      let worker;
+      let /** @type {Worker} */ worker;
       try {
         worker = new Worker(workerURL);
       } catch (error) {
@@ -3203,7 +3203,7 @@
         jobs.delete(job.jobId);
         if (options.signal) options.signal.removeEventListener("abort", onAbort);
       }
-      function finish(error, result) {
+      function finish(/** @type {Error | null} */ error, result) {
         if (settled) return;
         settled = true;
         cleanup();

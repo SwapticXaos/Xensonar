@@ -23,17 +23,17 @@ function makeXenStretch(){
  const TAU=Math.PI*2;
  /* ---------- FFT: delegates directly to canonical __XenFFT ---------- */
  /** forward (sign −) complex FFT in place; inverse = conj trick by the caller */
- function fft(/** @type {Float64Array} */ re,/** @type {Float64Array} */ im,n){
+ function fft(/** @type {Float64Array} */ re,/** @type {Float64Array} */ im,/** @type {number} */ n){
   const api=globalThis.__XenFFT;
   if(!api||typeof api.fft!=='function')throw new Error('FFT engine (__XenFFT) is not available.');
   if(re.length===n&&im.length===n){api.fft(re,im,false);return}
   api.fft(re.subarray(0,n),im.subarray(0,n),false);
  }
- const pow2=x=>{let n=1;while(n<x)n<<=1;return n};
- const clamp=(x,a,b)=>x<a?a:x>b?b:x;
- const wrap=x=>x-TAU*Math.round(x/TAU);
- function besselI0(x){let s=1,t=1;for(let k=1;k<40;k++){t*=(x/(2*k))*(x/(2*k));s+=t;if(t<1e-14*s)break}return s}
- function kaiser(n,beta){const w=new Float64Array(n),d=besselI0(beta);for(let i=0;i<n;i++){const r=2*i/(n-1)-1;w[i]=besselI0(beta*Math.sqrt(Math.max(0,1-r*r)))/d}return w}
+ const pow2=(/** @type {number} */ x)=>{let n=1;while(n<x)n<<=1;return n};
+ /** @param {number} x @param {number} a @param {number} b */ const clamp=(x,a,b)=>x<a?a:x>b?b:x;
+ /** @param {number} x */ const wrap=x=>x-TAU*Math.round(x/TAU);
+ function besselI0(/** @type {number} */ x){let s=1,t=1;for(let k=1;k<40;k++){t*=(x/(2*k))*(x/(2*k));s+=t;if(t<1e-14*s)break}return s}
+ function kaiser(/** @type {number} */ n,/** @type {number} */ beta){const w=new Float64Array(n),d=besselI0(beta);for(let i=0;i<n;i++){const r=2*i/(n-1)-1;w[i]=besselI0(beta*Math.sqrt(Math.max(0,1-r*r)))/d}return w}
 
  /* ---------- linear-phase FIR lowpass by FFT overlap-add, delay compensated (zero phase) ---------- */
  function lowpassKernel(fc,sr,transHz){
@@ -89,9 +89,9 @@ function makeXenStretch(){
   /* sample-accurate position: the frame grid (hop H) only says "within this window". The attack is where the short-time energy of the
      differentiated signal (a high-pass: a bass running through barely counts) rises most steeply against what came before — first on
      32-sample blocks within ±N/2, then on 4-sample steps within ±32 */
-  const mono=t=>{let v=0;for(const c of chs)v+=t>=0&&t<L?c[t]:0;return v},dd=t=>mono(t)-mono(t-1);
-  const blockE=(t,n)=>{let e=0;for(let i=t;i<t+n;i++){const v=dd(i);e+=v*v}return e};
-  const steepest=(lo,hi,step,len,back)=>{let best=lo,bv=-1;for(let t=lo;t<=hi;t+=step){const a=blockE(t,len),b=blockE(t-back,back)/back*len;const r=a/(b+1e-12*len+1e-3*a);if(r>bv){bv=r;best=t}}return best};
+  const mono=(/** @type {number} */ t)=>{let v=0;for(const c of chs)v+=t>=0&&t<L?c[t]:0;return v},dd=(/** @type {number} */ t)=>mono(t)-mono(t-1);
+  const blockE=(/** @type {number} */ t,/** @type {number} */ n)=>{let e=0;for(let i=t;i<t+n;i++){const v=dd(i);e+=v*v}return e};
+  const steepest=(/** @type {number} */ lo,/** @type {number} */ hi,/** @type {number} */ step,/** @type {number} */ len,/** @type {number} */ back)=>{let best=lo,bv=-1;for(let t=lo;t<=hi;t+=step){const a=blockE(t,len),b=blockE(t-back,back)/back*len;const r=a/(b+1e-12*len+1e-3*a);if(r>bv){bv=r;best=t}}return best};
   for(const o of out){const t0=o.t;let t=steepest(Math.max(1,t0-N/2),Math.min(L-32,t0+N/2),32,32,256);t=steepest(Math.max(1,t-32),Math.min(L-16,t+32),4,16,128);
    /* the first sample of that step whose change reaches a quarter of the step's largest change */
    let mx=0;for(let i=t;i<t+16;i++)mx=Math.max(mx,Math.abs(dd(i)));let f=t;for(let i=t-4;i<t+16;i++)if(Math.abs(dd(i))>=.25*mx){f=i;break}
@@ -101,7 +101,7 @@ function makeXenStretch(){
 
  /* ---------- the time map: knots (input → output), rate 1 in the attack zones ---------- */
  const ZONE={pre:.022,post:.035,fade:.004};
- function buildMap(L,factor,onsets,sr,{pre=ZONE.pre,post=ZONE.post,anchors=null}={}){
+ function buildMap(/** @type {number} */ L,/** @type {number} */ factor,onsets,sr,{pre=ZONE.pre,post=ZONE.post,anchors=null}={}){
   /* anchors: input positions that must land exactly at position × factor (the borders of an edited selection inside its context
      margins): the map is built per piece between anchors, the attack zones clipped to their piece */
   const cuts=(anchors||[]).filter(v=>v>0&&v<L).sort((a,b)=>a-b);
@@ -133,8 +133,8 @@ function makeXenStretch(){
  }
 
  /* ---------- phase vocoder of one band (all channels together) ---------- */
- const hashRad=(j,k)=>{let h=(Math.imul(j+1,374761393)+Math.imul(k+1,668265263))|0;h=Math.imul(h^(h>>>13),1274126177);return ((h^(h>>>16))>>>0)/4294967296*TAU-Math.PI};
- function stretchBand(xs,N,Hs,Tinv,outLen,onsets,segment=true,zone={pre:0,post:0},stn=true){
+ const hashRad=(/** @type {number} */ j,/** @type {number} */ k)=>{let h=(Math.imul(j+1,374761393)+Math.imul(k+1,668265263))|0;h=Math.imul(h^(h>>>13),1274126177);return ((h^(h>>>16))>>>0)/4294967296*TAU-Math.PI};
+ function stretchBand(xs,N,Hs,Tinv,/** @type {number} */ outLen,onsets,segment=true,zone={pre:0,post:0},stn=true){
   const C=xs.length,L=xs[0].length,K=N/2+1;
   const w=new Float64Array(N);for(let i=0;i<N;i++)w[i]=.5-.5*Math.cos(TAU*i/N);
   const acc=xs.map(()=>new Float32Array(outLen)),wsum=new Float32Array(outLen);
@@ -155,9 +155,9 @@ function makeXenStretch(){
      before the attack, so a frame outside the zone sees none of it (else the long bass windows smear it into an audible pre-echo) */
   const LEAD=Math.max(0,Math.min(Math.round(zone.lead||0),Math.round((zone.pre||0)-(zone.fade||0)/2)));
   let cutLo=-1e9,cutHi=1e9;const FADE=Math.max(16,Math.min(N/8,Math.round(zone.fade||192)));
-  const segW=i=>{let v=1;if(i<cutLo+FADE/2){const u=(i-(cutLo-FADE/2))/FADE;v=u<=0?0:.5-.5*Math.cos(Math.PI*u)}if(i>cutHi-FADE/2){const u=((cutHi+FADE/2)-i)/FADE;v*=u<=0?0:.5-.5*Math.cos(Math.PI*u)}return v};
+  const segW=(/** @type {number} */ i)=>{let v=1;if(i<cutLo+FADE/2){const u=(i-(cutLo-FADE/2))/FADE;v=u<=0?0:.5-.5*Math.cos(Math.PI*u)}if(i>cutHi-FADE/2){const u=((cutHi+FADE/2)-i)/FADE;v*=u<=0?0:.5-.5*Math.cos(Math.PI*u)}return v};
   const cutNow=()=>cutLo>-1e8||cutHi<1e8;
-  const analyse=(S,pos)=>{
+  const analyse=(S,/** @type {number} */ pos)=>{
    re.fill(0);im.fill(0);const s0=pos-N/2,x0=xs[0],x1=C>1?xs[1]:null;
    const i0=Math.max(0,-s0),i1=Math.min(N,L-s0),seg=cutNow();
    for(let i=i0;i<i1;i++){const t=s0+i,ww=seg?w[i]*segW(i):w[i];re[i]=x0[t]*ww;if(x1)im[i]=x1[t]*ww}
@@ -256,7 +256,7 @@ function makeXenStretch(){
  }
 
  /* ---------- XS-STRETCH-02: Formant Preservation (stereo-linked log-envelope transfer) ---------- */
- function preserveFormants(shifted,orig,sr,time){
+ function preserveFormants(shifted,orig,sr,/** @type {number} */ time){
   const C=shifted.length,outLen=shifted[0].length,inLen=orig[0].length;
   const N=pow2(Math.round(2048*sr/48000)),H=N>>2,K=(N>>1)+1,R=256,minHz=60,maxHz=Math.min(16000,sr*.46);
   const span=Math.log(maxHz/minHz),binHz=sr/N,envW=Math.max(2,Math.round((R-1)*(Math.LN2/5)/span));
@@ -328,7 +328,7 @@ function makeXenStretch(){
  }
 
  /* ---------- Kaiser-windowed sinc resampler: y[n] = x(n·step), anti-aliased when step > 1 ---------- */
- function resample(x,step,outLen){
+ function resample(x,/** @type {number} */ step,/** @type {number} */ outLen){
   const cut=Math.min(1,1/step)*.97,half=Math.ceil(32/cut),PH=512,beta=9;
   const tab=new Float64Array((2*half+1)*(PH+1));
   for(let ph=0;ph<=PH;ph++)for(let k=-half;k<=half;k++){const d=k-ph/PH,u=d/(half+1),win=Math.abs(u)>=1?0:besselI0(beta*Math.sqrt(1-u*u))/besselI0(beta),s=d===0?cut:Math.sin(Math.PI*cut*d)/(Math.PI*d);tab[ph*(2*half+1)+k+half]=s*win}
@@ -344,7 +344,7 @@ function makeXenStretch(){
 
  /** the band plan for a sample rate: crossovers and window sizes */
  function bandPlan(sr){
-  const sc=sr/48000,P=n=>pow2(Math.round(n*sc));
+  const sc=sr/48000,P=(/** @type {number} */ n)=>pow2(Math.round(n*sc));
   /* measured (docs/PATCH_XS-STRETCH-01.md): a 55 Hz bass keeps its harmonics ~50 dB above the gaps (one 2048 window: ~10 dB) */
   return {cross:[{fc:300,trans:160},{fc:1500,trans:600},{fc:6000,trans:2000}],bands:[{name:'bass',N:P(8192)},{name:'low-mid',N:P(4096)},{name:'mid',N:P(2048)},{name:'high',N:P(512)}]};
  }

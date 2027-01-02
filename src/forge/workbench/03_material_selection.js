@@ -62,7 +62,7 @@ function __createF341MaterialSelection(clamp, allowedMaterialModel) {
                 }
                 if (spans = spans.filter(([a, b]) => b - a >= minSpan), !spans.length) throw Error("This similarity tolerance produces no sufficiently long material window. Increase tolerance, choose Continuous Motion, or manually include a region.");
             }
-            const atLevel = x => model.levels?.[Math.min(model.levels.length - 1, Math.max(0, Math.round(x / model.levelHop)))] ?? 1, windows = spans.filter(([a, b]) => b - a >= minSpan).slice(0, 128).map(([a, b], id) => ({
+            const atLevel = (/** @type {number} */ x) => model.levels?.[Math.min(model.levels.length - 1, Math.max(0, Math.round(x / model.levelHop)))] ?? 1, windows = spans.filter(([a, b]) => b - a >= minSpan).slice(0, 128).map(([a, b], id) => ({
                 id: id,
                 startSample: a,
                 endSample: b,
@@ -147,7 +147,7 @@ function __createF341MaterialSelection(clamp, allowedMaterialModel) {
         return lo + (cycle <= span ? cycle : 2 * span - cycle);
     };
     const spectralWeight = function(hz, f0, binHz, kind, evidence, model, sourceCenter, cfg) {
-        let distance, tonal = cfg.params.tonal, noise = cfg.params.noise;
+        let /** @type {number} */ distance, tonal = cfg.params.tonal, noise = cfg.params.noise;
         for (const r of cfg.localRegions ?? localRegions(model, cfg)) sourceCenter >= r.startSample && sourceCenter <= r.endSample && ("texture" === r.role && (noise *= 1.75, 
         tonal *= .5), "tonal" === r.role && (tonal *= 1.5, noise *= .5));
         if (1 === tonal && 1 === noise) return 1;

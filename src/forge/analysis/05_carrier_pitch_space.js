@@ -4,17 +4,17 @@
    -1 = spread: the same transform continued the other way (away from the compressed space), so the picture is played wider. */
 function __forgeDetuneAmount(value){return Number.isFinite(value)?Math.max(-1,Math.min(1,value)):0}
 /* hz (as drawn) -> hz (as rendered), unclamped; null when Detune is off. One owner for the render and for the left Hz axis. */
-function __forgeDetuneMapper(/** @type {Xen.SpectralGrid} */ grid,value){const amount=__forgeDetuneAmount(value);if(!amount||!grid)return null;const root=JU(grid);return hz=>2**((1-amount)*Math.log2(hz)+amount*p3e(Rt(hz,grid.height),grid.height,root))}
+function __forgeDetuneMapper(/** @type {Xen.SpectralGrid} */ grid,/** @type {number} */ value){const amount=__forgeDetuneAmount(value);if(!amount||!grid)return null;const root=JU(grid);return hz=>2**((1-amount)*Math.log2(hz)+amount*p3e(Rt(hz,grid.height),grid.height,root))}
 /* the drawn Hz whose rendered pitch is `target` (the mapping rises monotonically): null when no drawn Hz reaches it */
-function __forgeDetuneInverse(mapper,target){if(!mapper||!(target>0))return null;let lo=Math.log2(20),hi=Math.log2(20000);if(Math.log2(mapper(2**lo))>Math.log2(target)||Math.log2(mapper(2**hi))<Math.log2(target))return null;for(let i=0;i<40;i++){const mid=(lo+hi)/2;if(mapper(2**mid)<target)lo=mid;else hi=mid}return 2**((lo+hi)/2)}
-function __forgePeakRow(row,center,left,right){
+function __forgeDetuneInverse(mapper,/** @type {number} */ target){if(!mapper||!(target>0))return null;let lo=Math.log2(20),hi=Math.log2(20000);if(Math.log2(mapper(2**lo))>Math.log2(target)||Math.log2(mapper(2**hi))<Math.log2(target))return null;for(let i=0;i<40;i++){const mid=(lo+hi)/2;if(mapper(2**mid)<target)lo=mid;else hi=mid}return 2**((lo+hi)/2)}
+function __forgePeakRow(/** @type {number} */ row,/** @type {number} */ center,/** @type {number} */ left,/** @type {number} */ right){
  if(!(center>0&&left>0&&right>0))return row;
  const a=Math.log(left),b=Math.log(center),c=Math.log(right),curve=a-2*b+c;
  return curve<0?row+Math.max(-.5,Math.min(.5,.5*(a-c)/curve)):row;
 }
 function __forgeDetuneRenderGrid(/** @type {Xen.SpectralGrid} */ grid,value){
  const amount=__forgeDetuneAmount(value);if(!amount)return grid;
- const raw=/** @type {(hz: any) => number} */ (__forgeDetuneMapper(grid,amount)),mapHz=hz=>Math.max(20,Math.min(20000,raw(hz)));
+ const raw=/** @type {(hz: any) => number} */ (__forgeDetuneMapper(grid,amount)),mapHz=(/** @type {number} */ hz)=>Math.max(20,Math.min(20000,raw(hz)));
  const /** @type {any} */ out=new ph(grid.width,grid.height),doc=__f333ReadCarrier(grid);
  if(doc){
   const mapped={...doc,notes:doc.notes.map(note=>({...note,pitchHz:note.pitchHz.map(mapHz)}))};

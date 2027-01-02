@@ -3,7 +3,7 @@
 
 /* Combination DSP keeps donor PCM intact; only the synthetic stem is spectrally shaped. */
 function __f347CeciliaDSPFactory(){
-    const clamp = (x, a, b) => Math.min(b, Math.max(a, x));
+    /** @param {number} x @param {number} a @param {number} b */ const clamp = (x, a, b) => Math.min(b, Math.max(a, x));
     const yieldTask = () => new Promise(r => setTimeout(r, 0));
     const check = o => { if (o?.isCancelled?.())
         throw new DOMException('Sound calculation cancelled.', 'AbortError'); };
@@ -224,7 +224,7 @@ async function __f352RenderCecilia(job, donor, options = {}) {
 /* Heavy PCM work belongs to a disposable offline worker, never the audio graph. */
 var __F352Worker=(()=>{
   let serial=0;const active=new Map();
-  let bootScript;
+  let /** @type {string} */ bootScript;
   const getScript=()=>bootScript ??= 'self.postMessage({ready:true});\n'+__F352WorkerScript();
   function fallback(stage,job,input,options){
     const raw=job.model?.sourceGrains??job.model;

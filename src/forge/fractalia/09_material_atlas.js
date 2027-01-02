@@ -1,9 +1,9 @@
 /* Material revision 1. The full measured spectrum and full captured field are
    authoritative. Small families are descriptors, never a partial-count limit. */
 function createFractaliaMaterialEngine() {
- const {complexFFT:fft}=__forgeMaterialToolsFactory(),clamp=(v,a=0,b=1)=>Math.max(a,Math.min(b,v));
- const lerp=(a,b,t)=>a+(b-a)*t,tick=()=>new Promise(r=>setTimeout(r,0));
- function sample(/** @type {Float64Array} */ a,u){const x=clamp(u)*(a.length-1),i=Math.floor(x);return lerp(a[i],a[Math.min(i+1,a.length-1)],x-i)}
+ const {complexFFT:fft}=__forgeMaterialToolsFactory(),clamp=(/** @type {number} */ v,a=0,b=1)=>Math.max(a,Math.min(b,v));
+ const lerp=(/** @type {number} */ a,/** @type {number} */ b,/** @type {number} */ t)=>a+(b-a)*t,tick=()=>new Promise(r=>setTimeout(r,0));
+ function sample(/** @type {Float64Array} */ a,/** @type {number} */ u){const x=clamp(u)*(a.length-1),i=Math.floor(x);return lerp(a[i],a[Math.min(i+1,a.length-1)],x-i)}
  async function analyze(model,{check=()=>{},onProgress=/** @type {(...progress: any[]) => void} */ (()=>{})}={}) {
   const sr=model.sampleRate,windows=model.sourceIndex.windows;
   const shortest=Math.min(...windows.map(w=>w.endSample-w.startSample+1));
@@ -32,11 +32,11 @@ function createFractaliaMaterialEngine() {
   let entropy=0;for(const v of profile)if(v>0)entropy-=v*Math.log(v);const richness=clamp((peaks.length-1)/8);
   const root=peaks[0]?.hz||0,harmonicEnergy=peaks.reduce((s,p)=>s+(root>0&&Math.abs(p.hz/root-Math.round(p.hz/root))<.04?p.energy:0),0),peakEnergy=peaks.reduce((s,p)=>s+p.energy,0);
   const referenceConfidence=peaks.length>=3?harmonicEnergy/Math.max(1e-20,peakEnergy):0;
-  const quantile=q=>{let i=cdf.findIndex(v=>v>=q);i=Math.max(0,i);return frequencies[i]};
+  const quantile=(/** @type {number} */ q)=>{let i=cdf.findIndex(v=>v>=q);i=Math.max(0,i);return frequencies[i]};
   const families=Array.from({length:8},(_,i)=>({id:'donor-region-'+i,lo:quantile(i/8),center:quantile((i+.5)/8),hi:quantile((i+1)/8)}));
   check();onProgress(1);return {revision:1,size,sampleRate:sr,frequencies,cdf,profile:Array.from(profile),frames,peaks,families,richness,entropy,referenceHz:root,referenceConfidence,rms:Math.sqrt(energy/count),sourceSamples:count,floor,top};
  }
- function coordinate(atlas,hz,axis){
+ function coordinate(atlas,/** @type {number} */ hz,axis){
   if(axis==='absolute')return clamp(Math.log(Math.max(20,hz)/20)/Math.log(1000));
   if(axis==='relative')return clamp(Math.log2(Math.max(1,hz)/atlas.referenceHz)/6);
   return sample(atlas.cdf,Math.log(Math.max(atlas.floor,hz)/atlas.floor)/Math.log(atlas.top/atlas.floor));
@@ -58,9 +58,9 @@ function createFractaliaMaterialEngine() {
   const coverage=relations.modes.map(m=>{const q=m.signature.center/R,hits=atlas.frequencies.reduce((s,hz,i)=>s+atlas.profile[i]*Math.exp(-.5*((coordinate(atlas,hz,donor.axis)-q)/.1)**2),0);return {id:m.id,sourceEnergy:hits}});
   return {revision:1,rows:R,columns,signature,axis:donor.axis,coverage,donor:atlas};
  }
- function frame(mapping,recipe,ageSec,binHz,bins,diagnostics={}){
+ function frame(mapping,recipe,/** @type {number} */ ageSec,/** @type {number} */ binHz,/** @type {number} */ bins,diagnostics={}){
   const d=recipe.donor,p=recipe.params,A=mapping.donor,u=p.motion===0?0:clamp(ageSec/d.evolutionSec),pos=u*(mapping.columns.length-1),a=Math.floor(pos),b=Math.min(a+1,mapping.columns.length-1),t=pos-a;
-  const ca=mapping.columns[a],cb=mapping.columns[b],get=k=>lerp(ca[k],cb[k],t);
+  const ca=mapping.columns[a],cb=mapping.columns[b],get=(/** @type {string} */ k)=>lerp(ca[k],cb[k],t);
   // A global instrument signature is present even in staccato. Local evolution
   // and event age stay distinct from the source-window reading position.
   const profile=ca.profile.map((v,i)=>.45*mapping.signature[i]+.55*lerp(v,cb.profile[i],t));

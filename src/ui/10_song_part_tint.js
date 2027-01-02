@@ -16,11 +16,11 @@ const __XenSongPartTint = (() => {
   // repetition colours: 1, 2, 3 … (the edge of a card)
   const OCC_COLORS = ['#4ade80', '#f43f5e', '#facc15', '#22d3ee', '#c084fc', '#fb923c', '#e2e8f0', '#84cc16'];
   const HEX = /^#[0-9a-f]{6}$/i;
-  const letterColor = l => LETTER_COLORS[Math.max(0, String(l || 'A').charCodeAt(0) - 65) % LETTER_COLORS.length];
-  const occColor = occ => (occ > 0 ? OCC_COLORS[(occ - 1) % OCC_COLORS.length] : null);
+  const letterColor = (/** @type {string} */ l) => LETTER_COLORS[Math.max(0, String(l || 'A').charCodeAt(0) - 65) % LETTER_COLORS.length];
+  const occColor = (/** @type {number} */ occ) => (occ > 0 ? OCC_COLORS[(occ - 1) % OCC_COLORS.length] : null);
   const subLetter = k => (k < 26 ? String.fromCharCode(97 + k) : 'z' + (k - 25));
   /* the same section shade as the Wave Editor (hue turned per section) */
-  function shade(hex, k) {
+  function shade(/** @type {string} */ hex, /** @type {number} */ k) {
     const n = parseInt(String(hex).slice(1), 16), r = (n >> 16 & 255) / 255, g = (n >> 8 & 255) / 255, b = (n & 255) / 255;
     const mx = Math.max(r, g, b), mn = Math.min(r, g, b), l = (mx + mn) / 2, d = mx - mn;
     let h = 0; const s0 = d ? d / (1 - Math.abs(2 * l - 1)) : 0;
@@ -39,7 +39,7 @@ const __XenSongPartTint = (() => {
     const sub = m[3] ? (m[3].length === 1 ? m[3].charCodeAt(0) - 97 : 25 + Number(m[3].slice(1))) : -1;
     return { tag: m[1] + (m[2] || '') + (m[3] || ''), letter: m[1], occ: m[2] ? Number(m[2]) : 0, sub };
   }
-  function withTag(base, tag) {
+  function withTag(/** @type {string} */ base, /** @type {string | null | undefined} */ tag) {
     const b = String(base || '').replace(TAG_RE, '').trim();
     return tag ? (b ? b + ' · ' + tag : tag) : b;
   }
@@ -51,7 +51,7 @@ const __XenSongPartTint = (() => {
     try { const v = JSON.parse(localStorage.getItem(KEY) || '{}'); reg = v && typeof v === 'object' ? v : {}; } catch { reg = {}; }
     return reg;
   };
-  function remember(name, t) {
+  function remember(/** @type {string} */ name, /** @type {import('../ts/wave/songParts').PartTitle} */ t) {
     if (!name || !t || !HEX.test(t.main || '')) return;
     const r = load(), cur = r[name], next = { tag: t.tag, main: t.main.toLowerCase(), sub: (HEX.test(t.sub || '') ? t.sub : t.main).toLowerCase() };
     if (cur && cur.tag === next.tag && cur.main === next.main && cur.sub === next.sub) return;
@@ -61,7 +61,7 @@ const __XenSongPartTint = (() => {
   }
   /* {tag, main, sub} of a title, or null when it carries no part tag.
      main = the kind's colour (letter) · sub = section shade, else repetition colour, else main again (one colour = twice the same) */
-  function tintFor(name) {
+  function tintFor(/** @type {string} */ name) {
     const p = parse(name);
     if (!p) return null;
     const saved = load()[String(name)];
@@ -78,7 +78,7 @@ const __XenSongPartTint = (() => {
     return '#' + [(n >> 16) & 255, (n >> 8) & 255, n & 255].map((v, i) => Math.round(base[i] + (v - base[i]) * a).toString(16).padStart(2, '0')).join('');
   }
   /* a card in the session colour format: body (background) = main rubric, border = sub rubric */
-  function cardColors(name) {
+  function cardColors(/** @type {string} */ name) {
     const t = tintFor(name);
     return t ? { border: t.sub, background: dim(t.main) } : {};
   }

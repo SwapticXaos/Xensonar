@@ -2,7 +2,7 @@
    This file is the single owner of their parameter ranges, defaults and presets.
    It is plain data: no audio, no DOM, no storage. The DSP lives in the lazy Forge chunk. */
 function createForgeVoiceSpec(){
- const P=(min,max,def,step=.01)=>({min,max,def,step});
+ const P=(/** @type {number} */ min,/** @type {number} */ max,/** @type {number} */ def,step=.01)=>({min,max,def,step});
  // Shared by all three: envelope, stereo and the loop-aware room.
  const common={attack:P(.002,.6,.012,.001),release:P(.02,6,.35,.01),width:P(0,1,.7),space:P(0,1,.22),size:P(0,1,.45),tailWrap:P(0,1,1,1),level:P(.1,1.5,1)};
  const engines={
@@ -37,21 +37,21 @@ function createForgeVoiceSpec(){
     {id:'tritave',name:'Tritave Glass',params:{equave:3,density:2,body:1,center:700,span:6,spiral:0,pulse:.35,pulseRate:3,pulseRatio:3,sharp:.3,swirl:.6,space:.35,size:.65}},
     {id:'golden',name:'Golden Swarm',params:{equave:1.6180339887,density:1,body:1,center:480,span:5.5,spiral:-3,pulse:.6,pulseRate:5,pulseRatio:1.5,sharp:.5,swirl:1,space:.3,size:.6,width:1}}]}};
  const ids=Object.keys(engines),byMachine=Object.fromEntries(ids.map(id=>[engines[id].machineId,id]));
- const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
- function params(engine,input={}){
+ const clamp=(/** @type {number} */ v,a,b)=>Math.max(a,Math.min(b,v));
+ function params(/** @type {string} */ engine,input={}){
   const spec=engines[engine];if(!spec)throw Error('Unknown Forge voice: '+engine);
   const out={};for(const [key,p] of Object.entries(spec.params)){let v=Number(input?.[key]);if(!Number.isFinite(v))v=p.def;v=clamp(v,p.min,p.max);if(p.step===1)v=Math.round(v);out[key]=v}
   return out;
  }
- function recipe(engine,input){
+ function recipe(/** @type {string | import('../../ts/forge/synthLabs').ForgeVoiceEngine} */ engine,input){
   if(input&&input.schema!=null&&input.schema!=='xensonar.forge-voice')throw Error('This is not a Forge voice recipe');
   if(input&&input.version!=null&&input.version!==1)throw Error('Unsupported Forge voice recipe version');
   if(input&&input.engine!=null&&input.engine!==engine)throw Error('Recipe belongs to another listening mode');
   const preset=typeof input?.preset==='string'&&engines[engine]?.presets.some(p=>p.id===input.preset)?input.preset:null;
   return Object.freeze({schema:'xensonar.forge-voice',version:1,engine,preset,params:Object.freeze(params(engine,input?.params))});
  }
- const preset=(engine,id)=>{const p=engines[engine]?.presets.find(x=>x.id===id);if(!p)throw Error('Unknown preset');return recipe(engine,{preset:id,params:p.params})};
- return Object.freeze({engines,ids,byMachine,params,recipe,preset,engineOf:machineId=>byMachine[machineId]??null});
+ const preset=(/** @type {import('../../ts/forge/synthLabs').ForgeVoiceEngine} */ engine,id)=>{const p=engines[engine]?.presets.find(x=>x.id===id);if(!p)throw Error('Unknown preset');return recipe(engine,{preset:id,params:p.params})};
+ return Object.freeze({engines,ids,byMachine,params,recipe,preset,engineOf:(/** @type {string} */ machineId)=>byMachine[machineId]??null});
 }
 if(typeof module!=='undefined'&&module.exports)module.exports=createForgeVoiceSpec;
 /* Forge Voices · state owner for the G/H/I listening modes (Gahjer, Holgriot, Ingor).
@@ -60,17 +60,17 @@ if(typeof module!=='undefined'&&module.exports)module.exports=createForgeVoiceSp
    One recipe per mode; the draft is kept in localStorage and inside each Forge project. */
 const __ForgeVoices=(()=>{
  const spec=createForgeVoiceSpec(),STORAGE='xensonar.forge.voices.v1',listeners=new Set();
- let recipes={},revision=0,lastError=null,lastReport=null,runtime=null;
+ let recipes={},revision=0,/** @type {string | null} */ lastError=null,lastReport=null,runtime=null;
  for(const id of spec.ids)recipes[id]=spec.recipe(id);
  try{const raw=JSON.parse(localStorage.getItem(STORAGE)||'null');if(raw&&typeof raw==='object')for(const id of spec.ids)if(raw[id])try{recipes[id]=spec.recipe(id,raw[id])}catch{}}catch{}
  recipes=Object.freeze(recipes);
- const engineOf=spec.engineOf,is=machineId=>engineOf(machineId)!==null,snapshot=()=>recipes;
+ const engineOf=spec.engineOf,is=(/** @type {string} */ machineId)=>engineOf(machineId)!==null,snapshot=()=>recipes;
  const notify=()=>{for(const fn of listeners)try{fn()}catch(error){console.warn('[Forge Voices] View update',error)}};
  // A project without (or with a damaged) recipe for a mode keeps the current draft of that mode.
  function normalizeProject(input){if(!input||typeof input!=='object')return null;const out={};for(const id of spec.ids)if(input[id])try{out[id]=spec.recipe(id,input[id])}catch{}return Object.keys(out).length?out:null}
  // Only the parameters are sound. The preset name is a label.
- const semanticKey=(machineId,input)=>{const id=engineOf(machineId);return id+':'+JSON.stringify(spec.recipe(id,(input??recipes)[id]??recipes[id]).params)};
- function set(engine,input,{invalidate=true}={}){
+ const semanticKey=(/** @type {string} */ machineId,input)=>{const id=engineOf(machineId);return id+':'+JSON.stringify(spec.recipe(id,(input??recipes)[id]??recipes[id]).params)};
+ function set(/** @type {string | import('../../ts/forge/synthLabs').ForgeVoiceEngine} */ engine,input,{invalidate=true}={}){
   const next=spec.recipe(engine,input),previous=recipes[engine];if(JSON.stringify(next)===JSON.stringify(previous))return previous;
   const sound=JSON.stringify(next.params)!==JSON.stringify(previous.params);recipes=Object.freeze({...recipes,[engine]:next});
   try{localStorage.setItem(STORAGE,JSON.stringify(recipes))}catch{}
@@ -94,7 +94,7 @@ const __ForgeVoices=(()=>{
    The STFT DSP, Web Worker and Synth Lab UI live in src/forge/rich_transfer/*. */
 const __ForgePassageImplant=(()=>{
  const MACHINE_ID='rich-transfer-carrier',STORAGE='xensonar.forge.rich-transfer.v1';
- const clamp=(v,a,b)=>Math.max(a,Math.min(b,Number.isFinite(v)?v:a));
+ const clamp=(/** @type {number} */ v,/** @type {number} */ a,/** @type {number} */ b)=>Math.max(a,Math.min(b,Number.isFinite(v)?v:a));
  const FLOWS=['sync','half','reverse','reply','drift'];
  const GRIDS=['off','grid','triad','seventh'];
  const DEFAULTS=Object.freeze({
@@ -142,7 +142,7 @@ const __ForgePassageImplant=(()=>{
  };
  let state=makeRecipe({preset:'living-imprint',params:PRESETS[0].params});
  try{const raw=JSON.parse(localStorage.getItem(STORAGE)||'null');if(raw&&typeof raw==='object')state=makeRecipe(raw)}catch{}
- let activePassage=null,passageRevision=0,revision=0,lastError=null,lastReport=null,runtime=null;
+ let activePassage=null,passageRevision=0,revision=0,/** @type {string | null} */ lastError=null,lastReport=null,runtime=null;
  const listeners=new Set(), sourceListeners=new Set();
  const notify=()=>{for(const fn of listeners)try{fn()}catch(e){console.warn('[Rich Transfer] view update',e)}};
  const passages=__createForgeTransferPassages({
@@ -152,7 +152,7 @@ const __ForgePassageImplant=(()=>{
   loadLibrary:id=>__DonorLibraryF36.donorLibrary.load(id),
   prepareDonor:(source,isCancelled)=>__F353AnalysisCache.prepare(source,isCancelled)
  });
- let listening=false,lastSource=null,lastInputs=null;
+ let listening=false,/** @type {string | null} */ lastSource=null,lastInputs=null;
  function watchSources(){
   if(listening)return;
   listening=true;
@@ -206,7 +206,7 @@ const __ForgePassageImplant=(()=>{
   if(invalidate&&typeof __f333Persistence!=='undefined')__f333Persistence?.scheduleSave?.();
   notify();return state;
  }
- function preset(id){
+ function preset(/** @type {string} */ id){
   const found=PRESETS.find(p=>p.id===id);if(!found)return state;
   return set({preset:found.id,params:found.params});
  }
@@ -244,7 +244,7 @@ const __ForgePassageImplant=(()=>{
  }
  return Object.freeze({
   machineId:MACHINE_ID,presets:PRESETS,defaults:DEFAULTS,
-  is:id=>id===MACHINE_ID,
+  is:(/** @type {string} */ id)=>id===MACHINE_ID,
   snapshot:()=>state,
   setActivePassage,
   passageKey,
@@ -261,7 +261,7 @@ const __ForgePassageImplant=(()=>{
  });
 })();
 /* Listening modes that render themselves from the Carrier and are never replaced by a selected Donor. */
-const __forgeSelfMachine=id=>id==='emilia-nodal-carrier'||id==='fractalia-self-carrier'||__ForgeVoices.is(id)||__ForgePassageImplant.is(id);
+const __forgeSelfMachine=(/** @type {string} */ id)=>id==='emilia-nodal-carrier'||id==='fractalia-self-carrier'||__ForgeVoices.is(id)||__ForgePassageImplant.is(id);
 /* Modes whose heard PCM (not a generic carrier pattern) is what live destinations receive. */
 const __forgeRenderedMachine=id=>id==='fractalia-self-carrier'||__ForgeVoices.is(id)||__ForgePassageImplant.is(id);
 /* Shared access to one listening selection and one mounted transport owner.
@@ -271,7 +271,7 @@ const __ForgeListeningMode=(()=>{
  const emit=()=>{for(const fn of listeners)fn()};
  const value=()=>{const machine=pe.getState().carrierIntegralSelection.machineId,donor=Vt.getSnapshot().selected;
   return __F35611DonorIntent||donor&&!__forgeSelfMachine(machine)?'donor':LGe.find(x=>x.machineId===machine)?.id||'pure-dieter'};
- function choose(id,{prepare=true}={}){error='';__f333Stop();pe.setState(__f333Idle());
+ function choose(/** @type {string} */ id,{prepare=true}={}){error='';__f333Stop();pe.setState(__f333Idle());
   if(id==='donor'){__F35611DonorIntent=true;emit();if(prepare&&!__forgeRichActive(__F341Workbench.getConfig().params))void __f3562EnsureDonor().catch(e=>{if(value()==='donor'){error=e.message;emit()}})}
   else{const option=LGe.find(x=>x.id===id);if(!option)return;__F35611DonorIntent=false;Vt.selectCarrier();const s=pe.getState();if(option.harmonicXploreProfileId)s.setCarrierIntegralHarmonicXplore({profileId:option.harmonicXploreProfileId,source:'user'});s.setCarrierIntegralSelection({machineId:option.machineId,source:'user'});
    try{window.localStorage.setItem(__ForgePreferredListeningKey,option.machineId)}catch{};
@@ -325,7 +325,7 @@ const __ForgeTransportAccess=(()=>{
 /* Navigator audition belongs to the Forge idle manager. The tiny Play button
    uses a direct AudioBufferSourceNode (not xt.playBufferInternal), so it must
    register as busy from the beginning of async rendering until stop/onended. */
-let __f333NavigatorPreviewSource=null,__f333NavigatorPreviewGain=null,__f333NavigatorPreviewTicket=0;
+let /** @type {AudioBufferSourceNode | null} */ __f333NavigatorPreviewSource=null,/** @type {GainNode | null} */ __f333NavigatorPreviewGain=null,__f333NavigatorPreviewTicket=0;
 function __f333NavigatorPreviewIdleRelease(){
  if(!xt.__f333NavigatorPreviewActive)return;
  xt.__f333NavigatorPreviewActive=false;
@@ -544,7 +544,7 @@ function __ForgeRackVerticalAlign(/** @type {HTMLElement} */ rack){
  };
 }
 /** @this {any} */
-function __ForgeTransportRack(e){
+function __ForgeTransportRack(/** @type {Xen.Props<"updateMaterialExport">} */ e){
  return __xenGetDeferredFn("__ForgeTransportRack").apply(this, arguments);
 }
 
@@ -553,7 +553,7 @@ function __ForgeTransportRack(e){
 
 // Content and destination are separate: legacy role values stay readable in old
 // archives, but an imported sample is not restricted to one playback instrument.
-function __forgeMaterialRootHz(value){return typeof value==='number'&&Number.isFinite(value)&&value>0&&value<=24000?value:null;}
+function __forgeMaterialRootHz(/** @type {number} */ value){return typeof value==='number'&&Number.isFinite(value)&&value>0&&value<=24000?value:null;}
 
 /* xen-lazy:lab */
 

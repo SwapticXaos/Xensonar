@@ -33,7 +33,7 @@ const __XenHolomorph = (() => {
     const now = Date.now();
     if (cache.length && now - readAt < 1000) return cache;
     readAt = now;
-    let text = null;
+    let /** @type {string | null} */ text = null;
     try { text = localStorage.getItem(STORE); } catch {}
     if (cache.length && text === raw) return cache;
     raw = text;
@@ -91,7 +91,7 @@ const __XenHolomorph = (() => {
     if (Math.abs(level - exprLast) > 0.003) { exprLast = level; syncGain('keyboard'); }
     const x = gradient();
     for (const f of followers.values()) {
-      let target;
+      let /** @type {number} */ target;
       if (f.mode === 'cursor') {
         if (!(focus > 0)) continue;
         target = focus;

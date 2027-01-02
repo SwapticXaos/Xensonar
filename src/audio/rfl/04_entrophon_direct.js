@@ -94,7 +94,7 @@ function __xenRflEntEvict(s){
 /** @param {any} ctx @param {any} refs @param {any} pattern @param {number} ratio @param {number} beatSec */
 function __xenRflEntPrepare(ctx,refs,pattern,ratio,beatSec){
  const bus=refs?.gainRef?.current;if(!bus||!pattern?.notes||!Number.isFinite(ratio)||!(beatSec>0))return false;
- const tracks=new Map(pattern.tracks.map(/** @param {any} t */ t=>[t.id,t])),active=new Set(pattern.activeTrackIds),rep=typeof Xye==='function'?Xye(pattern.repetitionModel):2;let any=false,s=null;
+ const tracks=new Map(pattern.tracks.map(/** @param {any} t */ t=>[t.id,t])),active=new Set(pattern.activeTrackIds),rep=typeof Xye==='function'?Xye(pattern.repetitionModel):2;let any=false,/** @type {import('../../ts/live/rootFollowVoices').NoteRenderSession | null} */ s=null;
  for(const note of pattern.notes){
   const track=tracks.get(note.trackId),presetId=note.instrumentPresetOverride??track?.instrumentPreset??null;
   if(typeof presetId!=='string'||!presetId.startsWith('entrophon:')||!track||track.enabled===false||!active.has(track.id)||note.velocity<=0||note.gate<=0)continue;

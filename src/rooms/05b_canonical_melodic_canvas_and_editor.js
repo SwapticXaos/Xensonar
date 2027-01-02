@@ -2,13 +2,13 @@
  * Canonical Melodic Loop interactive piano-roll/microtonal canvas renderer, lane editing, and audio-paint helpers.
  * Sequential IIFE slice of js-018-xen-room-canonical split from 05_canonical_melodic_composer_and_canvas.js.
  */
-function xQe(/** @type {Xen.DrumGrid} */ e, /** @type {Xen.DrumGrid} */ t, n, r, a, o) {
+function xQe(/** @type {Xen.DrumGrid} */ e, /** @type {Xen.DrumGrid} */ t, n, r, a, /** @type {number} */ o) {
   const i = im(e.useCustom ? e : t);
   ((i.useCustom = !0), (i.presetSource = n));
   const s = [...(i.laneSteps[r] ?? [])];
   return ((s[a] = o), (i.laneSteps[r] = s), i);
 }
-function wQe(/** @type {Xen.DrumGrid} */ e, t, n) {
+function wQe(/** @type {Xen.DrumGrid} */ e, t, /** @type {number} */ n) {
   return e.useCustom
     ? im(wg(e, n, e.segmentsPerBar, e.segmentMarkers))
     : WR(t, n, e.segmentsPerBar, e.segmentMarkers);
@@ -133,7 +133,7 @@ function OQe(e) {
           : MQe(R, e.visibleDrumComputer, e.grooveMachine.drumPattern, b, w);
       });
     },
-    n = (f, b, g) => {
+    n = (f, b, /** @type {number} */ g) => {
       e.onLiveDrumEdit?.();
       e.setDrumComputer((y) => xQe(y, e.visibleDrumComputer, e.grooveMachine.drumPattern, f, b, g));
     };
@@ -325,7 +325,7 @@ function _Qe(e) {
       const t = () => {
           e.drumNavDragRef.current = null;
         },
-        n = (r) => {
+        n = (/** @type {MouseEvent} */ r) => {
           const a = e.drumNavDragRef.current,
             /** @type {HTMLElement} */ o = e.drumNavigatorRef.current;
           if (!a || !o) return;
@@ -1480,7 +1480,7 @@ function eUe() {
 function tUe(/** @type {Xen.LoopComposer} */ e, /** @type {Xen.ComposerNote} */ t) {
   return __CP.resolveMaterialNotePitchStatus(e, t, wa(e, t), om(), fs(t));
 }
-function o0(/** @type {CanvasRenderingContext2D} */ e, t, n, r, a, o) {
+function o0(/** @type {CanvasRenderingContext2D} */ e, /** @type {number} */ t, /** @type {number} */ n, /** @type {number} */ r, /** @type {number} */ a, /** @type {number} */ o) {
   const i = Math.max(0, Math.min(o, Math.abs(r) * 0.5, Math.abs(a) * 0.5));
   (e.beginPath(),
     e.moveTo(t + i, n),
@@ -1878,10 +1878,10 @@ function iUe(/** @type {AudioBuffer} */ e, t = 192) {
     Array.from({ length: a }, (_, f) => e.getChannelData(f)), e.length, t
   );
 }
-async function sUe(e) {
+async function sUe(/** @type {string | null} */ e) {
   const t = await gw(e);
   if (!t || typeof window > "u") return null;
-  let a = null;
+  let /** @type {AudioBuffer | null} */ a = null;
   if (globalThis.__XenAudioDecode?.decode) {
     a = await globalThis.__XenAudioDecode.decode(t, { name: t.name || "", type: t.type || "" });
   } else {
@@ -1901,10 +1901,10 @@ async function sUe(e) {
   }
   return a ? { peaks: iUe(a), durationSec: Math.max(0.001, a.duration || 0.001) } : null;
 }
-function lUe(e) {
+function lUe(/** @type {string | null} */ e) {
   return gy.get(e) ?? null;
 }
-function cUe(e) {
+function cUe(/** @type {string | null} */ e) {
   if (gy.has(e)) return Promise.resolve(gy.get(e) ?? null);
   const t = pP.get(e);
   if (t) return t;
@@ -2329,13 +2329,13 @@ function hUe(e) {
     de
   ]),
     P.useEffect(() => {
-      const oe = (re) => {
+      const oe = (/** @type {EventTarget | null} */ re) => {
           const le = t.current,
             Ae = re;
           n.current = !!le && !!Ae && le.contains(Ae);
         },
-        ue = (re) => oe(re.target),
-        fe = (re) => oe(re.target),
+        ue = (/** @type {PointerEvent} */ re) => oe(re.target),
+        fe = (/** @type {FocusEvent} */ re) => oe(re.target),
         he = () => {
           const re = t.current,
             le = document.activeElement;
@@ -2384,7 +2384,7 @@ function gUe(/** @type {Xen.Props<'spectralData' | 'loopComposer'>} */ e) {
         (e.redoStackRef.current = []),
         e.setHistoryVersion((p) => p + 1));
     },
-    n = (d) => {
+    n = (/** @type {import('../ts/melodic/melodicRoom').ComposerUndoStep} */ d) => {
       ((e.loopComposerUndoStackRef.current = AA(
         e.loopComposerUndoStackRef.current,
         w$(d),
@@ -2393,7 +2393,7 @@ function gUe(/** @type {Xen.Props<'spectralData' | 'loopComposer'>} */ e) {
         (e.loopComposerRedoStackRef.current = []),
         e.setHistoryVersion((p) => p + 1));
     },
-    r = (d, p) => {
+    r = (d, /** @type {string} */ p) => {
       fUe({
         snapshot: d,
         patternVariantsRef: e.loopPatternVariantsRef,

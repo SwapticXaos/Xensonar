@@ -23,7 +23,7 @@ function __xenM11HydrationFactory(storage,metaStore,mirrorSupplier){
    if(mirror?.get){
     // A delayed or blocked IndexedDB must never hold an already available V2
     // draft hostage. The old canonical row remains available immediately.
-    let timeout;
+    let /** @type {number | undefined} */ timeout;
     try{
      viaMirror=await Promise.race([
       Promise.resolve().then(()=>mirror.get(id)).catch(()=>null),

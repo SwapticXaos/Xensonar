@@ -6,7 +6,7 @@
  'use strict';
  if(typeof window==='undefined'||window.__XenLCR1B)return;
  const intervalMs=2000, capacity=12000;
- let enabled=false, timer=null, lastSeq=0, missing=0, overflow=0;
+ let enabled=false, /** @type {number | null} */ timer=null, lastSeq=0, missing=0, overflow=0;
  let records=[],marks=[], samplesSeen=0,startedAt=null,stoppedAt=null;
  const now=()=>({unixMs:Date.now(),perfNowMs:performance.now(),timeOriginMs:performance.timeOrigin||null});
  function harvest(){

@@ -1325,7 +1325,7 @@ if (typeof window !== "undefined") window.__XenNodalBuiltinTroodle = __XenNodalB
 
 // A generated network is ordinary Nodal data. No editor or installation is mutated.
 function generateNodalInstrument(random = Math.random) {
-  const pick = (values) => values[Math.floor(random() * values.length)],
+  const pick = (/** @type {string[]} */ values) => values[Math.floor(random() * values.length)],
     count = 3 + Math.floor(random() * 3);
   const nodes = Array.from({ length: count }, (_, i) => ({
     id: "discovery-" + i,

@@ -1,5 +1,5 @@
 // One payload/fallback contract for all four Material/Gestalt worker owners.
-function __createForgePCMWorker(script, label, renderer) {
+function __createForgePCMWorker(script, /** @type {string} */ label, renderer) {
     // P9/M3: Worker bootstraps are offline-only. Do not serialize their
     // (large) factory sources before any Forge render requests them.
     // Keep the historical .script accessor's exact result for compatibility.

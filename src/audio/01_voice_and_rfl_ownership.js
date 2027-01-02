@@ -425,7 +425,7 @@ function Kpe(e) {
           e.installationFieldConfig.residentMode
         ));
     },
-    setMyzelModeAndPower: (mode) => {
+    setMyzelModeAndPower: (/** @type {string} */ mode) => {
       e.topologyLoopErrorRef.current = null;
       e.setMyzelTopologyMode(mode);
       e.setSystemState(
@@ -618,8 +618,8 @@ const particleSoundCatalog = {
   isPreset: (id) => particlePresetIds.has(id) || __XenClassicSounds.has(id),
   presetOf: (id) => LF(id)?.particlePresetId
 };
-const particleSound = (selectionId) => readParticleSound(selectionId, particleSoundCatalog);
-const particlePitch = (rootHz, ratio) =>
+const particleSound = (/** @type {string} */ selectionId) => readParticleSound(selectionId, particleSoundCatalog);
+const particlePitch = (/** @type {number} */ rootHz, /** @type {number} */ ratio) =>
   __XenTs_particleSound.particlePitch(rootHz, ratio, __XenOctaves.factor("particle"));
 /** `held`: false, true for the interval of Backspace / right-click (UI-HOLD-INTERVAL-01), or a factor. */
 const waveToneHz = (/** @type {{ lineHz: any; sector?: any; held?: any; lane?: string; exact?: boolean }} */ { lineHz, sector, held, lane = "wave", exact }) =>
@@ -875,7 +875,7 @@ function NS(e) {
 }
 /* Request success precedes durable commit. Own the connection through the
    transaction's final event, including a late abort after request success. */
-async function __xenIDBTransaction(schema, mode, operation, message) {
+async function __xenIDBTransaction(schema, /** @type {undefined | 'readonly' | 'readwrite' | 'versionchange'} */ mode, operation, /** @type {string} */ message) {
   const db = await NS(schema);
   return new Promise((resolve, reject) => {
     let tx,
@@ -922,16 +922,16 @@ async function __xenIDBTransaction(schema, mode, operation, message) {
     }
   });
 }
-async function em(e, t) {
+async function em(e, /** @type {string} */ t) {
   return (await __xenIDBTransaction(e, "readonly", (store) => store.getAll(), t)) ?? [];
 }
-async function Uhe(e, t, n) {
+async function Uhe(e, /** @type {string} */ t, /** @type {string} */ n) {
   return (await __xenIDBTransaction(e, "readonly", (store) => store.get(t), n)) ?? null;
 }
-async function bg(e, t, n) {
+async function bg(e, t, /** @type {string} */ n) {
   await __xenIDBTransaction(e, "readwrite", (store) => store.put(t), n);
 }
-async function OS(e, t, n) {
+async function OS(e, /** @type {string} */ t, /** @type {string} */ n) {
   await __xenIDBTransaction(e, "readwrite", (store) => store.delete(t), n);
 }
 /* DRUM-LANE-EQ-01: one versioned, neutral-by-default lane EQ contract.

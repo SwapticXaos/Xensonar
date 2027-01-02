@@ -33,7 +33,7 @@ function f319AcousticPlan(buffer,range,markers=[]) {
   for(const marker of items){
     const fullIndex=Math.round(Number(marker.timeMs)*sampleRate/1000),sampleIndex=fullIndex-start;
     const id=String(marker.id||'unknown');
-    let reason=null;
+    let /** @type {string | null} */ reason=null;
     if(!Number.isFinite(fullIndex)||!Number.isInteger(fullIndex))reason='invalid-offset';
     else if(sampleIndex<0||sampleIndex>=end-start)reason='outside-crop';
     else if(sampleIndex+f319AcousticFrames>end-start)reason='not-enough-frames';

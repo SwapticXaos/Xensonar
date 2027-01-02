@@ -20,7 +20,7 @@ function __xenRflNodalInstrument(presetId,bank){
  let cache=embedded?__xenRflNodalBanks.get(bank):__xenRflNodalLibraryCache;
  if(!cache){cache=new Map();__xenRflNodalBanks.set(bank,cache)}
  if(cache.has(presetId))return cache.get(presetId);
- let instrument=null;
+ let /** @type {import('../../ts/nodal/instrument').NodalInstrument | null} */ instrument=null;
  try{instrument=embedded&&bank[presetId]?__XenNodalModel.normalize(bank[presetId]):(typeof nodalFindInstrument==='function'?nodalFindInstrument(presetId,null):null)}catch{instrument=null}
  if(instrument||embedded)cache.set(presetId,instrument);
  return instrument;
@@ -91,7 +91,7 @@ function __xenRflNodalNote(e){
  if(e.fadeOutSec>0)options.releaseSec=Math.max(.006,Math.min(3,e.fadeOutSec));
  if(e.localField&&typeof resolveNodalArticulationFields==='function'){try{Object.assign(options,resolveNodalArticulationFields(instrument.articulation,e.localField,true,[]))}catch{}}
  const at=Math.max(e.noteStart,ctx.currentTime+.002);
- let voice=null;try{voice=player.noteOn(instrument,options,at)}catch{voice=null}
+ let /** @type {import('../../ts/nodal/player').NoteHandle | null} */ voice=null;try{voice=player.noteOn(instrument,options,at)}catch{voice=null}
  if(voice){__xenRflNodalStats.played++;voice.started?.catch?.(()=>{});
   // remembered for the root following of sounding notes (__xenRflNodalRetune), like the synth voices' frequencyTargets
   const sess=__xenRflNodalSessions.get(e.refs),base=Number(e.baseFrequency);

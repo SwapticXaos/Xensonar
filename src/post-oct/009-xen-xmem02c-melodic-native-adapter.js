@@ -14,10 +14,10 @@
  const LEGACY='xensonar-melodic-loop-projects-v1';
  const repo=window.XenSonarXMemMelodicRepositoryPilot;
  let state='inactive',revision=null,projection=null,busy=false,lastError='';
- let persistentSelected=false,bootstrapPromise=null,markerRaw=null,selecting=false;
+ let persistentSelected=false,bootstrapPromise=null,/** @type {string | null} */ markerRaw=null,selecting=false;
  const clone=value=>JSON.parse(JSON.stringify(value));
- const fail=msg=>{throw Error('XMEM-02C.2: '+msg)};
- function validateMarker(raw){
+ const fail=(/** @type {string} */ msg)=>{throw Error('XMEM-02C.2: '+msg)};
+ function validateMarker(/** @type {string} */ raw){
   let m;try{m=JSON.parse(raw)}catch{fail('Persistent authority marker is not JSON')}
   if(!m||typeof m!=='object'||Array.isArray(m)||
     Object.keys(m).sort().join(',')!=='db,mode,source,version'||
@@ -195,7 +195,7 @@
   }catch(error){block(error);throw error}
   finally{selecting=false}
  }
-function intentBlocked(reason){
+function intentBlocked(/** @type {string} */ reason){
  state='blocked';lastError=String(reason);projection=null;revision=null;announce();
 }
 /** @param {any} [opts] */

@@ -67,7 +67,7 @@ async function Rve(e) {
     }),
     toMultitrack = e.target === "multitrack",
     toMaterial = e.target === "material";
-  let exportMessage;
+  let /** @type {string} */ exportMessage;
   /* STEMS-05: a take recorded with stems goes to the Multitrack as its separate stems (a cropped range falls back to the stereo file) */
   const stemRun =
     toMultitrack && !i.isCrop && globalThis.__XenStemRecorder?.hasKept?.()
@@ -2888,7 +2888,7 @@ function DW(e) {
     p = 0,
     f = 0,
     b = 0;
-  const trace = (options, reason) => {
+  const trace = (options, /** @type {string} */ reason) => {
       if (typeof __XenAudioProbe !== "undefined" && __XenAudioProbe.enabled)
         __XenAudioProbe.record("direct-input", "wave", reason, void 0, options?.traceId);
     },

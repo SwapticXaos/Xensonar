@@ -10,10 +10,10 @@ function sY() {
     t = 0,
     n = 0;
   return {
-    tryStart(r, a, o, i, traceId) {
+    tryStart(/** @type {import('../ts/runtime/voiceAdmission').VoiceAdmissionSource} */ r, a, /** @type {number} */ o, /** @type {boolean} */ i, traceId) {
       // Same original limits: <=8 waves, <=2 secondary sources / 32ms;
       // trace is opt-in and entirely outside the audio rendering callback.
-      let why = null;
+      let /** @type {string | null} */ why = null;
       if (!Number.isFinite(a)) why = "invalid-time";
       else if (!i) why = "external-capacity";
       else if (o >= 96) why = "scheduled-voices";
@@ -54,7 +54,7 @@ function xY() {
 function Ii(/** @type {AudioContext} */ e) {
   return e?.currentTime ?? xY();
 }
-function MY(e, t, n = 0) {
+function MY(/** @type {number} */ e, /** @type {number} */ t, n = 0) {
   const r = Math.max(1e-4, t);
   return Math.ceil((e + Math.max(0, n)) / r) * r;
 }
@@ -82,7 +82,7 @@ const EY = (/** @type {Record<string, any>} */ { getAudioNow: e, shouldRun: t, t
       x = () => {
         ((c = 0), (d = 0), (p = 0), (f = 0), (b = 0));
       },
-      A = (v, w) => {
+      A = (/** @type {string} */ v, w) => {
         if (!g.has(v)) {
           g.add(v);
           try {
@@ -90,7 +90,7 @@ const EY = (/** @type {Record<string, any>} */ { getAudioNow: e, shouldRun: t, t
           } catch {}
         }
       },
-      M = (v) => {
+      M = (/** @type {number} */ v) => {
         if (!r || b === 0 || (c === 0 && (c = v), v - c < 480)) return;
         const w = {
           avgFrameMs: d / b,
@@ -113,7 +113,7 @@ const EY = (/** @type {Record<string, any>} */ { getAudioNow: e, shouldRun: t, t
         const v = ++s;
         ((l = 0), x());
         const w = () => i && s === v,
-          R = (k) => {
+          R = (/** @type {number} */ k) => {
             if (!w()) return;
             o = 0;
             const I = l > 0 ? Math.max(0, k - l) : 16.7;
@@ -202,7 +202,7 @@ function wo(e, t, n) {
       (rl.issued += 1),
       true);
 }
-function o2(/** @type {AudioParam} */ e, t, n) {
+function o2(/** @type {AudioParam} */ e, /** @type {number} */ t, /** @type {number} */ n) {
   const r = "set-value-at-time";
   return uF(_0.get(e), r, t, 0, n)
     ? ((rl.skipped += 1), false)
@@ -216,8 +216,8 @@ try {
 } catch {}
 const NY = ["drone", "particles", "waves", "myzel"],
   Vz = /* @__PURE__ */ new WeakMap(),
-  Ap = (e, t) => !!e && !!t?.enabled && (t.send ?? 0) > 2e-3,
-  Od = (e, t) => !!e && NY.some((n) => Ap(true, t[n])),
+  Ap = (/** @type {boolean} */ e, t) => !!e && !!t?.enabled && (t.send ?? 0) > 2e-3,
+  Od = (/** @type {boolean} */ e, t) => !!e && NY.some((n) => Ap(true, t[n])),
   Xm = (/** @type {GainNode | null | undefined} */ e, /** @type {boolean} */ t) => {
     e && Vz.set(e, t);
   },
@@ -237,21 +237,21 @@ function g1(e, t) {
 function wb(/** @type {GainNode} */ e, /** @type {number} */ t, /** @type {number} */ n) {
   Io(e.gain, t, n, 0.08);
 }
-const jn = (e) => clampNum(e, 0, 1),
-  b1 = (e, t, n) => {
+const jn = (/** @type {number} */ e) => clampNum(e, 0, 1),
+  b1 = (/** @type {number} */ e, /** @type {number} */ t, /** @type {number} */ n) => {
     if (!Number.isFinite(e)) return t;
     const r = t - e;
     return Math.abs(r) <= n ? t : e + Math.sign(r) * n;
   },
   OY = [1, 16 / 15, 9 / 8, 6 / 5, 5 / 4, 4 / 3, 11 / 8, 3 / 2, 8 / 5, 5 / 3, 7 / 4, 15 / 8, 2],
-  Ld = (e, t, n) => {
+  Ld = (/** @type {number} */ e, /** @type {number} */ t, /** @type {number} */ n) => {
     let r = Math.max(1e-3, e);
     for (; r < t;) r *= 2;
     for (; r > n;) r *= 0.5;
     return clampNum(r, t, n);
   },
-  Rx = (e, t) => Math.abs(Math.log2(Math.max(1e-6, e) / Math.max(1e-6, t))),
-  _Y = (e) => {
+  Rx = (/** @type {number} */ e, /** @type {number} */ t) => Math.abs(Math.log2(Math.max(1e-6, e) / Math.max(1e-6, t))),
+  _Y = (/** @type {number} */ e) => {
     let t = Math.max(1e-6, e);
     for (; t < 1;) t *= 2;
     for (; t >= 2;) t *= 0.5;
@@ -262,7 +262,7 @@ const jn = (e) => clampNum(e, 0, 1),
     }
     return n;
   },
-  zY = (e, t) => {
+  zY = (/** @type {import('../ts/live/masterGraph').SpectralPeak[]} */ e, /** @type {number} */ t) => {
     if (!e.length) return { rootHz: t, clarity: 0, tension: 0.5, spread: 0.5 };
     const n = /* @__PURE__ */ new Map();
     for (const c of e.slice(0, 10))
@@ -1571,7 +1571,7 @@ const KY = (/** @type {AnalyserNode} */ e, /** @type {import('../ts/live/masterG
   Cx = { down: "BracketLeft", up: "Minus" },
   lJ = [",", ";"],
   cJ = [".", ":"],
-  w5 = (e, t) => {
+  w5 = (e, /** @type {string} */ t) => {
     const /** @type {HTMLElement} */ n = e;
     return !n || typeof n.closest != "function"
       ? false
@@ -1695,7 +1695,7 @@ const __XenKeyboardLayout = (() => {
       return () => listeners.delete(callback);
     },
     keycaps: () => keys[selected],
-    set: (layout) => {
+    set: (/** @type {string} */ layout) => {
       if ((layout !== "de" && layout !== "en") || layout === selected) return;
       selected = layout;
       try {
@@ -1755,7 +1755,7 @@ function __xenStepRatios(steps, tracked) {
   if (!labels.length) return out;
   for (const c of steps) {
     if (!(c > 0)) continue;
-    let best = null,
+    let /** @type {string | null} */ best = null,
       bd = 0.15 + 1e-9;
     for (const l of labels) {
       const d = Math.abs(__xenRatioCents(l) - c);
@@ -1902,7 +1902,7 @@ const mu = 1100,
     odd_bloom: [1, 0, 0, 0.52, 0, 0.84, 0, 0, 0.38, 0, 0.7, 0, 0.28, 0, 0.92, 0],
     choir: [0.82, 0.34, 0, 0.56, 0.2, 0.74, 0.12, 0.46, 0.88, 0.3, 0, 0.6, 0.16, 0.7, 0.1, 0.42]
   },
-  PJ = (e, t) => kJ[e][t % 16] ?? 0,
+  PJ = (/** @type {string} */ e, /** @type {number} */ t) => kJ[e][t % 16] ?? 0,
   gF = [
     {
       id: "12edo",
@@ -2651,7 +2651,7 @@ const mu = 1100,
   },
   /** Own copy of the overtone mix of every drone preset.
    * @returns {Record<string, import('../ts/live/liveState').OvertoneMix>} */
-  pj = (e) => {
+  pj = (/** @type {Record<string, import('../ts/live/liveState').OvertoneMix>} */ e) => {
     const t = /** @type {Record<string, any>} */ ({});
     for (const n of dg) t[n.value] = { ...e[n.value] };
     return t;
@@ -2694,8 +2694,8 @@ const mu = 1100,
       : (["audio/webm;codecs=opus", "audio/webm", "audio/mp4", "audio/ogg;codecs=opus"].find((t) =>
           MediaRecorder.isTypeSupported(t)
         ) ?? ""),
-  ZJ = (e, t) => yS(e, t),
-  eZ = (e, t, n) => {
+  ZJ = (/** @type {number} */ e, /** @type {number} */ t) => yS(e, t),
+  eZ = (e, /** @type {string} */ t, /** @type {number} */ n) => {
     const r = Math.max(1, Math.round(n));
     if (!e.length) return [];
     const a = [...e].sort((l, c) => l.node.ratio - c.node.ratio || c.amount - l.amount),
@@ -2724,26 +2724,26 @@ const mu = 1100,
   },
   tZ = 3;
 let fj = Up;
-const nZ = (e) => {
+const nZ = (/** @type {number | import('../ts/core/units').FrequencyHz} */ e) => {
   fj = Number.isFinite(e) && e > 0 ? e : Up;
 };
-const cw = (e) => {
+const cw = (/** @type {number | import('../ts/core/units').FrequencyHz} */ e) => {
   const t = Number.isFinite(e) && e > 0 ? e : Up;
   return { min: t / Math.pow(2, tZ), max: t };
 };
 const gj = () => cw(fj);
 /* UI-LIQUID-01: grid spacing absolute (default) / logarithmic / guitar frets (Controls & Settings) */
-const Qa = (e) => {
+const Qa = (/** @type {number} */ e) => {
   const { min: t, max: n } = gj(),
     r = 1 - clampNum(e, 0, ir) / ir;
   return __xenGridSpacingHz(r, t, n);
 };
-const Zs = (e) => {
+const Zs = (/** @type {number | null} */ e) => {
   const { min: t, max: n } = gj(),
     r = __xenGridSpacingR(e, t, n);
   return clampNum((1 - r) * ir, 0, ir);
 };
-const k5 = (e, t) => {
+const k5 = (e, /** @type {number} */ t) => {
   const n = clampNum(t, 0, 1),
     r = Math.abs(n - 0.5) * 2;
   switch (e) {
@@ -2764,14 +2764,14 @@ const k5 = (e, t) => {
       return 0;
   }
 };
-const rZ = (e, t, n, r) => {
+const rZ = (/** @type {number} */ e, /** @type {number} */ t, n, r) => {
   const a = clampNum(e / vr, 0, 1),
     o = clampNum(1 - t / ir, 0, 1),
     i = k5(n, a),
     s = k5(r, o);
   return { brightness: clampNum(i, 0, 1), attackHardness: clampNum(s, 0, 1) };
 };
-const ry = (e) => {
+const ry = (/** @type {number} */ e) => {
   const t = clampNum(e, 0, 1);
   return t * t * (3 - 2 * t);
 };

@@ -18,7 +18,7 @@
 /** @typedef {import('../ts/wave/spectralPaint').ComplexSpectrum} ComplexSpectrum */
 function makeSpectralPaintCore(cfg){
  const N=(cfg&&cfg.N)||2048,LOG2N=Math.round(Math.log2(N)),HOP=(cfg&&cfg.HOP)||512,K=N/2+1,ROWS=512,MIN_HZ=30,TAPER=2,TAU=2*Math.PI,LOBE=4;
- const clamp=(x,a,b)=>x<a?a:x>b?b:x;
+ /** @param {number} x @param {number} a @param {number} b */ const clamp=(x,a,b)=>x<a?a:x>b?b:x;
  function fftApi(){const f=globalThis.__XenFFT;if(!f||typeof f.fft!=='function')throw new Error('FFT engine (__XenFFT) is not available.');return f}
  const win=fftApi().hann(N,'periodic0');
  const re=new Float64Array(N),im=new Float64Array(N);
@@ -47,17 +47,17 @@ function makeSpectralPaintCore(cfg){
   return ax;
  }
  const uToHz=(u,sr)=>MIN_HZ*Math.exp(u*Math.log(maxHz(sr)/MIN_HZ));
- const hzToU=(hz,sr)=>Math.log(hz/MIN_HZ)/Math.log(maxHz(sr)/MIN_HZ);
+ /** @param {number} hz */ const hzToU=(hz,sr)=>Math.log(hz/MIN_HZ)/Math.log(maxHz(sr)/MIN_HZ);
  /** session layout for [a,b): frame m covers [first + m·HOP, … + N) */
- function layout(a,b){
+ function layout(a,/** @type {number} */ b){
   const first=a-N,frames=Math.ceil((b-first)/HOP)+1,inFirst=Math.ceil((a-first)/HOP),inLast=Math.floor((b-N-first)/HOP);
   return {a,b,first,frames,inFirst,inLast};
  }
  /** 0 … 1 edit strength of frame m (0 where the window reaches outside the session) */
- function taper(lay,m){if(m<lay.inFirst||m>lay.inLast)return 0;return clamp(Math.min(m-lay.inFirst+1,lay.inLast-m+1)/(TAPER+1),0,1)}
+ function taper(lay,/** @type {number} */ m){if(m<lay.inFirst||m>lay.inLast)return 0;return clamp(Math.min(m-lay.inFirst+1,lay.inLast-m+1)/(TAPER+1),0,1)}
  const frameCentre=(lay,m)=>lay.first+m*HOP+N/2;
  /** analysis of the session. excerpt = {start (absolute sample), channels:[Float32Array]} must contain [a−N, b+N] where the file has it */
- function analyze(excerpt,sampleRate,a,b){
+ function analyze(excerpt,sampleRate,a,/** @type {number} */ b){
   const lay=layout(a,b),M=lay.frames,chans=excerpt.channels,C=Math.min(2,chans.length),off=excerpt.start,len=chans[0].length;
   const spec=[];for(let c=0;c<C;c++)spec.push({re:new Float32Array(M*K),im:new Float32Array(M*K)});
   const L=chans[0],R=C>1?chans[1]:null,sl=spec[0],srSp=R?spec[1]:null;
@@ -83,7 +83,7 @@ function makeSpectralPaintCore(cfg){
  const LIFT_FIELD_NAMES=Object.freeze(LIFT_SLOTS.flat());
  const FIELD_DEFAULTS=Object.freeze({gain:1,dy:0,dx:0,lx:0,ly:0,lg:0,lx1:0,ly1:0,lg1:0,lx2:0,ly2:0,lg2:0,lx3:0,ly3:0,lg3:0,lv:0,pin:0,add:0,grain:.5,blur:0,gate:0,smear:0,dodge:0,phase:0,width:0,freeze:0});
  function createFields(an,names=['gain','dy','dx']){const n=an.lay.frames*ROWS,out={};for(const name of names){out[name]=[];for(let c=0;c<an.channels;c++){const f=new Float32Array(n);if(FIELD_DEFAULTS[name])f.fill(FIELD_DEFAULTS[name]);out[name].push(f)}}return out}
- const wrap=x=>x-TAU*Math.round(x*INV_TAU);
+ /** @param {number} x */ const wrap=x=>x-TAU*Math.round(x*INV_TAU);
  /** resynthesis of the session with the edit fields → {channels:[Float32Array(b−a)], peak, nonFinite} */
  /* MORPH-BASS-01: the phase warp at N 2048 has 23 Hz bins — bass partials (55 Hz and its harmonics) are not resolved, a morph smears
     them into each other. Where a warp (dy / dx / lift) is painted, the part of the warp's change below BASS_FC is computed by a second
@@ -92,7 +92,7 @@ function makeSpectralPaintCore(cfg){
     Both corrections are DIFFERENCES to the original, so untouched cells stay bit-exact, and outside the 8192 range nothing changes. */
  const BASS_FC=400,BASS_W=300,BASS_MAX_SEC=30;
  const bassCores=new Map();
- function bassHop(an,fields,names,opts){
+ function bassHop(an,fields,/** @type {string[]} */ names,opts){
   const {lay}=an,first=lay.inFirst,last=lay.inLast;
   for(const name of names){
    for(const channel of fields[name]){
@@ -116,7 +116,7 @@ function makeSpectralPaintCore(cfg){
  function bassCorrected(an,fields,opts){
   const {lay,channels:C,sampleRate:sr}=an,M=lay.frames;
   const warpNames=['dy','dx',...LIFT_FIELD_NAMES].filter(n=>fields[n]?.[0]);if(!warpNames.length)return null;
-  const act=(arr,m)=>{const o=m*ROWS;for(let r=0;r<ROWS;r++)if(arr[o+r]!==0)return true;return false};
+  const act=(arr,/** @type {number} */ m)=>{const o=m*ROWS;for(let r=0;r<ROWS;r++)if(arr[o+r]!==0)return true;return false};
   let m0=-1,m1=-1;for(let m=0;m<M;m++){if(taper(lay,m)<=0)continue;let on=false;for(const n of warpNames){for(const f of fields[n])if(f&&act(f,m)){on=true;break}if(on)break}if(on){if(m0<0)m0=m;m1=m}}
   if(m0<0)return null;
   const names=['gain','dy','dx',...LIFT_FIELD_NAMES,'lv','pin'].filter(n=>fields[n]?.[0]),f8={};
@@ -127,16 +127,16 @@ function makeSpectralPaintCore(cfg){
   if(!_bassCore){_bassCore=makeSpectralPaintCore({N:4*N,HOP:HOP8});bassCores.set(HOP8,_bassCore)}
   const H8=_bassCore.N,shift6=(H8-N)/2/HOP;if(shift6!==Math.round(shift6))return null;
   /* the 8192 range: the edited columns ± 2 windows, on the hop grid of the session, at most BASS_MAX_SEC (from the first edit) */
-  const cOf=m=>lay.first+m*HOP+N/2;
+  const cOf=(/** @type {number} */ m)=>lay.first+m*HOP+N/2;
   let a1=Math.max(an.a,an.a+HOP*Math.floor((cOf(m0)-2*H8-an.a)/HOP)),b1=Math.min(an.b,cOf(m1)+2*H8);
   if(b1-a1>BASS_MAX_SEC*sr)b1=a1+Math.round(BASS_MAX_SEC*sr);if(b1-a1<2*H8)return null;
-  const lowW=(n,k)=>{const f=k*sr/n,lo=BASS_FC-BASS_W/2,hi=BASS_FC+BASS_W/2;return f<=lo?1:f>=hi?0:.5+.5*Math.cos(Math.PI*(f-lo)/(hi-lo))};
+  const lowW=(n,/** @type {number} */ k)=>{const f=k*sr/n,lo=BASS_FC-BASS_W/2,hi=BASS_FC+BASS_W/2;return f<=lo?1:f>=hi?0:.5+.5*Math.cos(Math.PI*(f-lo)/(hi-lo))};
   const kTop=n=>Math.min(n/2+1,Math.ceil((BASS_FC+BASS_W/2+150)*n/sr)+1);
   const k2=kTop(N),H2=new Float64Array(k2);for(let k=0;k<k2;k++)H2[k]=lowW(N,k);
   const k8=kTop(H8),Hb=new Float64Array(k8);for(let k=0;k<k8;k++)Hb[k]=lowW(H8,k);
   const key=a1+':'+b1+':'+HOP8;let an8=an._bass8&&an._bass8.key===key?an._bass8.an:null;
   if(!an8){an8=_bassCore.analyze(an.excerpt,sr,a1,b1);an._bass8={key,an:an8}}
-  const lay8=an8.lay,M8=lay8.frames,baseOff=(a1-an.a)/HOP-shift6,colOf=m8=>m8*scale8+baseOff;
+  const lay8=an8.lay,M8=lay8.frames,baseOff=(a1-an.a)/HOP-shift6,colOf=(/** @type {number} */ m8)=>m8*scale8+baseOff;
   /* weight of the exchange per 2048 column = the 8192 core's own edge taper there (0 outside its range) */
   const beta=new Float32Array(M);
   for(let m=0;m<M;m++){
@@ -144,7 +144,7 @@ function makeSpectralPaintCore(cfg){
    if(m8f<lay8.inFirst||m8f>lay8.inLast)continue;
    beta[m]=clamp(Math.min(m8f-lay8.inFirst+1,lay8.inLast-m8f+1)/(TAPER+1),0,1);
   }
-  const isTime=n=>n==='dx'||n==='lx'||n==='lx1'||n==='lx2'||n==='lx3';
+  const isTime=(/** @type {string} */ n)=>n==='dx'||n==='lx'||n==='lx1'||n==='lx2'||n==='lx3';
   for(const n of names){
    const sc=isTime(n)?invScale8:1,def=FIELD_DEFAULTS[n]||0;
    f8[n]=fields[n].map(src=>{
@@ -160,9 +160,9 @@ function makeSpectralPaintCore(cfg){
    });
   }
   const main=render(an,fields,{...opts,bass:false,_hp:{H:H2,beta,fc:BASS_FC}});
-  const RISE2=opts.onsetReset===false?null:frameRise(an),ratio=N/H8,mag2=(c,m,j)=>{const sp=an.spec[c],o=m*K+j;return Math.hypot(sp.re[o],sp.im[o])};
+  const RISE2=opts.onsetReset===false?null:frameRise(an),ratio=N/H8,mag2=(c,/** @type {number} */ m,/** @type {number} */ j)=>{const sp=an.spec[c],o=m*K+j;return Math.hypot(sp.re[o],sp.im[o])};
   const resetRef={ok:(c,f8,j8)=>{if(!RISE2)return false;const m=colOf(f8),j=Math.round(j8*ratio);if(m<4||m>=M||j<1||j>=K-1)return false;return !!RISE2[m]&&mag2(c,m,j)>2*mag2(c,m-4,j)}};
-  let rise8=null;if(RISE2){rise8=new Uint8Array(M8);for(let m8=0;m8<M8;m8++){const m=colOf(m8)+shift6;if(m>=0&&m<M)rise8[m8]=RISE2[m]}}
+  let /** @type {Uint8Array | null} */ rise8=null;if(RISE2){rise8=new Uint8Array(M8);for(let m8=0;m8<M8;m8++){const m=colOf(m8)+shift6;if(m>=0&&m<M)rise8[m8]=RISE2[m]}}
   const low=_bassCore.render(an8,f8,{ipdLock:opts.ipdLock,engine:'phase-warp',bass:false,highBand:false,stn:opts.stn,formantLock:opts.formantLock,crossMode:opts.crossMode,onsetReset:opts.onsetReset,attackLock:opts.attackLock,exactTime:opts.exactTime,gridPhase:opts.gridPhase,_rise:rise8,_resetRef:resetRef,_diffBand:{H:Hb,fc:BASS_FC},_tauOf:m8=>{const m=colOf(m8);return m>=0&&m<M?taper(lay,m):0}});
   const o=a1-an.a;let peak=0,nonFinite=main.nonFinite;
   for(let c=0;c<C;c++){const y=main.channels[c],d=low.channels[c];for(let t=0;t<d.length;t++){const v=y[o+t]+d[t];if(Number.isFinite(v))y[o+t]=v;else nonFinite++}for(let t=0;t<y.length;t++){const av=Math.abs(y[t]);if(av>peak)peak=av}}
@@ -178,25 +178,25 @@ function makeSpectralPaintCore(cfg){
   if(N<2048||HOP<512||sr<22050)return null;
   const timeNames=['dx','lx','lx1','lx2','lx3'].filter(n=>fields[n]?.[0]);if(!timeNames.length)return null;
   const rMin=clamp(Math.floor(hzToU(3200,sr)*(ROWS-1)),0,ROWS-1);
-  const actHi=(arr,m)=>{const o=m*ROWS;for(let r=rMin;r<ROWS;r++)if(arr[o+r]!==0)return true;return false};
+  const actHi=(arr,/** @type {number} */ m)=>{const o=m*ROWS;for(let r=rMin;r<ROWS;r++)if(arr[o+r]!==0)return true;return false};
   let m0=-1,m1=-1;for(let m=0;m<M;m++){if(taper(lay,m)<=0)continue;let on=false;for(const n of timeNames){for(const f of fields[n])if(f&&actHi(f,m)){on=true;break}if(on)break}if(on){if(m0<0)m0=m;m1=m}}
   if(m0<0)return null;
   if(!_highCore)_highCore=makeSpectralPaintCore({N:N>>2,HOP:HOP>>2});
   const N5=_highCore.N,H5=_highCore.HOP,scale=HOP/H5;
-  const cOf=m=>lay.first+m*HOP+N/2;
+  const cOf=(/** @type {number} */ m)=>lay.first+m*HOP+N/2;
   let a1=Math.max(an.a,an.a+HOP*Math.floor((cOf(m0)-2*N-an.a)/HOP)),b1=Math.min(an.b,cOf(m1)+2*N);
   if(b1-a1>HIGH_MAX_SEC*sr)b1=a1+Math.round(HIGH_MAX_SEC*sr);if(b1-a1<2*N)return null;
   const key=a1+':'+b1;let an5=an._high5&&an._high5.key===key?an._high5.an:null;
   if(!an5){an5=_highCore.analyze(an.excerpt,sr,a1,b1);an._high5={key,an:an5}}
   const lay5=an5.lay,M5=lay5.frames;
-  const mfOf=m5=>(lay5.first+m5*H5+N5/2-(lay.first+N/2))/HOP;
+  const mfOf=(/** @type {number} */ m5)=>(lay5.first+m5*H5+N5/2-(lay.first+N/2))/HOP;
   const beta=new Float32Array(M);
   for(let m=0;m<M;m++){
    const cPos=cOf(m),m5f=(cPos-(lay5.first+N5/2))/H5,m5=Math.round(m5f);
    if(m5>=0&&m5<M5)beta[m]=taper(lay5,m5);
   }
   const names=['gain','dy','dx',...LIFT_FIELD_NAMES,'lv','pin'].filter(n=>fields[n]?.[0]),f5={};
-  const isTime=n=>n==='dx'||n==='lx'||n==='lx1'||n==='lx2'||n==='lx3';
+  const isTime=(/** @type {string} */ n)=>n==='dx'||n==='lx'||n==='lx1'||n==='lx2'||n==='lx3';
   for(const n of names){
    const sc=isTime(n)?scale:1,def=FIELD_DEFAULTS[n]||0;
    f5[n]=fields[n].map(src=>{
@@ -211,7 +211,7 @@ function makeSpectralPaintCore(cfg){
     return d;
    });
   }
-  const hiW=(n,k)=>{const f=k*sr/n,lo=HIGH_FC-HIGH_W/2,hi=HIGH_FC+HIGH_W/2;return f<=lo?0:f>=hi?1:.5-.5*Math.cos(Math.PI*(f-lo)/(hi-lo))};
+  const hiW=(n,/** @type {number} */ k)=>{const f=k*sr/n,lo=HIGH_FC-HIGH_W/2,hi=HIGH_FC+HIGH_W/2;return f<=lo?0:f>=hi?1:.5-.5*Math.cos(Math.PI*(f-lo)/(hi-lo))};
   const H2=new Float64Array(K);for(let k=0;k<K;k++)H2[k]=hiW(N,k);
   const K5=N5/2+1,H5w=new Float64Array(K5);for(let k=0;k<K5;k++)H5w[k]=hiW(N5,k);
   const main=render(an,fields,{...opts,highBand:false,_lp:{H:H2,beta,fc:HIGH_FC}});
@@ -247,7 +247,7 @@ function makeSpectralPaintCore(cfg){
   const VMAX=EXC?Math.max(16,Math.min(1024,Math.floor(4e6/(VK*C))))&~1:0;
   const VRE=[],VIM=[];if(VMAX)for(let c=0;c<C;c++){VRE.push(new Float32Array(VMAX*VK));VIM.push(new Float32Array(VMAX*VK))}
   const vReal=new Int32Array(VMAX),vKey=new Float64Array(VMAX),vmap=new Map(),VBUD=16,vFrameKeys=[],HQ=HOP/QS;let vUsed=0,vLastKey=NaN,vLastId=-1,vNew=0;
-  const vAnalyse=(pos,v)=>{const ch=EXC.channels,L0=ch[0],R0=C>1?ch[1]:null,len0=L0.length,s0=pos-N/2-EXC.start;
+  const vAnalyse=(/** @type {number} */ pos,v)=>{const ch=EXC.channels,L0=ch[0],R0=C>1?ch[1]:null,len0=L0.length,s0=pos-N/2-EXC.start;
    for(let i=0;i<N;i++){const t=s0+i,ok=t>=0&&t<len0;re[i]=ok?L0[t]*win[i]:0;im[i]=ok&&R0?R0[t]*win[i]:0}
    fft();const o=v*VK;
    for(let k=0;k<VK;k++){const j=(N-k)&(N-1),zr=re[k],zi=im[k],wr=re[j],wi=im[j];VRE[0][o+k]=(zr+wr)/2;VIM[0][o+k]=(zi-wi)/2;if(R0){VRE[1][o+k]=(zi+wi)/2;VIM[1][o+k]=-(zr-wr)/2}}
@@ -257,7 +257,7 @@ function makeSpectralPaintCore(cfg){
   const pairA=f=>{if(f<M)return f;const p=vmap.get(vKey[f-M]-HQ);return p!==undefined?f:vReal[f-M]};
   const pairB=f=>{if(f<M)return f-1;const p=vmap.get(vKey[f-M]-HQ);return p!==undefined?M+p:vReal[f-M]-1};
   /** source frame id for a source centre position: a real frame where pos sits on the grid, else a virtual one (or the nearest real) */
-  const srcFrame=pos=>{const fi=(pos-cen0)/HOP,ri=clamp(Math.round(fi),0,M-1);if(!VMAX||Math.abs(fi-Math.round(fi))*HOP<QS/2)return ri;
+  const srcFrame=(/** @type {number} */ pos)=>{const fi=(pos-cen0)/HOP,ri=clamp(Math.round(fi),0,M-1);if(!VMAX||Math.abs(fi-Math.round(fi))*HOP<QS/2)return ri;
    const key=Math.round(pos/QS);if(key===vLastKey)return vLastId;let v=vmap.get(key);
    if(v===undefined){
     /* budget: at most VBUD new positions per frame (a brush whose time shift differs in every row would otherwise cost hundreds of
@@ -276,7 +276,7 @@ function makeSpectralPaintCore(cfg){
   const st=[];for(let c=0;c<C;c++)st.push({ovm:new Int32Array(K).fill(-9),ovp:new Float64Array(K),ph:new Float64Array(K),warped:new Uint8Array(K),was:new Uint8Array(K),mag:new Float64Array(K),om:new Float64Array(K),src:new Int32Array(K),sf:new Int32Array(K),yr:new Float64Array(K),yi:new Float64Array(K),de:new Float64Array(K),dt:new Float64Array(K),prevDt:new Float64Array(K),ge:new Float64Array(K),os:new Float64Array(K),ks:new Float64Array(K),rf:new Float64Array(K),
    argNow:new Float64Array(K),argPrev:new Float64Array(K),magNow:new Float64Array(K),magPrev:new Float64Array(K),haveNow:-1,havePrev:-1,lastM:-2,lp:new Float64Array(K),off:new Float64Array(K),lk:new Int32Array(K),rz:new Int32Array(K).fill(-1e9)});
   // source phases & magnitudes of a whole frame, computed once per frame and channel when a warp needs them (the previous frame is kept)
-  const phases=(S,s,m)=>{
+  const phases=(S,s,/** @type {number} */ m)=>{
    if(S.haveNow===m)return;
    const sRe=s.re,sIm=s.im;
    if(S.haveNow===m-1&&m>0){
@@ -295,7 +295,7 @@ function makeSpectralPaintCore(cfg){
   const wlPeaks=new Int32Array(K),wlBound=new Int32Array(K),wlCorr=new Int32Array(K),wlPh0=new Float64Array(K),wlJp0=new Int32Array(K),wlFp0=new Int32Array(K),wlRegLo=new Int32Array(K),wlRegHi=new Int32Array(K);
   const hasDx=!!fields.dx;
   /** shapes the frame's spectrum (S.yr / S.yi) of channel c with the optional fields; true when it changed anything */
-  const postShape=(c,m,tau,fo)=>{
+  const postShape=(/** @type {number} */ c,/** @type {number} */ m,/** @type {number} */ tau,/** @type {number} */ fo)=>{
    const S=st[c],Q=post[c],act={};let any=false;
    if(tau>0)for(const n in OPT)if(has(n)&&colActive(fields[n][c],m,OPT[n])){act[n]=true;any=true}
    if(Q.frz){/* freeze: the instantaneous frequency of the incoming spectrum is tracked every frame; holds release where the field is 0 */
@@ -306,7 +306,7 @@ function makeSpectralPaintCore(cfg){
    if(!any&&!smearTail){if(Q.prev)for(let k=0;k<K;k++){const r=S.yr[k],i=S.yi[k];Q.prev[k]=Math.sqrt(r*r+i*i)}if(Q.ring){const slot=m%DLY,rg=Q.ring[slot],ec=Q.echo[slot];for(let k=0;k<K;k++){const r=S.yr[k],i=S.yi[k];rg[k]=Math.sqrt(r*r+i*i);ec[k]=0}}return false}
    const mag=Q.mag,ph=Q.ph;let peak=1e-12;
    for(let k=0;k<K;k++){const r=S.yr[k],i=S.yi[k];mag[k]=Math.sqrt(r*r+i*i);ph[k]=Math.atan2(i,r);if(mag[k]>peak)peak=mag[k]}
-   const val=(n,k)=>sampleField(fields[n][c],fo,k)*tau;
+   const val=(/** @type {string} */ n,/** @type {number} */ k)=>sampleField(fields[n][c],fo,k)*tau;
    if(act.dodge)for(let k=0;k<K;k++){const d=val('dodge',k);if(d)mag[k]*=Math.pow(10,d*12*Math.sqrt(mag[k]/peak)/20)}
    /* gate > 0: quiet bins (below the frame peak − (60 − 50·g) dB) are pushed down; gate < 0 (Alt, like the Forge's Restore): they are lifted */
    if(act.gate)for(let k=0;k<K;k++){const g=val('gate',k);if(!g)continue;const a=Math.abs(g);if(mag[k]<peak*Math.pow(10,-(60-50*a)/20))mag[k]*=g>0?1-g:1+a*3}
@@ -353,14 +353,14 @@ function makeSpectralPaintCore(cfg){
   const dnVRe=new Float64Array(K),dnVIm=new Float64Array(K),dnBinClaim=new Float64Array(K);
   const dnMemo=new Map(),dnMemoPool=[];let dnMemoUsed=0,dnMemoFrame=-1;
   const axRow=ax.row,axRow0=ax.row0,axRow1=ax.row1,axRowF=ax.rowF;
-  const envAt=(/** @type {Float64Array} */ rows,k)=>{const f=axRowF[k];return rows[axRow0[k]]*(1-f)+rows[axRow1[k]]*f};
-  const rowOfBinF=xk=>{if(xk<=1)return axRow[1];if(xk>=K-1)return axRow[K-1];const bi=xk|0,bf=xk-bi;return axRow[bi]+(axRow[bi+1]-axRow[bi])*bf};
+  const envAt=(/** @type {Float64Array} */ rows,/** @type {number} */ k)=>{const f=axRowF[k];return rows[axRow0[k]]*(1-f)+rows[axRow1[k]]*f};
+  const rowOfBinF=(/** @type {number} */ xk)=>{if(xk<=1)return axRow[1];if(xk>=K-1)return axRow[K-1];const bi=xk|0,bf=xk-bi;return axRow[bi]+(axRow[bi+1]-axRow[bi])*bf};
   /* seamless elastic frame mapping over a donor's analyzed structure (activeStart..attackEnd..susStart..susEnd..activeEnd).
      Returns {fA, fB, mix} so any note duration (short staccato or long drone) stretches smoothly without jump clicks or silent loops. */
-  const elasticMap=(D,age,noteLen,timing)=>{
+  const elasticMap=(D,/** @type {number} */ age,/** @type {number} */ noteLen,timing)=>{
    const F=D.F,S=D.struct||{activeStart:0,attackEnd:Math.min(F-1,Math.max(0,Math.floor(F*.2))),susStart:Math.min(F-1,Math.max(0,Math.floor(F*.2))),susEnd:F-1,activeEnd:F-1};
    const a0=clamp(S.activeStart|0,0,F-1),a1=clamp(S.attackEnd|0,a0,F-1),s0=clamp(S.susStart|0,a0,F-1),s1=clamp(S.susEnd|0,s0,F-1),e1=clamp(S.activeEnd|0,s1,F-1);
-   const pingPong=(pos,lo,hi)=>{
+   const pingPong=(/** @type {number} */ pos,/** @type {number} */ lo,/** @type {number} */ hi)=>{
     const span=hi-lo;if(span<=0)return {fA:lo,fB:lo,mix:0};
     const cyc=span*2,p=((pos%cyc)+cyc)%cyc,tri=p<=span?p:cyc-p;
     const fA=clamp(lo+Math.floor(tri),lo,hi),fB=clamp(fA+1,lo,hi),t=tri-Math.floor(tri);
@@ -390,7 +390,7 @@ function makeSpectralPaintCore(cfg){
   };
   /* Synthesizes ONE voice's full complex Donor spectrum (outRe, outIm) at transposition ratio q via Forge-grade
      peak-locked Phase-Vocoder transport (zero-phase-aligned fractional lobe shifts + trapezoidal phase integration). */
-  const synthDonorVoice=(D,mp,timed,q,recipe,vState,mNow,/** @type {Float64Array} */ outRe,/** @type {Float64Array} */ outIm,/** @type {Float64Array | null} */ rawRe=null,/** @type {Float64Array | null} */ rawIm=null)=>{
+  const synthDonorVoice=(D,mp,/** @type {boolean} */ timed,/** @type {number} */ q,/** @type {boolean} */ recipe,vState,/** @type {number} */ mNow,/** @type {Float64Array} */ outRe,/** @type {Float64Array} */ outIm,/** @type {Float64Array | null} */ rawRe=null,/** @type {Float64Array | null} */ rawIm=null)=>{
    outRe.fill(0);outIm.fill(0);if(rawRe){rawRe.fill(0);/** @type {Float64Array} */ (rawIm).fill(0)}
    const fA=mp.fA,fB=mp.fB,mix=mp.mix,omMix=1-mix,fSrc=mix<.5?fA:fB;
    const peaks=timed?(D.peaks?.[fSrc]||[]):(D.avgPeaks||[]);
@@ -458,7 +458,7 @@ function makeSpectralPaintCore(cfg){
   };
   /* Stereo-aware wrapper around synthDonorVoice: on C > 1, channel 0 writes into a reused pool buffer and caches it for channel 1;
      channel 1 skips synthesis completely when its voice state is synchronized with channel 0 and parameters match (bit-exact). */
-  const synthMemoVoice=(slotId,vKey,D,mp,timed,q,recipe,vSt,c,m,wantRaw=false)=>{
+  const synthMemoVoice=(slotId,/** @type {string} */ vKey,D,mp,/** @type {boolean} */ timed,/** @type {number} */ q,/** @type {boolean} */ recipe,vSt,/** @type {number} */ c,/** @type {number} */ m,wantRaw=false)=>{
    const raw=wantRaw&&!recipe;
    if(C>1){
     if(m!==dnMemoFrame){dnMemo.clear();dnMemoUsed=0;dnMemoFrame=m}
@@ -507,8 +507,8 @@ function makeSpectralPaintCore(cfg){
    const pos=clamp(from+(to-from)*t,0,1)*(cfg.data.F-1),fA=Math.floor(pos);
    return {fA,fB:Math.min(fA+1,cfg.data.F-1),mix:pos-fA};
   };
-  const applyDonors=(c,m,tau,fo)=>{
-   const S=st[c];let any=false,envC=null,haveDnMag=false;
+  const applyDonors=(/** @type {number} */ c,/** @type {number} */ m,/** @type {number} */ tau,/** @type {number} */ fo)=>{
+   const S=st[c];let any=false,/** @type {Float64Array | null} */ envC=null,haveDnMag=false;
    for(const entry of donorSlots){
     const {cfg,modes}=entry;
     let hasFuse=false,hasRep=false,hasTex=false,hasMor=false,hasRes=false,hasMot=false,hasPulse=false;
@@ -534,24 +534,24 @@ function makeSpectralPaintCore(cfg){
     const baseMap=entry.clock?fitMap(cfg,entry.clock[m]):timed?elasticMap(D,onsetAge(),0,timing):{fA:0,fB:0,mix:0};
     const lvl=(cfg.levelDb||0)/20*Math.LN10,off=Math.pow(2,(cfg.cents||0)/1200);
     const baseOffA=baseMap.fA*R,baseOffB=baseMap.fB*R,baseHasB=timed&&baseMap.mix>1e-4&&baseMap.fA!==baseMap.fB,baseOmMix=1-baseMap.mix;
-    const envAtBase=k=>{
+    const envAtBase=(/** @type {number} */ k)=>{
      const r0=axRow0[k],r1=axRow1[k],fr=axRowF[k],omfr=1-fr;
      if(!timed)return D.avgEnv[r0]*omfr+D.avgEnv[r1]*fr;
      const eA=D.env[baseOffA+r0]*omfr+D.env[baseOffA+r1]*fr;
      return baseHasB?eA*baseOmMix+(D.env[baseOffB+r0]*omfr+D.env[baseOffB+r1]*fr)*baseMap.mix:eA;
     };
-    const magAtBin=(arr,off0,xk)=>{
+    const magAtBin=(arr,/** @type {number} */ off0,/** @type {number} */ xk)=>{
      if(xk<1||xk>=K-1)return 0;
      const i=xk|0,fr=xk-i;
      return arr[off0+i]*(1-fr)+arr[off0+i+1]*fr;
     };
-    const magAtMap=(arr,avg,mp,xk)=>{
+    const magAtMap=(arr,avg,mp,/** @type {number} */ xk)=>{
      if(!timed)return magAtBin(avg,0,xk);
      const vA=magAtBin(arr,mp.fA*K,xk);
      if(mp.mix<1e-4||mp.fA===mp.fB)return vA;
      return vA*(1-mp.mix)+magAtBin(arr,mp.fB*K,xk)*mp.mix;
     };
-    const envAtBinMap=(mp,xk)=>{
+    const envAtBinMap=(mp,/** @type {number} */ xk)=>{
      const rp=rowOfBinF(xk),r0=rp|0,r1=r0<R-1?r0+1:r0,fr=rp-r0,omfr=1-fr;
      if(!timed)return D.avgEnv[r0]*omfr+D.avgEnv[r1]*fr;
      const eA=D.env[mp.fA*R+r0]*omfr+D.env[mp.fA*R+r1]*fr;
@@ -898,9 +898,9 @@ function makeSpectralPaintCore(cfg){
    }
    return any;
   };
-  const OPT={add:0,blur:0,gate:0,smear:0,dodge:0,phase:0,freeze:0},has=n=>!!fields[n]?.[0],REF=(N/4)*.125,DLY=6,ECHO=.55;
-  const colActive=(arr,m,def)=>{const o=m*ROWS;for(let r=0;r<ROWS;r++)if(arr[o+r]!==def)return true;return false};/* gate may be negative (lift) */
-  const hash=(m,k,c)=>{let h=(m*73856093^k*19349663^c*83492791)>>>0;h=Math.imul(h^h>>>15,2246822507)>>>0;h=Math.imul(h^h>>>13,3266489909)>>>0;return ((h^h>>>16)>>>0)/4294967296};
+  const OPT={add:0,blur:0,gate:0,smear:0,dodge:0,phase:0,freeze:0},has=(/** @type {string} */ n)=>!!fields[n]?.[0],REF=(N/4)*.125,DLY=6,ECHO=.55;
+  const colActive=(arr,/** @type {number} */ m,/** @type {number} */ def)=>{const o=m*ROWS;for(let r=0;r<ROWS;r++)if(arr[o+r]!==def)return true;return false};/* gate may be negative (lift) */
+  const hash=(/** @type {number} */ m,/** @type {number} */ k,/** @type {number} */ c)=>{let h=(m*73856093^k*19349663^c*83492791)>>>0;h=Math.imul(h^h>>>15,2246822507)>>>0;h=Math.imul(h^h>>>13,3266489909)>>>0;return ((h^h>>>16)>>>0)/4294967296};
   const post=[];for(let c=0;c<C;c++)post.push({frz:has('freeze')?{arg:new Float64Array(K),prev:new Float64Array(K),on:new Uint8Array(K),held:new Float64Array(K),hp:new Float64Array(K),om:new Float64Array(K),last:-9,cont:false}:null,mag:new Float64Array(K),ph:new Float64Array(K),prev:has('blur')?new Float64Array(K):null,
    ring:has('smear')?Array.from({length:DLY},()=>new Float64Array(K)):null,echo:has('smear')?Array.from({length:DLY},()=>new Float64Array(K)):null,live:0});
   /* painted energy (add / grain): thin painted lines become real sines at the painted pitch (any pitch, also far below one FFT bin):
@@ -908,10 +908,10 @@ function makeSpectralPaintCore(cfg){
      spread over the Hann main lobe (±2 bins, the analysis window's own shape) — broad painted areas are filled bin by bin (bin-centre
      sines with fixed random start phases, energy per row kept constant: × √(rows per bin) where a row spans several bins).
      grain 1 = tonal (coherent phase) … 0 = noise (random phase per frame). 1 add = a sine of −18 dBFS. */
-  const binHz=sr/N,rowHz=rp=>MIN_HZ*Math.exp(rp/(ROWS-1)*ax.span),hannW=d=>{const a=Math.abs(d);if(a<1e-9)return 1;if(a>=2)return 0;if(Math.abs(a-1)<1e-9)return .5;const x=Math.PI*a;return Math.sin(x)/x/(1-a*a)};
+  const binHz=sr/N,rowHz=(/** @type {number} */ rp)=>MIN_HZ*Math.exp(rp/(ROWS-1)*ax.span),hannW=(/** @type {number} */ d)=>{const a=Math.abs(d);if(a<1e-9)return 1;if(a>=2)return 0;if(Math.abs(a-1)<1e-9)return .5;const x=Math.PI*a;return Math.sin(x)/x/(1-a*a)};
   const dens=new Float64Array(K);for(let k=1;k<K-1;k++)dens[k]=Math.sqrt(Math.min(1,ax.row[k+1]-ax.row[k]));
   const addSt=[];if(has('add'))for(let c=0;c<C;c++)addSt.push({col:new Float64Array(ROWS),mag:new Float64Array(K),ph:new Float64Array(K),peaks:[]});
-  const addEnergy=(c,m,tau,fo)=>{
+  const addEnergy=(/** @type {number} */ c,/** @type {number} */ m,tau,/** @type {number} */ fo)=>{
    const A=fields.add[c],G=fields.grain?.[c],Q=addSt[c],col=Q.col,mag=Q.mag,ph=Q.ph;
    for(let r=0;r<ROWS;r++){const v=A[fo+r]*tau;col[r]=v>0?v:0}
    const peaks=[];
@@ -936,8 +936,8 @@ function makeSpectralPaintCore(cfg){
    for(let k=1;k<K-1;k++){const v=sampleField(A,fo,k)*tau*dens[k];if(v>mag[k]){mag[k]=v;ph[k]=TAU*(m*HOP*k/N+hash(0,k,c+3))}}
    for(let k=1;k<K-1;k++){const a=mag[k];if(a<=0)continue;const g=G?sampleField(G,fo,k):.5,phase=ph[k]+(1-g)*(hash(m,k,c)-.5)*TAU,amp=a*REF;S_add(c,k,amp*Math.cos(phase),amp*Math.sin(phase))}
   };
-  const S_add=(c,k,r,i)=>{const S=st[c];S.yr[k]+=r;S.yi[k]+=i};
-  const sampleField=(arr,fo,k)=>{const fr=axRowF[k];return arr[fo+axRow0[k]]*(1-fr)+arr[fo+axRow1[k]]*fr};
+  const S_add=(/** @type {number} */ c,/** @type {number} */ k,/** @type {number} */ r,/** @type {number} */ i)=>{const S=st[c];S.yr[k]+=r;S.yi[k]+=i};
+  const sampleField=(arr,/** @type {number} */ fo,/** @type {number} */ k)=>{const fr=axRowF[k];return arr[fo+axRow0[k]]*(1-fr)+arr[fo+axRow1[k]]*fr};
   /* Painterly: the same warped magnitudes, but in the edited frames the phase is re-negotiated by Fast Griffin-Lim, warm-started from the
      Phase-Warp result (as in the Gemini variant) — consistency over precision: softer attacks, a smoother, floating texture. */
   const painterly=opts.engine==='painterly',/** @type {Map<number, any> | null} */ edited=painterly?new Map():null;
@@ -951,17 +951,17 @@ function makeSpectralPaintCore(cfg){
   /** one warped layer of a frame → S.yr / S.yi (true when it changed anything). The background layer reads gain (default 1, times
       1 − lv: the place a Space-Lift vacated) and pin (protection mask); a lift layer (mask) reads its weight lg (default 0) and its
       own backward displacement (lx / ly) — the same Phase-Warp, so a lifted patch keeps its partial shapes and coherent phase wherever it is carried. */
-  const warpLayer=(SS,c,m,tau,fo,mo,g,dy,dx,lv,mask,pinF)=>{
+  const warpLayer=(SS,/** @type {number} */ c,/** @type {number} */ m,/** @type {number} */ tau,/** @type {number} */ fo,/** @type {number} */ mo,g,dy,dx,lv,/** @type {boolean} */ mask,pinF)=>{
     const s=spec[c],sRe=s.re,sIm=s.im,S=SS[c];let fe=false;
     if(S.lastM!==m-1){S.warped.fill(0);S.prevDt.fill(0)}else S.prevDt.set(S.dt);
     S.lastM=m;
     const gAct=tau>0&&(colActive(g,m,mask?0:1)||!!lv&&colActive(lv,m,0)),dyAct=tau>0&&colActive(dy,m,0),dxAct=tau>0&&!!dx&&colActive(dx,m,0);
     const pinAct=!mask&&tau>0&&!!pinF&&colActive(pinF,m,0);
-    const geAt=k=>{const fr=axRowF[k],r0=axRow0[k],r1=axRow1[k],gv=g[fo+r0]*(1-fr)+g[fo+r1]*fr;if(mask)return gv*tau;let ge=1+(gv-1)*tau;if(lv)ge*=1-(lv[fo+r0]*(1-fr)+lv[fo+r1]*fr)*tau;return ge<0?0:ge};
+    const geAt=(/** @type {number} */ k)=>{const fr=axRowF[k],r0=axRow0[k],r1=axRow1[k],gv=g[fo+r0]*(1-fr)+g[fo+r1]*fr;if(mask)return gv*tau;let ge=1+(gv-1)*tau;if(lv)ge*=1-(lv[fo+r0]*(1-fr)+lv[fo+r1]*fr)*tau;return ge<0?0:ge};
     // phase / magnitude of any source frame (the current and previous one come from the per-frame cache — 0 sqrt/atan2 in the common case)
     const vr=VMAX?VRE[c]:null,vi=VMAX?VIM[c]:null;
-    const argAt=(f,j)=>f>=M?(j<VK?Math.atan2(vi[(f-M)*VK+j],vr[(f-M)*VK+j]):0):j<PK?(f===m?S.argNow[j]:f===m-1&&S.havePrev===m-1?S.argPrev[j]:Math.atan2(sIm[f*K+j],sRe[f*K+j])):Math.atan2(sIm[f*K+j],sRe[f*K+j]);
-    const magAt=(f,j)=>{
+    const argAt=(/** @type {number} */ f,/** @type {number} */ j)=>f>=M?(j<VK?Math.atan2(vi[(f-M)*VK+j],vr[(f-M)*VK+j]):0):j<PK?(f===m?S.argNow[j]:f===m-1&&S.havePrev===m-1?S.argPrev[j]:Math.atan2(sIm[f*K+j],sRe[f*K+j])):Math.atan2(sIm[f*K+j],sRe[f*K+j]);
+    const magAt=(/** @type {number} */ f,/** @type {number} */ j)=>{
      if(f===m&&j<PK)return S.magNow[j];
      if(f===m-1&&j<PK&&S.havePrev===m-1)return S.magPrev[j];
      if(f>=M){if(j>=VK)return 0;const o=(f-M)*VK+j;return Math.sqrt(vr[o]*vr[o]+vi[o]*vi[o])}
@@ -1337,9 +1337,9 @@ function makeSpectralPaintCore(cfg){
      }
     }
     /* MORPH-BASS-01 & MORPH-HIGH-01: band routing helper across background + all active lift layers */
-    const warpedState=k=>{if(S.warped[k])return S;for(let li=0;li<activeLifts.length;li++){const Lc=activeLifts[li].st[c];if(Lc.lastM===m&&Lc.warped[k])return Lc}return null};
-    const bandLo=(H,fc,k)=>{const B=warpedState(k);return B?(B.rf[k]<fc?1:0):H[k]};
-    const bandHi=(H,fc,k)=>{const B=warpedState(k);return B?(B.rf[k]>=fc?1:0):H[k]};
+    const warpedState=(/** @type {number} */ k)=>{if(S.warped[k])return S;for(let li=0;li<activeLifts.length;li++){const Lc=activeLifts[li].st[c];if(Lc.lastM===m&&Lc.warped[k])return Lc}return null};
+    const bandLo=(H,fc,/** @type {number} */ k)=>{const B=warpedState(k);return B?(B.rf[k]<fc?1:0):H[k]};
+    const bandHi=(H,fc,/** @type {number} */ k)=>{const B=warpedState(k);return B?(B.rf[k]>=fc?1:0):H[k]};
     if(HPX&&HPX.beta[m]>0){const sp=spec[c],b=HPX.beta[m],H=HPX.H;for(let k=0;k<H.length;k++){const w=bandLo(H,HPX.fc,k)*b,h=H[k]*b;if(!w&&!h)continue;S.yr[k]-=S.yr[k]*w-sp.re[mo+k]*h;S.yi[k]-=S.yi[k]*w-sp.im[mo+k]*h}}
     if(LPX&&LPX.beta[m]>0){const sp=spec[c],b=LPX.beta[m],H=LPX.H;for(let k=0;k<K;k++){const w=bandHi(H,LPX.fc,k)*b,h=H[k]*b;if(!w&&!h)continue;S.yr[k]-=S.yr[k]*w-sp.re[mo+k]*h;S.yi[k]-=S.yi[k]*w-sp.im[mo+k]*h}}
     if(DIFF){
@@ -1479,7 +1479,7 @@ function makeSpectralPaintCore(cfg){
   const r0=re[0];if(!(r0>1e-18))return {hz:0,conf:0};
   const lo=Math.max(2,Math.floor(sr/2200)),hi=Math.min(Math.floor(N*.42),Math.ceil(sr/45));
   let maxC=0;const pks=[];
-  const val=l=>winAcf[l]>.12?(re[l]/r0)/winAcf[l]:0;
+  /** @param {number} l */ const val=l=>winAcf[l]>.12?(re[l]/r0)/winAcf[l]:0;
   for(let lag=lo;lag<=hi;lag++){
    const c=val(lag);
    if(c>val(lag-1)&&c>=val(lag+1)){if(c>maxC)maxC=c;pks.push([lag,c])}
@@ -1491,7 +1491,7 @@ function makeSpectralPaintCore(cfg){
   return {hz:sr/(pk+off),conf:clamp(b,0,1)};
  }
  /** extract frame-centered spectral peaks + zero-phase angles using zero-lag central-difference PV frequency (< 1 ct accuracy even at low bins) */
- function extractFramePeaks(mm,/** @type {Float32Array} */ angZ,binHz,/** @type {Float32Array | null} */ prevAngZ,/** @type {Float32Array | null} */ nextAngZ,mOff=0,aOff=0,pOff=0,nOff=0){
+ function extractFramePeaks(/** @type {Float32Array | Float64Array} */ mm,/** @type {Float32Array} */ angZ,binHz,/** @type {Float32Array | null} */ prevAngZ,/** @type {Float32Array | null} */ nextAngZ,mOff=0,aOff=0,pOff=0,nOff=0){
   let mx=0;for(let k=1;k<K-1;k++){const v=mm[mOff+k];if(v>mx)mx=v}
   if(!(mx>1e-12))return [];
   const thr=mx*1e-4,out=[],wHopStep=TAU*HOP/N,estScale=binHz*N/(TAU*HOP);
@@ -1672,8 +1672,8 @@ function makeSpectralPaintCore(cfg){
   /** @type {[hz: number, level: number][][]} */
   const pts=Array.from({length:frames},()=>[]);
   for(const t of tracks)for(let i=0;i<t.f.length;i++){const m=t.m0+i;if(m>=0&&m<frames&&t.a[i]>0)pts[m].push([t.f[i],t.a[i]])}
-  const gcd=(a,b)=>b?gcd(b,a%b):a;
-  const near=(f,f0,h)=>Math.abs(1200*Math.log2(f/(h*f0)))<42;
+  const gcd=(/** @type {number} */ a,/** @type {number} */ b)=>b?gcd(b,a%b):a;
+  const near=(/** @type {number} */ f,/** @type {number} */ f0,/** @type {number} */ h)=>Math.abs(1200*Math.log2(f/(h*f0)))<42;
   const raw=new Float32Array(frames*maxNotes),rw=new Float32Array(frames*maxNotes),rAmp=new Float32Array(frames*maxNotes);
   for(let m=0;m<frames;m++){
    const P0=pts[m].sort((x,y)=>y[1]-x[1]);if(!P0.length)continue;
@@ -1776,7 +1776,7 @@ function makeSpectralPaintCore(cfg){
   }
   const en=tracks.energy||null;
   /* Allow fast glissandos (up to 120 ct/frame) to survive the persistence filter while dropping isolated 1-frame glitches */
-  const has=(m,f)=>{if(m<0||m>=frames)return false;for(let j=0;j<maxNotes;j++){const g=raw[m*maxNotes+j];if(g>0&&Math.abs(1200*Math.log2(g/f))<120)return true}return false};
+  const has=(/** @type {number} */ m,/** @type {number} */ f)=>{if(m<0||m>=frames)return false;for(let j=0;j<maxNotes;j++){const g=raw[m*maxNotes+j];if(g>0&&Math.abs(1200*Math.log2(g/f))<120)return true}return false};
   const f0=new Float32Array(frames*maxNotes),w=new Float32Array(frames*maxNotes),vAmp=new Float32Array(frames*maxNotes);
   const vid=new Int32Array(frames*maxNotes),age=new Int32Array(frames*maxNotes),noteLen=new Int32Array(frames*maxNotes),prevIdx=new Int32Array(frames*maxNotes).fill(-1),onsets=new Int32Array(frames).fill(-1);
   const vSlope=new Float32Array(frames*maxNotes).fill(1),onsetFired=new Set();
@@ -1891,7 +1891,7 @@ function makeSpectralPaintCore(cfg){
    }
   }
   if(!obs.length)return null;
-  const modP=x=>((x%period)+period)%period,L=Math.ceil(period),H=new Float64Array(L);
+  const modP=(/** @type {number} */ x)=>((x%period)+period)%period,L=Math.ceil(period),H=new Float64Array(L);
   for(const o of obs){const bin=Math.round(modP(o.c))%L;for(let d=-12;d<=12;d++)H[(bin+d+L)%L]+=o.w*(1-Math.abs(d)/13)}
   let bestC=0,bestV=0,tot=0;
   for(let i=0;i<L;i++){tot+=H[i];if(H[i]>bestV){bestV=H[i];bestC=i}}
@@ -1968,7 +1968,7 @@ function makeSpectralPaintCore(cfg){
  // Uses the lower quartile of surrounding bins so closely-spaced chord voices in
  // dense mixes never inflate the noise-bed estimate while broadband noise stays rejected.
  const _bedBuf=new Float64Array(16);
- function gridContrast(spec,o,k){
+ function gridContrast(spec,/** @type {number} */ o,/** @type {number} */ k){
   let peak=0,count=0;
   for(const sp of spec)peak+=sp.re[o+k]**2+sp.im[o+k]**2;
   for(let j=-9;j<=9;j++){
@@ -2013,7 +2013,7 @@ function makeSpectralPaintCore(cfg){
    }
    fMax[m]=mx;
   }
-  const buf=new Float32Array(21),sortN=(n)=>{
+  const buf=new Float32Array(21),sortN=(/** @type {number} */ n)=>{
    for(let i=1;i<n;i++){const v=buf[i];let j=i-1;while(j>=0&&buf[j]>v){buf[j+1]=buf[j];j--}buf[j+1]=v}
   };
   const mLo=lay.inFirst,mHi=lay.inLast;
@@ -2092,8 +2092,8 @@ function makeSpectralPaintCore(cfg){
   strength=clamp(Number.isFinite(strength)?strength:1,0,1);
   xenTimbre=clamp(Number.isFinite(xenTimbre)?xenTimbre:0,0,1);
   const P0=grid.period||1200,Psrc=grid.sourcePeriod>50?grid.sourcePeriod:1200;
-  const modP=x=>((x%P0)+P0)%P0,wrapP=d=>d-P0*Math.round(d/P0);
-  const modS=x=>((x%Psrc)+Psrc)%Psrc,wrapS=d=>d-Psrc*Math.round(d/Psrc);
+  const modP=(/** @type {number} */ x)=>((x%P0)+P0)%P0,wrapP=(/** @type {number} */ d)=>d-P0*Math.round(d/P0);
+  const modS=(/** @type {number} */ x)=>((x%Psrc)+Psrc)%Psrc,wrapS=(/** @type {number} */ d)=>d-Psrc*Math.round(d/Psrc);
   const rawAllowed=Array.from(grid.allowed||[]).filter(Number.isFinite).map(modP).sort((a,b)=>a-b);
   /** @type {number[]} */
   const allowed=[];for(const c of rawAllowed)if(!allowed.length||c-/** @type {number} */ (allowed.at(-1))>.001)allowed.push(c);
@@ -2189,9 +2189,9 @@ function makeSpectralPaintCore(cfg){
     }
    }
   }
-  const nearestStepIdx=pc=>{let best=0,bd=Infinity;for(let ti=0;ti<L;ti++){const d=Math.abs(wrapP(allowed[ti]-pc));if(d<bd){bd=d;best=ti}}return best};
-  const stepCentsAt=idx=>Math.floor(idx/L)*P0+allowed[((idx%L)+L)%L];
-  const periodMorphTarget=pitch=>{
+  const nearestStepIdx=(/** @type {number} */ pc)=>{let best=0,bd=Infinity;for(let ti=0;ti<L;ti++){const d=Math.abs(wrapP(allowed[ti]-pc));if(d<bd){bd=d;best=ti}}return best};
+  const stepCentsAt=(/** @type {number} */ idx)=>Math.floor(idx/L)*P0+allowed[((idx%L)+L)%L];
+  const periodMorphTarget=(/** @type {number} */ pitch)=>{
    const pos=pitch/Psrc,pIdx=Math.floor(pos),frac=pos-pIdx;
    let ti=0;
    if(srcDeg.length>=2){
@@ -2208,7 +2208,7 @@ function makeSpectralPaintCore(cfg){
   const order=[...voices.keys()].sort((a,b)=>voices[a].med-voices[b].med);
   const voiceTi=new Int32Array(voices.length),absoluteStep=new Int32Array(voices.length);
   const rawShift=new Float64Array(voices.length);
-  const overlap=(a,b)=>{const va=voices[a],vb=voices[b];if(va.m1<vb.m0||vb.m1<va.m0)return false;let ov=0;for(const m of va.frames)if(vb.frames.has(m))ov++;return ov>=Math.max(2,Math.min(va.frames.size,vb.frames.size)*.25)};
+  const overlap=(/** @type {number} */ a,/** @type {number} */ b)=>{const va=voices[a],vb=voices[b];if(va.m1<vb.m0||vb.m1<va.m0)return false;let ov=0;for(const m of va.frames)if(vb.frames.has(m))ov++;return ov>=Math.max(2,Math.min(va.frames.size,vb.frames.size)*.25)};
   for(const vi of order){
    const vo=voices[vi];
    const pitch=1200*Math.log2(vo.med/root);
@@ -2265,7 +2265,7 @@ function makeSpectralPaintCore(cfg){
   const effShift=shift.map((d,i)=>Math.abs(d)>Math.max(epsilon,Math.min(3,voices[i].vibCt*.18)*strength)?d:0);
   stats.notes=voices.length;
   /* Build continuous, gap-bridged & attack/release-padded f0 trajectories per voice so partials NEVER blink on/off mid-note */
-  const PAD_PRE=3,PAD_POST=4,smoothstep=t=>{t=clamp(t,0,1);return t*t*(3-2*t)};
+  const PAD_PRE=3,PAD_POST=4,smoothstep=(/** @type {number} */ t)=>{t=clamp(t,0,1);return t*t*(3-2*t)};
   for(let vi=0;vi<voices.length;vi++){
    const vo=voices[vi],f0At=new Float32Array(M),envAt=new Float32Array(M);
    const ms=[...vo.obs.keys()].sort((a,b)=>a-b);
@@ -2320,7 +2320,7 @@ function makeSpectralPaintCore(cfg){
    }
   }
   if(stats.moved)stats.meanAbs/=stats.moved;
-  const shiftAt=(vi,m)=>{
+  const shiftAt=(/** @type {number} */ vi,m)=>{
    const v=voices[vi];
    return v.corrections[clamp(m,v.m0,v.m1)-v.m0];
   };
@@ -2580,7 +2580,7 @@ function makeSpectralPaintCore(cfg){
    // overlaps a held bass. Only extend actual three-degree chords.
    const runs=[];
    /* Prioritize musical color tones (7ths, 6ths, 9ths, #4) when picking which missing open grid step to voice */
-   const colorPref=c=>{const r=c/P0;if(r>=.78&&r<=.96)return 3;/* 7th */if(r>=.66&&r<.78)return 2.2;/* 6th */if(r>=.12&&r<=.24)return 2;/* 9th */if(r>=.42&&r<=.56)return 1.8;/* 4th/#4 */return 1};
+   const colorPref=(/** @type {number} */ c)=>{const r=c/P0;if(r>=.78&&r<=.96)return 3;/* 7th */if(r>=.66&&r<.78)return 2.2;/* 6th */if(r>=.12&&r<=.24)return 2;/* 9th */if(r>=.42&&r<=.56)return 1.8;/* 4th/#4 */return 1};
    const preference=allowed.map((_,i)=>i).sort((a,b)=>colorPref(allowed[b])-colorPref(allowed[a]));
    for(let m=lay.inFirst;m<=lay.inLast;m++){
     const used=new Set();
@@ -2649,12 +2649,12 @@ function makeSpectralPaintCore(cfg){
   }
   const C=Math.min(2,excerpt.channels.length),W=Math.max(4*N,Math.round(sr*.5),Math.round((opts.windowSec||45)*sr)),OV=Math.min(Math.round(4*sr),Math.floor(W/4)),XF=Math.max(8,Math.round(sr*.03)),out=[];
   for(let c=0;c<C;c++)out.push(new Float32Array(b-a));
-  const src=excerpt.channels,off=excerpt.start,quietest=(t0,t1)=>{/* lowest 20 ms energy in the usable overlap */
+  const src=excerpt.channels,off=excerpt.start,quietest=(t0,/** @type {number} */ t1)=>{/* lowest 20 ms energy in the usable overlap */
    const hop=Math.max(1,Math.round(sr*.02)),lo=t0+Math.round((t1-t0)*.1),hi=t1;let best=Math.round((t0+t1)/2),be=Infinity;
    for(let t=lo;t+hop<=hi;t+=Math.round(hop/2)){let e=0;for(const ch of src.slice(0,C))for(let i=t;i<t+hop;i++){const v=ch[i-off]||0;e+=v*v}if(e<be){be=e;best=t+(hop>>1)}}return best};
   const stats={notes:0,moved:0,meanAbs:0,addedVoices:0,xenMoved:false,windows:0,joins:/** @type {number[]} */ ([]),events:/** @type {Record<string, any>[]} */ ([])};
   let w0=a,join=-1,phase={output:[],writeAt:-Infinity};
-  const align=t=>a+Math.floor((t-a)/HOP)*HOP;
+  const align=(/** @type {number} */ t)=>a+Math.floor((t-a)/HOP)*HOP;
   const useFormant=opts.formantLock===true||(opts.formantLock!==false&&opts.material==='voice');
   while(true){
    const w1=Math.min(b,w0+W),an=analyze(excerpt,sr,w0,w1);

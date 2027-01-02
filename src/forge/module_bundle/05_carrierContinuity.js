@@ -5,12 +5,12 @@ exports.carrierRegionBlend = carrierRegionBlend;
 exports.buildContinuousCarrierPlan = buildContinuousCarrierPlan;
 exports.continuousControlAt = continuousControlAt;
 const projectionCarrierPlan_1 = require("./projectionCarrierPlan");
-const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
+/** @param {number} v @param {number} lo @param {number} hi */ const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
 function carrierRegionBlend(logSigma) {
 const t = clamp((logSigma - .045) / (.13 - .045), 0, 1);
 return t * t * (3 - 2 * t);
 }
-function newTrack(width, id) {
+function newTrack(width, /** @type {number} */ id) {
 return { logHz: 0, velocity: 0, sigma: 0, last: -1, sharedAge: 0, band: {
 trackId: id, centerRatioCurve: new Array(width).fill(1), gainCurve: new Array(width).fill(0),
 bandwidthHzCurve: new Array(width).fill(0), ridgenessCurve: new Array(width).fill(0), continuityCurve: new Array(width).fill(0),
@@ -19,7 +19,7 @@ supportRegionCurve: new Array(width).fill(-1), supportSigmaCurve: new Array(widt
 regionBlendCurve: new Array(width).fill(0), coalescedCurve: new Array(width).fill(false),
 } };
 }
-function supportsCrossing(field, x, region, tracks, horizon) {
+function supportsCrossing(field, /** @type {number} */ x, region, tracks, /** @type {number} */ horizon) {
 if (tracks.length < 2 || region.logSigma > .16 || tracks.some(t => t.sigma > .06))
 return false;
 for (let ahead = 1; ahead <= horizon && x + ahead < field.width; ahead++) {
@@ -56,7 +56,7 @@ const horizon = Math.max(2, Math.min(128, Math.ceil(.22 / field.durationSec * Ma
 let coalescedColumns = 0, peakTrackedPolyphony = 0, represented = 0;
 for (let x = 0; x < width; x++) {
 const regions = field.regions[x], claimedTracks = new Set(), claimedRegions = new Set();
-const write = (id, index, centerHz, shared) => {
+const write = (/** @type {number} */ id, /** @type {number} */ index, /** @type {number} */ centerHz, /** @type {number} */ shared) => {
 const track = tracks[id], r = regions[index], logHz = Math.log(centerHz), connected = track.last >= 0 && track.last === x - 1;
 if (shared === 1) {
 if (connected && !track.sharedAge)
@@ -110,7 +110,7 @@ return Math.abs(Math.log(r.centerHz) - predicted) + Math.abs(r.logSigma - t.sigm
 const assignment = (0, projectionCarrierPlan_1.minimumCostAssignment)(costs, available.length + remaining.length);
 for (let row = 0; row < remaining.length; row++) {
 const assigned = assignment[row];
-let id;
+let /** @type {number} */ id;
 if (assigned < available.length)
 id = available[assigned].id;
 else {
@@ -143,7 +143,7 @@ if (!region || !(b.gainCurve[cell] > 0))
 return undefined;
 const a = Math.floor(p), next = Math.min(field.width - 1, a + 1), f = p - a;
 const connected = b.gainCurve[a] > 0 && b.gainCurve[next] > 0;
-const value = (curve, fallback) => !curve ? fallback : connected ? curve[a] * (1 - f) + curve[next] * f : curve[cell];
+const value = (curve, /** @type {number} */ fallback) => !curve ? fallback : connected ? curve[a] * (1 - f) + curve[next] * f : curve[cell];
 const centerHz = connected ? Math.exp(Math.log(b.centerRatioCurve[a]) * (1 - f) + Math.log(b.centerRatioCurve[next]) * f) * plan.rootReferenceHz
 : b.centerRatioCurve[cell] * plan.rootReferenceHz;
 return { region, cell, regionIndex: index, centerHz, logSigma: value(b.supportSigmaCurve, region.logSigma),

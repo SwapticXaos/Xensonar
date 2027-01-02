@@ -27,7 +27,7 @@ const cle = 16,
   TG = 4,
   LG = 16,
   bI = 4;
-function dle(e) {
+function dle(/** @type {string} */ e) {
   const t = typeof e == "number" ? e : typeof e == "string" ? Number.parseFloat(e) : bI;
   return Number.isFinite(t) ? Math.max(TG, Math.min(LG, Math.round(t))) : bI;
 }
@@ -58,11 +58,11 @@ function mle({
     R = rasterClockModeLabel(r),
     k = b ? "Continuous — Sync" : g ? `${l}:${c} · muted` : `${l}:${c} · ${p}/${c} active`,
     I = `${describeRaster(f)} · Mute pattern: the figure runs across the full Root Follow cycle while the segment pattern silences parts. Compressed: the figure is condensed into each active segment.`,
-    E = (N) => {
+    E = (/** @type {string} */ N) => {
       const W = readStepCount(N);
       a(W);
     },
-    F = (N) => {
+    F = (/** @type {string} */ N) => {
       const W = readStepCount(N);
       (o(W), i(resizeSteps(d, W)));
     },
@@ -726,7 +726,7 @@ function gle({
       Q(true);
     }
   );
-  const fn = (kt) =>
+  const fn = (/** @type {boolean} */ kt) =>
       u.jsx(Qse, {
         settings: ht,
         analysisEntry: E ?? W,
@@ -1000,7 +1000,7 @@ const yI = 0.1,
 function Bw(e, t = 16) {
   return clampFiniteHi(e, yI, Math.max(yI, t));
 }
-function _G(e) {
+function _G(/** @type {string} */ e) {
   return e === "bar-frozen" || e === "free" || e === "live-step-root" ? e : "live-step-root";
 }
 function zG(e) {
@@ -1009,8 +1009,8 @@ function zG(e) {
 function jG(e) {
   return e === "grid" || e === "both" || e === "ji" ? e : "ji";
 }
-const Uy = (e) => 1200 * Math.log2(Math.max(pu, e)),
-  tM = (e) => Math.pow(2, e / 1200),
+const Uy = (/** @type {number} */ e) => 1200 * Math.log2(Math.max(pu, e)),
+  tM = (/** @type {number} */ e) => Math.pow(2, e / 1200),
   Do = (...e) => e.filter((t) => t !== void 0 && t !== "").join(":"),
   Lle = {
     cohesion: 0.62,
@@ -1048,10 +1048,10 @@ const Uy = (e) => 1200 * Math.log2(Math.max(pu, e)),
     forge_braided: "RhythmForge · Braided",
     forge_fractured: "RhythmForge · Fractured"
   };
-function bT(e) {
+function bT(/** @type {string} */ e) {
   return Ble[e] ?? e;
 }
-function Dle(e) {
+function Dle(/** @type {string} */ e) {
   return e.startsWith("psy_");
 }
 function Nle(e) {
@@ -1068,7 +1068,7 @@ function Ole(e) {
           ? "darkForest"
           : "classicOffbeat";
 }
-function GG(e) {
+function GG(/** @type {string} */ e) {
   return e === "forge_braided" ? "braided" : e === "forge_fractured" ? "fractured" : "rooted";
 }
 function yT(e) {
@@ -1091,7 +1091,7 @@ function yT(e) {
 function _le(e) {
   const t = [],
     n = { generatorKind: "classic", presetId: e, originalPitchKind: "ratio" },
-    r = (a, o, i, s) => {
+    r = (/** @type {number} */ a, /** @type {number} */ o, /** @type {number} */ i, /** @type {number} */ s) => {
       t.push(
         yT({
           id: Do("classic", e, a),
@@ -1136,7 +1136,7 @@ function _le(e) {
     }
   );
 }
-function zle(e, t = "psy_preview") {
+function zle(/** @type {import('../../ts/live/rhythmScheduler').PsyBassPattern} */ e, t = "psy_preview") {
   const n = e.steps.flatMap((r, a) => {
     if (!r.active) return [];
     const o = r.pitchRatio ?? Math.pow(2, (r.semitone + r.octave * 12) / 12);
@@ -1186,7 +1186,7 @@ function zle(e, t = "psy_preview") {
     }
   };
 }
-function jle(e, t = "forge_preview") {
+function jle(/** @type {import('../../ts/live/rhythmScheduler').ForgeRhythmPattern} */ e, t = "forge_preview") {
   const n = 0.66 + e.noteLength,
     r = GG(t),
     a = e.bass.flatMap((o, i) =>
@@ -1277,19 +1277,19 @@ function Gle(e) {
   }
   return _le(e.pattern);
 }
-function HG(e, t) {
+function HG(e, /** @type {number} */ t) {
   return t * e.ratioFromRoot * Math.pow(2, e.octave);
 }
-function FS(e) {
+function FS(/** @type {number} */ e) {
   return clampFiniteHi(Math.round(e), 1, Ele);
 }
-function TS(e) {
+function TS(/** @type {number} */ e) {
   return clampFiniteHi(Math.round(e), 1, Fle);
 }
-function LS(e) {
+function LS(/** @type {number} */ e) {
   return clampFiniteHi(Math.round(e), 1, Tle);
 }
-function VG(e, t) {
+function VG(/** @type {number} */ e, /** @type {number} */ t) {
   const n = FS(e),
     r = TS(t);
   return Array.from({ length: n + 1 }, (a, o) => ({
@@ -1299,7 +1299,7 @@ function VG(e, t) {
     locked: !0
   }));
 }
-function Hle(e, t) {
+function Hle(/** @type {number} */ e, /** @type {number} */ t) {
   const n = Math.max(1, t);
   return Math.abs(e / n - Math.round(e / n)) < 0.001;
 }
@@ -1323,7 +1323,7 @@ function Vle(e, t = 1) {
     o = a > 0 ? Math.round(a / r) : 0;
   return LS(o + 1 || ic);
 }
-function Wle(e, t, n, r = ic) {
+function Wle(e, /** @type {number} */ t, /** @type {number} */ n, r = ic) {
   const a = TS(n),
     o = FS(Math.max(1, Math.round(t / a))),
     i = o * a,
@@ -1353,7 +1353,7 @@ function Wle(e, t, n, r = ic) {
     )
   );
 }
-function qle(e, t) {
+function qle(/** @type {number} */ e, /** @type {string} */ t) {
   return (
     t === "grid"
       ? Array.from({ length: 25 }, (r, a) => ({
@@ -1377,7 +1377,7 @@ function qle(e, t) {
     { label: "1/1", ratio: 1, cents: Number.POSITIVE_INFINITY }
   );
 }
-function Qle(e, t = "magnet", n = "ji") {
+function Qle(/** @type {number} */ e, t = "magnet", n = "ji") {
   const r = clampFiniteHi(e, pu, 32),
     a = qle(r, n);
   if (t === "locked")
@@ -1415,7 +1415,7 @@ function Ule(e) {
     maxRatio: o || 1
   };
 }
-function ST(e, t, idx = 0) {
+function ST(e, /** @type {number} */ t, idx = 0) {
   const n = clampFiniteHi(e?.ratioFromRoot, pu, 32),
     r = clampFiniteHi(Math.round(e?.octave ?? 0), -5, 5);
   const id =
@@ -1512,7 +1512,7 @@ function Kle(e, t, n = Date.now()) {
     }
   });
 }
-function $le(e, t, n, r = e.segmentCount ?? ic) {
+function $le(e, /** @type {number} */ t, /** @type {number} */ n, r = e.segmentCount ?? ic) {
   const a = Pr(e),
     o = FS(t),
     i = TS(n),
@@ -1571,10 +1571,10 @@ function Jle(e, t) {
         segmentMarkers: n.segmentMarkers.filter((a) => a.id !== t)
       });
 }
-function Zle(e, t, n) {
+function Zle(e, /** @type {string} */ t, /** @type {string | undefined} */ n) {
   return Pr({ ...e, pitchSnapMode: zG(t), pitchGuideKind: jG(n ?? e.pitchGuideKind) });
 }
-function ece(e) {
+function ece(/** @type {number} */ e) {
   let t = e >>> 0;
   return () => {
     t = (t + 1831565813) >>> 0;
@@ -1680,7 +1680,7 @@ function nce(e, t = {}) {
     generatorMeta: { ...n.generatorMeta, kind: "manual", seed: r, style: o, presetId: "randomized" }
   });
 }
-function rce(e, t, n) {
+function rce(e, /** @type {string} */ t, /** @type {number} */ n) {
   return Pr({
     ...e,
     generatorMeta: {
@@ -1723,7 +1723,7 @@ function oce(e, t) {
 function ice(e, t, n) {
   return Pr({ ...e, events: e.events.map((r) => (r.id === t ? { ...r, ...n } : r)) });
 }
-function sce(e, t, n) {
+function sce(e, /** @type {number} */ t, n) {
   const r = e.generatorMeta.timingKind ?? (e.generatorMeta.flavor ? "rhythmforge" : "straight");
   if (r === "rhythmforge") {
     const o = (clampFiniteHi(e.generatorMeta.swing ?? 0.5, 0, 1) - 0.5) * 0.032,
@@ -1852,7 +1852,7 @@ function cce({
     const onResize = () => {
       widthRef.current = cv.clientWidth || cv.getBoundingClientRect().width || 0;
     };
-    let ro = null;
+    let /** @type {ResizeObserver | null} */ ro = null;
     if (typeof ResizeObserver === "function" && cv instanceof Element) {
       ro = new ResizeObserver(onResize);
       ro.observe(cv);
@@ -1884,20 +1884,20 @@ function cce({
     refreshBassPlayheadDom();
     let raf = 0;
     const playingIds = new Set();
-    const tick = (rafTs) => {
+    const tick = (/** @type {number} */ rafTs) => {
       const phEl = playheadRef.current,
         dot = liveDotRef.current;
       const ph = globalThis.__XenBassPlayhead;
       const vc = globalThis.__XenVisualClock;
       const nowPerf = Number.isFinite(rafTs) ? rafTs : performance.now();
-      const readTime = (ctx) =>
+      const readTime = (/** @type {BaseAudioContext} */ ctx) =>
         vc && typeof vc.smoothTime === "function"
           ? vc.smoothTime(ctx, nowPerf, { audible: true })
           : ctx.currentTime;
       const totalSteps = Math.max(1, e.stepCount || 16);
       const total16 = Math.max(1, (e.bars || ph?.bars || 1) * 16);
-      let posSteps = null,
-        frac = null;
+      let /** @type {number | null} */ posSteps = null,
+        /** @type {number | null} */ frac = null;
       if (ph && ph.source === "preview" && Number.isFinite(ph.perfStartMs)) {
         const stepSec = 60 / Math.max(40, ph.bpm || 120) / 4;
         const elapsedSec = (nowPerf - ph.perfStartMs) / 1000;
@@ -2026,7 +2026,7 @@ function cce({
         }
         return new Set(keep);
       })()),
-    __frac = (q) =>
+    __frac = (/** @type {number} */ q) =>
       ({
         1: "Root",
         2: "2/1",
@@ -2041,21 +2041,21 @@ function cce({
         0.25: "1/4"
       })[q] ??
       (Math.abs(q - 4 / 3) < 1e-9 ? "4/3" : Math.abs(q - 16 / 15) < 1e-9 ? "16/15" : q.toFixed(3)),
-    E = (_) => 100 - ((Math.log2(Math.max(0.0625, _)) - w) / k) * 100,
-    F = (_) => {
+    E = (/** @type {number} */ _) => 100 - ((Math.log2(Math.max(0.0625, _)) - w) / k) * 100,
+    F = (/** @type {number} */ _) => {
       const G = d.current?.getBoundingClientRect();
       if (!G) return 1;
       const j = Math.max(1, G.height - __LANE),
         W = 1 - Math.max(0, Math.min(j, _ - G.top)) / j;
       return Math.pow(2, w + W * k);
     },
-    L = (_) => {
+    L = (/** @type {number} */ _) => {
       const G = d.current?.getBoundingClientRect();
       return G
         ? (Math.max(0, Math.min(G.width, _ - G.left)) / Math.max(1, G.width)) * e.stepCount
         : 0;
     },
-    B = (_) => Math.max(0, Math.min(e.stepCount - 0.1, Math.round((L(_) - 0.5) * 4) / 4));
+    B = (/** @type {number} */ _) => Math.max(0, Math.min(e.stepCount - 0.1, Math.round((L(_) - 0.5) * 4) / 4));
   const laneRead = (ev) => {
     if (laneMode === "accent")
       return Math.max(0.05, Math.min(1, (Number.isFinite(ev.accent) ? ev.accent : 0.72) / 1.5));
@@ -2072,7 +2072,7 @@ function cce({
       return Math.max(0.2, Math.min(1, (Number.isFinite(ev.ratchet) ? ev.ratchet : 1) / 4));
     return Math.max(0.05, Math.min(1, Number.isFinite(ev.velocity) ? ev.velocity : 0.78));
   };
-  const lanePatch = (id, norm) => {
+  const lanePatch = (id, /** @type {number} */ norm) => {
     if (laneMode === "accent") {
       a?.(
         id,
@@ -2126,7 +2126,7 @@ function cce({
     __LANE,
     lanePatch
   };
-  const captureCanvas = (pid) => {
+  const captureCanvas = (/** @type {number} */ pid) => {
     try {
       d.current?.setPointerCapture?.(pid);
     } catch {}
@@ -2310,7 +2310,7 @@ function cce({
     ["ratchet", "Ratch"]
   ];
   const beatDivs = Math.max(1, Math.min(64, e.bars * 4));
-  const laneBarColor = (sel) => {
+  const laneBarColor = (/** @type {boolean} */ sel) => {
     if (sel) return "rgba(253,230,138,.92)";
     if (laneMode === "cutoff") return "rgba(56,189,248,.75)";
     if (laneMode === "prob") return "rgba(52,211,153,.75)";

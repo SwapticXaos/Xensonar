@@ -6,7 +6,7 @@
 (function(){
  'use strict';
  if(globalThis.__XenRenderMonitor)return;
- let q=null;try{q=new URLSearchParams(location.search)}catch{}
+ let /** @type {URLSearchParams | null} */ q=null;try{q=new URLSearchParams(location.search)}catch{}
  const requested=q?.get('xenOversample');
  if(requested&&['4x','2x','none'].includes(requested))globalThis.__XEN_OVERSAMPLE_CAP=requested;
  globalThis.__xenOS=function(node,requestedOversampling){
@@ -29,7 +29,7 @@
  let totals={updates:0,maxPeak:null,maxUnder:null,underUpdates:0};
  /** @type {{renderCapacity: boolean | string, playoutStats: boolean | string}} */
  let support={renderCapacity:false,playoutStats:false};
- const limit=(array,item,max)=>{array.push(item);if(array.length>max)array.shift()};
+ const limit=(array,item,/** @type {number} */ max)=>{array.push(item);if(array.length>max)array.shift()};
  const numeric=n=>typeof n==='number'&&Number.isFinite(n)?n:null;
  const median=values=>{if(!values.length)return null;const a=values.slice().sort((x,y)=>x-y);const m=a.length>>1;return a.length%2?a[m]:(a[m-1]+a[m])/2};
  function readPS(p){
@@ -93,7 +93,7 @@
   return true;
  }
  function attach(ctx){if(!ctx)return false;lastCtx=ctx;return attachContext(ctx)}
- function setEnabled(value){
+ function setEnabled(/** @type {boolean} */ value){
   value=!!value;if(value===enabled)return enabled;
   if(!value){enabled=false;
    for(const r of records.splice(0)){r.disposed=true;for(const cleanup of r.dispose)cleanup();r.dispose.length=0}
@@ -125,7 +125,7 @@
    lastUpdate:cap.at(-1)??null,playoutUnderruns:outs.slice(),markCounts:{...counts},perMarkType};
  }
  function pressure(){
-  const since=performance.now()-4000;let peak=null,under=null;
+  const since=performance.now()-4000;let /** @type {number | null} */ peak=null,/** @type {number | null} */ under=null;
   for(const c of cap)if(c.t>=since){if(c.peak!==null)peak=Math.max(peak??c.peak,c.peak);if(c.under!==null)under=Math.max(under??c.under,c.under)}
   if(peak===null&&under===null)return null;
   return Math.max(0,Math.min(1,Math.max(peak===null?0:(peak-.55)/.45,under===null?0:under*8)));

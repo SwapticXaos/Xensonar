@@ -7,11 +7,11 @@
 
 const EM = 20,
   cQ = 2e4;
-function hs(e, t) {
+function hs(/** @type {number} */ e, /** @type {number} */ t) {
   const n = 1 - e / t;
   return EM * Math.pow(cQ / EM, n);
 }
-function Rt(e, t) {
+function Rt(/** @type {number} */ e, /** @type {number} */ t) {
   return (1 - Math.log(e / EM) / Math.log(cQ / EM)) * t;
 }
 /* xen-lazy:lab */
@@ -26,7 +26,7 @@ const {
   dQ = __XenTs_spectralGridRaster.buildSpectralFeatureLayers;
 /* xen-lazy:canonical */
 const zFe = __XenTs_spectralGridRaster.blendSpectralFeatureLayers;
-function iS(e, t, n, r) {
+function iS(e, /** @type {string} */ t, /** @type {string | null} */ n, /** @type {number} */ r) {
   const a = zFe(e, t, n, r),
     o = new ph(e.width, e.height);
   for (let i = 0; i < e.height; i++) {
@@ -89,7 +89,7 @@ const yE = "xensonar:spectral-forge-package-workspace-restored",
   aLe = (e) => __XenTs_spectralArchiveCodec.deserializeSyntheticForgeWorkspace(e, dQ),
   oLe = (e) => __XenTs_spectralArchiveCodec.encodeSyntheticForgeProjectRecord(e, __ForgeProjectSnapshot),
   iLe = (e) => __XenTs_spectralArchiveCodec.decodeSyntheticForgeProjectRecord(e, __ForgeProjectSnapshot);
-function Tk(e, t) {
+function Tk(/** @type {string[]} */ e, t) {
   e.push("[");
   t.forEach((n, r) => {
     if (r > 0) e.push(",");
@@ -97,10 +97,10 @@ function Tk(e, t) {
   });
   e.push("]");
 }
-function hLe(e, t) {
+function hLe(/** @type {string[]} */ e, t) {
   __XenPackageExportStreamP315.write(e, t, pLe);
 }
-function Q1(e, t, n) {
+function Q1(/** @type {string[]} */ e, /** @type {string} */ t, n) {
   (n.value ? (n.value = !1) : e.push(","), e.push(JSON.stringify(t), ":"));
 }
 function fLe(e) {
@@ -112,12 +112,12 @@ function fLe(e) {
 function gLe(e) {
   const t = ["{"],
     n = { value: !0 },
-    r = (o, i) => {
+    r = (/** @type {string} */ o, i) => {
       __XenPackageExportTraceP315.step("json-field:" + o);
       Q1(t, o, n);
       hLe(t, i);
     },
-    a = (o, i) => {
+    /** @param {string} o */ a = (o, i) => {
       __XenPackageExportTraceP315.step("json-field:" + o);
       Q1(t, o, n);
       Tk(t, i);
@@ -189,7 +189,7 @@ function bLe(e, t) {
     r.remove(),
     window.setTimeout(() => Ox(n), 1200));
 }
-function yLe(e, t) {
+function yLe(e, /** @type {string} */ t) {
   const n = JSON.parse(t),
     r = Wj({
       parsed: n,
@@ -516,7 +516,7 @@ function wO(e, t, n) {
 function ALe() {
   return wS("mat");
 }
-async function wLe(e) {
+async function wLe(/** @type {Xen.MaterialEntry} */ e) {
   const t = Sw(await e.blob.arrayBuffer());
   return al(
     JSON.stringify({
@@ -793,7 +793,7 @@ function YS(e) {
   const t = `${JSON.stringify(e.composer)}|${JSON.stringify(e.patternVariants)}|${JSON.stringify(e.patternLinks)}`;
   return al(t);
 }
-function TQ(e, t) {
+function TQ(/** @type {string} */ e, /** @type {Set<string>} */ t) {
   return W6(e, t, { fallbackLabel: "Imported Project" });
 }
 function BQ(e) {
@@ -1146,7 +1146,7 @@ async function _Q(e) {
           uniqueName: TQ
         })
       : null;
-  let __donorImported = null,
+  /** @type {import('../../ts/runtime/recordStore').DonorImportResult | null} */ let __donorImported = null,
     __packageP22 = __sampleRecoveryP23
       ? __XenImportCoordinatorV1.open({
           fingerprint: __packageFingerprint,
@@ -1155,7 +1155,7 @@ async function _Q(e) {
           phases: __phaseOrderP23
         })
       : null,
-    __forgePlanP22 = null;
+    /** @type {import('../../ts/runtime/recordStore').PreparedForgeImport | null} */ __forgePlanP22 = null;
   ((n.samples.present = !0),
     (n.samples.incoming = t.samples.length),
     (n.projects.present = !0),
@@ -1570,7 +1570,7 @@ async function _Q(e) {
   );
 }
 /* Full-workspace backup ports: no semantic export codecs and no Base64 conversion. */
-async function __xenFlushWorkspace4(selection, options) {
+async function __xenFlushWorkspace4(/** @type {import('../../ts/runtime/packageStation').ArchiveSelection | undefined | null} */ selection, options) {
   const actionLabel = options?.operation === "import" ? "Import" : "Export";
   // The editor's working Drum Workspace uses a delayed owner write. A package must
   // never capture a stale pre-gesture copy when the user immediately exports.
@@ -1626,7 +1626,7 @@ async function __xenFlushWorkspace4(selection, options) {
   }
   await new Promise((resolve) => setTimeout(resolve, 200));
 }
-function __xenCaptureWorkspace4(selection) {
+/** @param {import('../../ts/runtime/packageStation').ArchiveSelection | undefined | null} selection */ function __xenCaptureWorkspace4(selection) {
   const current = !selection || selection.currentEditor ? EQ() : null;
   const melodic = current
     ? Object.fromEntries(

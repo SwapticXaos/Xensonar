@@ -15,7 +15,7 @@ const __xenModeStore = (() => {
     RACK = "xensonar.gridModeRack.v1",
     EVT = "xensonar:grid-modes-changed";
   let cache = null;
-  const read = (key, fallback) => {
+  const read = (/** @type {string} */ key, fallback) => {
     try {
       const v = JSON.parse(localStorage.getItem(key) || "null");
       return v ?? fallback;
@@ -29,7 +29,7 @@ const __xenModeStore = (() => {
       dispatchEvent(new CustomEvent(EVT));
     } catch {}
   };
-  const write = (key, value) => {
+  const write = (/** @type {string} */ key, /** @type {string[] | null} */ value) => {
     try {
       if (value == null) localStorage.removeItem(key);
       else localStorage.setItem(key, JSON.stringify(value));
@@ -75,7 +75,7 @@ const __xenModeStore = (() => {
     }
     return cache;
   };
-  const find = (value) => userModes().find((m) => m.value === value) || null;
+  const find = (/** @type {string} */ value) => userModes().find((m) => m.value === value) || null;
   const store = (list) =>
     write(
       LIB,
@@ -89,14 +89,14 @@ const __xenModeStore = (() => {
     ]);
     return value;
   }
-  function renameUserMode(value, label) {
+  function renameUserMode(/** @type {string} */ value, /** @type {string} */ label) {
     store(
       userModes().map((m) =>
         m.value === value ? { ...m, label: String(label || m.label).slice(0, 60) } : m
       )
     );
   }
-  function removeUserMode(value) {
+  function removeUserMode(/** @type {string} */ value) {
     store(userModes().filter((m) => m.value !== value));
     const r = rack();
     if (r) setRack(r.filter((v) => v !== value));
@@ -105,16 +105,16 @@ const __xenModeStore = (() => {
     const r = read(RACK, null);
     return Array.isArray(r) ? r.filter((v) => typeof v === "string").slice(0, 32) : null;
   };
-  const setRack = (list) => write(RACK, list == null ? null : [...new Set(list)].slice(0, 32));
+  const setRack = (/** @type {string[] | null} */ list) => write(RACK, list == null ? null : [...new Set(list)].slice(0, 32));
   /* the order AltGr / right Ctrl walks: the user's cycle list (only modes valid for this tuning), else the built-in order */
-  const cycleList = (base) => {
+  const cycleList = (/** @type {import('../ts/live/gridTuning').GridMode[]} */ base) => {
     const r = rack();
     if (!r || !r.length) return base;
-    const out = r.map((v) => base.find((m) => m.value === v)).filter(Boolean);
+    const /** @type {import('../ts/live/gridTuning').GridMode[]} */ out = /** @type {any[]} */ (r.map((v) => base.find((m) => m.value === v)).filter(Boolean));
     return out.length ? out : base;
   };
   /* the projection itself: nearest grid step per mode position, folded into the period (same rule as the core's Au) */
-  function mapping(cents, steps, period) {
+  function mapping(cents, /** @type {number[]} */ steps, /** @type {number} */ period) {
     return cents.map((c) => {
       let best = 0,
         bd = Infinity,
@@ -131,13 +131,13 @@ const __xenModeStore = (() => {
       return { cents: c, step: best, stepCents: steps[best], deviation: -signed };
     });
   }
-  function project(cents, steps, period) {
+  function project(cents, /** @type {number[]} */ steps, /** @type {number} */ period) {
     const on = Array(steps.length).fill(false);
     for (const m of mapping(cents, steps, period)) on[m.step] = true;
     return on;
   }
   /* the positions of any mode in cents (built-in: 12-EDO classes ×100, BP: 13 steps of the tritave); null for "chromatic" (= every grid step) */
-  function modeCents(mode, bpNative) {
+  function modeCents(mode, /** @type {boolean} */ bpNative) {
     if (!mode || mode.value === "chromatic") return null;
     if (mode.cents) return [...mode.cents];
     return (mode.steps || []).map((s) => (bpNative ? (s * 1901.955) / 13 : s * 100));
@@ -162,7 +162,7 @@ const __xenModeStore = (() => {
    delete, save the current pattern), and the projection of the selected mode onto the active grid. Same look as the tuning slots. */
 function XenModeWorkbench({ currentTuning }) {
   const [rev, setRev] = P.useState(0),
-    [sel, setSel] = P.useState(null),
+    [sel, setSel] = P.useState(/** @type {string | null} */ (null)),
     [name, setName] = P.useState(""),
     [msg, setMsg] = P.useState(""),
     [dnd, setDnd] = P.useState(null),
@@ -186,26 +186,26 @@ function XenModeWorkbench({ currentTuning }) {
     bp = SF(tuning) === "bp_native",
     stored = __xenModeStore.rack(),
     slots = stored && stored.length ? stored : base.map((m) => m.value);
-  const label = (v) =>
+  const label = (/** @type {string} */ v) =>
     base.find((m) => m.value === v)?.label || __xenModeStore.find(v)?.label || String(v);
-  const setSlots = (list) => {
+  const setSlots = (/** @type {string[]} */ list) => {
     __xenModeStore.setRack(list);
     setMsg("Cycle order saved · AltGr / right Ctrl walks these slots.");
   };
-  const move = (i, d) => {
+  const move = (/** @type {number} */ i, /** @type {number} */ d) => {
     const l = [...slots],
       j = i + d;
     if (j < 0 || j >= l.length) return;
     [l[i], l[j]] = [l[j], l[i]];
     setSlots(l);
   };
-  const remove = (i) => setSlots(slots.filter((_, k) => k !== i));
-  const insert = (value, at) => {
+  const remove = (/** @type {number} */ i) => setSlots(slots.filter((_, k) => k !== i));
+  const insert = (/** @type {string} */ value, at) => {
     const l = slots.filter((v) => v !== value);
     l.splice(at == null ? l.length : Math.max(0, Math.min(at, l.length)), 0, value);
     setSlots(l);
   };
-  const activate = (v) => {
+  const activate = (/** @type {string} */ v) => {
     try {
       __NodalBallGrid.changeMode(v);
       setMsg(label(v) + " is active.");
@@ -246,7 +246,7 @@ function XenModeWorkbench({ currentTuning }) {
     pvInfo = Mw(pv, rows, dnd?.source === "rack" ? String(dnd.fromIndex) : void 0),
     near = new Set(pvInfo && pvInfo.operation !== "swap" ? pvInfo.highlightedEntryIds : []),
     pvKey = PS(pv);
-  const begin = (/** @type {Xen.DragInput} */ e, payload, draggedId) => {
+  const begin = (/** @type {Xen.DragInput} */ e, payload, /** @type {string} */ draggedId) => {
     Q0(e.dataTransfer);
     E.beginDrag({ draggedId, originVisibleIds: slots.map((_, k) => String(k)), payload });
     setDnd(payload);
@@ -265,7 +265,7 @@ function XenModeWorkbench({ currentTuning }) {
     setPv("");
     setHud(null);
   };
-  const apply = (at, op, pl) => {
+  const apply = (/** @type {number} */ at, op, pl) => {
     const l = [...slots];
     if (pl.source === "rack") {
       const cur = l[pl.fromIndex];
@@ -300,7 +300,7 @@ function XenModeWorkbench({ currentTuning }) {
     if (t) apply(Number(t.entryId), t.operation, sess.payload);
     endDrag();
   };
-  const sortProps = (id, name, payload, draggedId) =>
+  const sortProps = (/** @type {string} */ id, /** @type {string} */ name, payload, /** @type {string} */ draggedId) =>
     __quickProps("gridmode", id, name, {
       zone: "gridmode",
       start: (e) => begin(e, payload, draggedId),
@@ -310,7 +310,7 @@ function XenModeWorkbench({ currentTuning }) {
       preview: () => (pvInfo ? pvInfo.label + " · " + pvInfo.targetLine : "")
     });
   const W = 520,
-    X = (c) => 20 + (c / period) * (W - 40);
+    X = (/** @type {number} */ c) => 20 + (c / period) * (W - 40);
   return u.jsxs("div", {
     className: "mt-4 grid min-h-0 flex-1 gap-4 overflow-hidden",
     "data-xen-mode-workbench": "true",

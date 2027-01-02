@@ -175,7 +175,7 @@ const iI = "xensonar:open-material-loop-manager",
   },
   Loe = 58,
   v2 = 7;
-function Boe(e, t) {
+function Boe(e, /** @type {number} */ t) {
   const n = e.trim();
   if (n.length <= t) return n;
   if (t <= 1) return "…";
@@ -204,7 +204,7 @@ function Doe(e) {
   }
   return t.reduce((r, a, o) => ((r[a.key] = Boe(a.label, n[o] ?? a.label.length)), r), {});
 }
-function Pb(e) {
+function Pb(/** @type {string} */ e) {
   window.setTimeout(() => {
     window.dispatchEvent(new CustomEvent(e));
   }, 0);
@@ -425,11 +425,11 @@ function Noe({
   });
 }
 const Ooe = 0.32;
-let Ib = null;
-function Hy(e, t) {
+let /** @type {HTMLCanvasElement | null} */ Ib = null;
+function Hy(/** @type {import('../ts/live/metaMenu').OrderOperation} */ e, /** @type {string} */ t) {
   return `${e}:${t}`;
 }
-function PS(e) {
+function PS(/** @type {string} */ e) {
   const t = e.indexOf(":");
   if (t <= 0) return null;
   const n = e.slice(0, t),
@@ -441,7 +441,7 @@ function PS(e) {
 function _oe(e, t) {
   return e && t ? `${e.title} 🔽 ${t.title}` : t ? `🔽 ${t.title}` : e ? `${e.title} 🔽` : "🔽";
 }
-function Mw(e, t, n) {
+function Mw(/** @type {string} */ e, t, /** @type {string | undefined} */ n) {
   const r = PS(e);
   if (!r) return null;
   if (r.operation === "swap") {
@@ -510,7 +510,7 @@ function ww(e) {
     s = [...a];
   return (s.splice(Math.max(0, Math.min(s.length, i)), 0, e.draggedId), s);
 }
-function nT(e, t) {
+function nT(/** @type {string[]} */ e, t) {
   return e.length === t.length && e.every((n, r) => n === t[r]);
 }
 function Q0(/** @type {DataTransfer} */ e) {
@@ -587,17 +587,17 @@ const N6 = 420,
   Eb = 16,
   A2 = 16,
   dI = { octave: 1200, tritave: 1200 * Math.log2(3) };
-function Pi(e) {
+function Pi(/** @type {number} */ e) {
   return Math.round(e * 10) / 10;
 }
 const __xenGridStepLimit = 256;
-function rT(e, t) {
+function rT(/** @type {number} */ e, /** @type {number} */ t) {
   return Array.from({ length: Math.max(1, e) }, (n, r) => Pi((r / Math.max(1, e)) * t));
 }
 const aT = fc.filter((e) => e.label !== "Root"),
   _A = 0.15,
   O6 = 0.25;
-function joe(e) {
+function joe(/** @type {number[]} */ e) {
   const t = {};
   for (const n of aT) {
     const r = e.find((a) => Math.abs(a - n.cents) <= _A);
@@ -608,21 +608,21 @@ function joe(e) {
 function _6(e) {
   return Object.keys(e).length;
 }
-function Goe(e, t, n, r) {
+function Goe(/** @type {string} */ e, /** @type {number} */ t, /** @type {number[]} */ n, r) {
   const a = z6(e, t, n, r).label,
     o = _6(r);
   return o > 0 && (a.includes("CDO") || a.includes("CDT")) ? `${a} +${o}` : a;
 }
-function y4(e, t, n) {
+function y4(/** @type {number[]} */ e, t, /** @type {number} */ n) {
   const r = e[n];
   if (n <= 0 || typeof r != "number") return null;
   for (const [a, o] of Object.entries(t)) if (Math.abs(o - r) <= O6) return a;
   return null;
 }
-function oT(e) {
+function oT(/** @type {string} */ e) {
   return e.startsWith("custom:");
 }
-function z6(e, t, n, jt) {
+function z6(/** @type {string} */ e, /** @type {number} */ t, /** @type {number[]} */ n, jt) {
   const r = dI[e],
     a = rT(n.length, t),
     o = n.length === a.length && n.every((s, l) => Math.abs(s - a[l]) <= 0.1),
@@ -641,10 +641,10 @@ function z6(e, t, n, jt) {
           label: `${n.length} ${e === "tritave" ? "CDT" : "CDO"}`
         };
 }
-function qx(e, t, n, r = {}) {
+function qx(/** @type {string} */ e, /** @type {number} */ t, /** @type {number[]} */ n, r = {}) {
   return Goe(e, t, n, r);
 }
-function x2(e) {
+function x2(/** @type {string} */ e) {
   const t = hc(e),
     n = t?.periodFamily === "tritave" ? "tritave" : "octave",
     r = Math.max(1, t?.steps ?? Kp(e).length ?? 12),
@@ -663,7 +663,7 @@ function x2(e) {
     jiTrackedCents: s
   };
 }
-function Hoe(e) {
+function Hoe(/** @type {number} */ e) {
   return `${Pi(e).toFixed(1)}c`;
 }
 function Voe() {
@@ -671,7 +671,7 @@ function Voe() {
 } /* GRID-RATIO-01: a typed ratio (a/b, a:b, integer or decimal) becomes a step in cents above the root, folded into the period.
    With an octave (2/1) or tritave (3/1) period the ratio itself is folded (9/4 -> 9/8), so a step keeps an exact fraction.
    The Period Workbench owner stores steps at 0.1 c; Pi/_A are that owner's own rounding and "same step" tolerance. */
-function __xenRatioStep(text, periodCents) {
+function __xenRatioStep(/** @type {string} */ text, /** @type {number} */ periodCents) {
   const t = String(text == null ? "" : text)
     .trim()
     .replace(/,/g, ".")
@@ -679,7 +679,7 @@ function __xenRatioStep(text, periodCents) {
   if (!t) throw Error("Type a ratio such as 81/64.");
   const m = /^(\d+(?:\.\d+)?|\.\d+)(?:[\/:](\d+(?:\.\d+)?|\.\d+))?$/.exec(t);
   if (!m) throw Error('"' + t + '" is not a ratio. Use a/b, for example 81/64 or 11/8.');
-  const dec = (x) => ((x && x.split(".")[1]) || "").length,
+  const dec = (/** @type {string} */ x) => ((x && x.split(".")[1]) || "").length,
     d = Math.max(dec(m[1]), dec(m[2]));
   if (d > 9) throw Error("Use at most 9 decimals, or type the fraction.");
   let num = Math.round(Number(m[1]) * 10 ** d),
@@ -688,7 +688,7 @@ function __xenRatioStep(text, periodCents) {
     throw Error(
       "Numerator and denominator must be positive whole numbers below 9\u00d710^15 (or short decimals)."
     );
-  const gcd = (x, y) => (y ? gcd(y, x % y) : x),
+  const gcd = (/** @type {number} */ x, /** @type {number} */ y) => (y ? gcd(y, x % y) : x),
     red = () => {
       const g = gcd(num, den);
       num /= g;
@@ -698,7 +698,7 @@ function __xenRatioStep(text, periodCents) {
   red();
   const raw = 1200 * (Math.log2(num) - Math.log2(den)),
     P = Math.abs(per - 1200) <= _A ? 2 : Math.abs(per - 1200 * Math.log2(3)) <= 0.5 ? 3 : 0;
-  let cents,
+  let /** @type {number} */ cents,
     folded = false;
   if (P) {
     while (num >= P * den) {
@@ -760,7 +760,7 @@ function Woe(e) {
     }, [i, a.stepCents]),
     P.useEffect(() => {
       if (l === null) return;
-      const I = (F) => {
+      const I = (/** @type {PointerEvent} */ F) => {
           const /** @type {HTMLElement} */ L = g.current;
           if (!L) return;
           const B = L.getBoundingClientRect(),
@@ -824,7 +824,7 @@ function Woe(e) {
         ),
       [a.jiTrackedCents]
     ),
-    M = (I, E, F, L = !1) => {
+    M = (/** @type {string} */ I, /** @type {number} */ E, /** @type {number} */ F, L = !1) => {
       const B = clampNum(Math.round(E), 2, __xenGridStepLimit),
         O = Pi(clampNum(F, 400, 4e3)),
         T = rT(B, O);
@@ -840,7 +840,7 @@ function Woe(e) {
       })),
         s(Math.min(1, B - 1)));
     },
-    v = (I) => {
+    v = (/** @type {number} */ I) => {
       i <= 0 ||
         o((E) => {
           const F = [...E.stepCents],
@@ -858,7 +858,7 @@ function Woe(e) {
           );
         });
     },
-    w = (I, E) => {
+    w = (/** @type {string} */ I, /** @type {number} */ E) => {
       o((F) => {
         const L = F.jiTrackedCents[I],
           B = { ...F.jiTrackedCents };
@@ -897,7 +897,7 @@ function Woe(e) {
     R = (I, E) => {
       o((F) => ({ ...F, editingCustomId: I, name: E, nameTouched: !0 }));
     },
-    __xenAddRatio = (I) => {
+    __xenAddRatio = (/** @type {string} */ I) => {
       let q;
       try {
         q = __xenRatioStep(I, a.periodCents);
@@ -937,7 +937,7 @@ function Woe(e) {
         ));
       return !0;
     },
-    k = (I) => {
+    k = (/** @type {string} */ I) => {
       const E = x2(I);
       (o(E), s(1), b(!1));
     };
@@ -1082,7 +1082,7 @@ function Uoe(e) {
   if (!r) throw new Error("Grid library is missing from the package.");
   return { ...n, ...r };
 }
-function Koe(e, t) {
+function Koe(/** @type {string} */ e, t) {
   zte(e, t, { prefix: "xensonar-grid" });
 }
 function IS() {
@@ -1093,7 +1093,7 @@ function S4(e) {
     n = oh(e.activeRack);
   return (lj(n), { persistedCustomTunings: t, nextRack: n });
 }
-function W6(e, t, n = {}) {
+function W6(/** @type {string} */ e, /** @type {Set<string>} */ t, n = {}) {
   const r = n.fallbackLabel ?? "Imported item",
     a = n.importTag ?? "Import",
     o = e.trim() || r;
@@ -1103,7 +1103,7 @@ function W6(e, t, n = {}) {
   const s = `${o} (${a} ${i})`;
   return (t.add(s), s);
 }
-function $oe(e, t) {
+function $oe(/** @type {import('../ts/live/gridTuning').GridTuning[]} */ e, t) {
   const n = new Map();
   for (const r of e) {
     const a = t(r);

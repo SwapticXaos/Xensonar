@@ -4,7 +4,7 @@ const __XenMetaLabels=Object.freeze({grid:'Fretboard',material:'Material Track',
 function __xenMetaValidateItems(value){return __xenValidateQuickItems(value)}
 /* Visual annotation only: never insert styling into the original library reference. */
 const __xenMetaColorKey=(/** @type {Xen.SessionItem} */ e)=>__xenGridKey(e);
-const __xenMetaHex=c=>typeof c==='string'&&/^#[0-9a-fA-F]{6}$/.test(c)?c.toLowerCase():null;
+const __xenMetaHex=(/** @type {string} */ c)=>typeof c==='string'&&/^#[0-9a-fA-F]{6}$/.test(c)?c.toLowerCase():null;
 /** @param {Xen.SessionItem[]} items @param {any} raw @returns {import('../ts/live/sessionStore').SessionColors} */
 function __xenMetaValidateColors(items,raw){
  if(raw===undefined)return {};
@@ -30,7 +30,7 @@ const __XenFactoryStartSounds=Object.freeze({
 /** @returns {Xen.SongPerformance} */
 function __xenFactorySongPerformance(){return {version:1,entries:[],sources:__xenStarterSourceSettings()};}
 const __XenMainRoomSessionBridge=(()=>{
- let /** @type {import('../ts/live/mainRoomBridge').RoomOwner | null} */ owner=null,starterInitialized=false,starterFrame=null,/** @type {Xen.SongSources | null} */ pendingSongSources=null,defaultsReady=false,bootRestored=false;
+ let /** @type {import('../ts/live/mainRoomBridge').RoomOwner | null} */ owner=null,starterInitialized=false,/** @type {number | null} */ starterFrame=null,/** @type {Xen.SongSources | null} */ pendingSongSources=null,defaultsReady=false,bootRestored=false;
  const restoreBoot=()=>{
   if(!owner||!defaultsReady||bootRestored)return;
   bootRestored=true;
@@ -41,7 +41,7 @@ const __XenMainRoomSessionBridge=(()=>{
  // slider change must not read the previous React render's props.
  const /** @type {() => Partial<Xen.LiveParams>} */ params=()=>owner?.getSongParams?.()??owner?.nParamsUI??{};
  const /** @type {() => import('../ts/live/mainRoomBridge').RoomWave} */ wave=()=>owner?.getSongWave?.()??{preset:owner?.waveSoundPreset??null,enabled:!!owner?.waveSoundEnabled,volume:Number(owner?.waveSoundVolume??0)};
- const bounded=(v,lo,hi,f)=>Number.isFinite(v)?Math.max(lo,Math.min(hi,v)):f;
+ const bounded=(v,/** @type {number} */ lo,/** @type {number} */ hi,/** @type {number} */ f)=>Number.isFinite(v)?Math.max(lo,Math.min(hi,v)):f;
  const sourcePanKeys=['particle','wave','keyboard',...Array.from({length:32},(_,i)=>'particle:'+i)];
  const /** @type {() => import('../ts/live/songPerformance').SongMixer} */ laneDefaults=()=>({bass:{volume:.1,pan:0,pitch:0,att:0},rootFollow:{volume:.22,pan:0,pitch:0,att:0},drum:{volume:.52,pan:0}});
  const /** @type {(value: any) => Xen.RoomSnapshot | null} */ safe=value=>{
@@ -52,7 +52,7 @@ const __XenMainRoomSessionBridge=(()=>{
   if(encoded.length>512000)throw Error('Main Room settings exceed the 512 KB session limit.');
   return clone(value);
  };
- return {safe,liveClock(){const /** @type {any} */ p=params();return {bpm:Number(p.quantizeBpm??120),beatsPerBar:Number(p.beatsPerBar??p.timeSignatureNumerator??4)}},activeBassClipId(){const p=params();return p.bassPatternMode==='clip'?p.bassClipId:null},defaultsReady(){defaultsReady=true;restoreBoot()},patch(value){if(!owner)throw Error("Main Room unavailable.");owner.updateNParams(value)},applyGridProfile(entry){if(!owner||typeof owner.updateNParams!=='function'||entry?.kind!=='grid')return false;const p=__xenGridProfile(entry.gridProfile);owner.updateNParams({gridTuning:entry.id,gridMode:__xenGridCompatibleMode(entry.id,p.modeId),manualGridMutedSteps:p.mainMutedDegrees,manualGridStepOffsets:p.mainStepOffsets.length?p.mainStepOffsets:Array.from({length:Kp(entry.id).length},()=>0)});__XenBassGrid.setLiveOverride({instanceId:entry.instanceId||'legacy:'+entry.id,tuningId:entry.id,profile:p});return true;},initializeStarter(){
+ return {safe,liveClock(){const /** @type {any} */ p=params();return {bpm:Number(p.quantizeBpm??120),beatsPerBar:Number(p.beatsPerBar??p.timeSignatureNumerator??4)}},activeBassClipId(){const p=params();return p.bassPatternMode==='clip'?p.bassClipId:null},defaultsReady(){defaultsReady=true;restoreBoot()},patch(value){if(!owner)throw Error("Main Room unavailable.");owner.updateNParams(value)},applyGridProfile(/** @type {import('../ts/live/quickRack').LibraryRef | undefined} */ entry){if(!owner||typeof owner.updateNParams!=='function'||entry?.kind!=='grid')return false;const p=__xenGridProfile(entry.gridProfile);owner.updateNParams({gridTuning:entry.id,gridMode:__xenGridCompatibleMode(entry.id,p.modeId),manualGridMutedSteps:p.mainMutedDegrees,manualGridStepOffsets:p.mainStepOffsets.length?p.mainStepOffsets:Array.from({length:Kp(entry.id).length},()=>0)});__XenBassGrid.setLiveOverride({instanceId:entry.instanceId||'legacy:'+entry.id,tuningId:entry.id,profile:p});return true;},initializeStarter(){
    if((typeof __XenMetaSessions!=='undefined'&&__XenMetaSessions.hasWorkingSession?.())||!__XenStarterInstalled||starterInitialized||starterFrame!==null||!owner||!__XenQuick.adapters.has('grid'))return;
    // Wait for the mounting owners' initial React effects to commit, once. The
    // frame reads the latest owner values; a user selection before it wins.
@@ -213,7 +213,7 @@ const __XenMainRoomSessionBridge=(()=>{
    __XenLiveSampleProfiles.restore(value.samplePlaybackProfiles);
    return true;
   },
-  apply(value){const cfg=safe(value);if(!cfg)return true;
+  apply(/** @type {Xen.RoomSnapshot} */ value){const cfg=safe(value);if(!cfg)return true;
    if(!owner||typeof owner.updateNParams!=='function')throw Error('Main Room controls cannot be restored right now.');
    const p=owner;
    // The real Main Room state setter owns grid, drum, drone, RFL and source IDs.
@@ -384,10 +384,10 @@ function __xenRemapLegacyStarterDemoRow(row,fallbackColors){
 /* One demand seam for starter PCM. Metadata installs independently; the late
    renderer attaches after module initialization and never runs on cold boot. */
 const __XenStarterMaterial=(()=>{
- let provider=null,/** @type {(...args: any[]) => any} */ ready=()=>false,task=null,retryValue='material',/** @type {Readonly<{ phase: string; error: string }>} */ status=Object.freeze({phase:'idle',error:''});const listeners=new Set();
+ let provider=null,/** @type {(...args: any[]) => any} */ ready=()=>false,/** @type {Promise<boolean> | null} */ task=null,retryValue='material',/** @type {Readonly<{ phase: string; error: string }>} */ status=Object.freeze({phase:'idle',error:''});const listeners=new Set();
  const requested=value=>{const id=typeof value==='string'?value:value?.id;return __XenStarterDemoIds.includes(id)&&(!value?.kind||['material','rootFollow'].includes(value.kind))};
  const pending=()=>{try{return localStorage.getItem(__XenStarterPendingKey)==='pending'}catch{return false}};
- const publish=(phase,error='')=>{status=Object.freeze({phase,error});for(const fn of listeners)fn()};
+ const publish=(/** @type {string} */ phase,error='')=>{status=Object.freeze({phase,error});for(const fn of listeners)fn()};
  const ensure=value=>{
   if(!requested(value)&&!(['material','rootFollow'].includes(value)&&pending()))return Promise.resolve(false);
   retryValue=value;
@@ -427,7 +427,7 @@ function __xenStarterSourceSettings(){
 }
 /* Starter grids are named after their tuning only; the mode is shown separately and follows edits.
    Older saved sessions carry the first mode inside the name ("Bohlen–Pierce · BP Moll"). */
-function __xenStarterGridNames(instanceId){
+function __xenStarterGridNames(/** @type {string | undefined} */ instanceId){
  // [current tuning-only name, legacy name that embedded the starter mode]
  return {'starter-grid-aeolian-12':['12 EDO','12 EDO · Aeolian'],'starter-grid-ji-harmonic':['Just Intonation','Just Intonation · Harmonic Minor'],
   'starter-grid-bp-minor':['Bohlen–Pierce','Bohlen–Pierce · BP Moll'],'starter-grid-31-harmonic':['31 EDO','31 EDO · Harmonic Minor'],
@@ -449,7 +449,7 @@ function __xenStarterPresetRecords(){
   '31edo|harmonic_minor':[1,2,3,4,6,7,9,10,11,12,14,15,16,17,19,20,22,23,24,25,26,27,29,30],
   '31edo|dorian':[1,2,3,4,6,7,9,10,11,12,14,15,16,17,19,20,21,22,24,25,27,28,29,30]
  };
- const profile=(id,name,instanceId,modeId,/** @type {number[] | null} */ bassDegrees=null)=>{
+ const profile=(/** @type {string} */ id,/** @type {string} */ name,/** @type {string} */ instanceId,/** @type {string} */ modeId,/** @type {number[] | null} */ bassDegrees=null)=>{
    // Both enabled starters have twelve degrees. Avoid Kp's later bundle TDZ during bootstrap.
    const tuningSteps=bassDegrees?Array.from({length:12},(_,idx)=>idx):[];
    const bassEnabled=Array.isArray(bassDegrees);
@@ -462,7 +462,7 @@ function __xenStarterPresetRecords(){
      gridProfile:{modeId,mainMutedDegrees:[...(modeMasks[id+'|'+modeId]??[])],mainStepOffsets:[],bassEnabled,
        ...(bassConfig?{bassConfig}:{} )}};
   };
- const entry=(kind,id,name)=>({kind,id,name});
+ const entry=(/** @type {string} */ kind,/** @type {string} */ id,/** @type {string} */ name)=>({kind,id,name});
  const initial=[
   profile('12edo','12 EDO','starter-grid-aeolian-12', 'aeolian',[1,8,11]),
   // Native harmonic minor projects to JI ratios at indices [0,1,2,4,6,7,11].

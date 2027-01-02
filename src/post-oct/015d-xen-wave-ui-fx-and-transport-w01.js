@@ -421,7 +421,7 @@
   const handoffActions=$('div',{class:'xwe-roundtrip-actions',style:'display:flex;flex-wrap:wrap;justify-content:flex-end;gap:6px;padding:6px 0'});
   /** @type {HTMLSpanElement} */ this.roundTripLabel=$('span',{class:'xwe-roundtrip-label','data-xwe-roundtrip-label':'true',style:'margin-right:auto;align-self:center;font-size:12px;opacity:.85'});handoffActions.append(this.roundTripLabel,this.roundTripButton);fx.style.position='relative';fx.append(presets,handoffActions);this.refreshRoundTripButton();body.append(fx);dialog.append(body);
 }
- field(parent,label,type,value,attrs={}){const row=$('label',{class:'xwe-field'},label),input=$('input',{type,'aria-label':label,...attrs});if(type==='checkbox')input.checked=value;else input.value=value;row.append(input);parent.append(row);return input}
+ field(/** @type {HTMLDivElement} */ parent,/** @type {string} */ label,/** @type {string} */ type,value,attrs={}){const row=$('label',{class:'xwe-field'},label),input=$('input',{type,'aria-label':label,...attrs});if(type==='checkbox')input.checked=value;else input.value=value;row.append(input);parent.append(row);return input}
  refresh(rebuild=true,redrawScratch=true){if(!this.overlay)return;if(redrawScratch)this.drawScratchpad();
   if(this.channelConvertButton){const mono=this.doc?.channels?.length===1;this.channelConvertButton.textContent=mono?'Mono':'Stereo';this.channelConvertButton.disabled=!mono;this.channelConvertButton.setAttribute('aria-label',mono?'Convert Mono to Stereo':'Stereo source');this.channelConvertButton.title=mono?'Click to convert Mono to Stereo (copy channel; preserve amplitude; Undo supported)':'Already stereo (two original or edited channels)';}
  this.channelModes?.querySelectorAll('[data-xwe-channel-mode]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.xweChannelMode===this.channel)));if(this.undoApplyButton)this.undoApplyButton.disabled=!this.canUndoDocument();if(this.redoButton)this.redoButton.disabled=!(this.paint?.redoStack?.length||this.doc?.history?.future?.length);this.syncRangeInputs();if(rebuild){this.drawChain();this.drawParameters();this.requestMorphRefresh()}this.syncMixPaneTarget();this.syncStructureClipboard?.();this.syncSendPopover();this.syncExportUI?.();this.setStatus(this.status);this.scheduleFxLayout();this.paint?.requestDraw?.()}
@@ -445,7 +445,7 @@
  // W30: pure blue-viewport navigation. Never edits purple selection, FX range or PCM.
  navigatorOwner(){return this.activeWorkspace==='scratch'&&this.projectContext?this.projectContext:this}
  navigatorDocument(){return this.navigatorOwner()?.doc||null}
- navigateView(start,end){
+ navigateView(/** @type {number} */ start,/** @type {number} */ end){
   const owner=this.navigatorOwner(),doc=owner?.doc;
   if(!doc)return false;
   const next=core().setViewport(doc,start,end);
@@ -458,7 +458,7 @@
   this.refresh(false);
   return true;
  }
- zoomBlueViewport(direction){
+ zoomBlueViewport(/** @type {number} */ direction){
   const doc=this.navigatorDocument();if(!doc||doc.frames<=1)return false;
   const {start,end}=doc.viewport,span=end-start,minimum=Math.min(doc.frames,Math.max(2,Math.round(doc.sampleRate*.002)));
   const nextSpan=Math.max(minimum,Math.min(doc.frames,Math.round(span*(direction>0?.8:1.25))));
@@ -467,7 +467,7 @@
   const nextStart=clamp(Math.round(center-nextSpan/2),0,doc.frames-nextSpan);
   return this.navigateView(nextStart,nextStart+nextSpan);
  }
- panBlueViewport(direction,fraction=.012){
+ panBlueViewport(/** @type {number} */ direction,fraction=.012){
   const doc=this.navigatorDocument();if(!doc||doc.frames<=1)return false;
   const {start,end}=doc.viewport,span=end-start;
   const frames=Math.max(1,Math.round(span*fraction));
@@ -479,7 +479,7 @@
   this.bluePanHeld=null;
   this.dialog?.querySelectorAll('[data-xwe-nav-held]').forEach(b=>delete b.dataset.xweNavHeld);
  }
- startBluePan(direction,/** @type {HTMLElement} */ control,/** @type {Xen.PointerInput} */ event){
+ startBluePan(/** @type {number} */ direction,/** @type {HTMLElement} */ control,/** @type {Xen.PointerInput} */ event){
   if(event.button!==0)return;
   event.preventDefault();this.stopBluePan();
   const doc=this.navigatorDocument();if(!doc||!doc.frames)return;
@@ -487,7 +487,7 @@
   this.bluePanHeld={direction,control,pointerId:event.pointerId,last:0,lastCommit:0,elapsed:0,remainder:0,initial:true};
   control.dataset.xweNavHeld='true';
   try{control.setPointerCapture(event.pointerId)}catch{}
-  const tick=(now)=>{
+  /** @param {number} now */ const tick=now=>{
    const state=this.bluePanHeld;if(!state||state.control!==control)return;
    if(!state.last){state.last=now;this.bluePanFrame=root.requestAnimationFrame(tick);return}
    const dt=Math.max(0,Math.min(.05,(now-state.last)/1000));state.last=now;state.elapsed+=dt;
@@ -503,7 +503,7 @@
  }
  buildBlueViewControls(){
   const group=$('div',{class:'xwe-view-controls',role:'group','aria-label':'Blue overview viewport · fine zoom and movement','data-xwe-view-controls':'true'});
-  const icon=(kind)=>{
+  const icon=(/** @type {string} */ kind)=>{
    const svg=document.createElementNS('http://www.w3.org/2000/svg','svg');svg.setAttribute('viewBox','0 0 24 24');svg.setAttribute('aria-hidden','true');svg.setAttribute('focusable','false');
    svg.innerHTML=kind.startsWith('zoom')?'<circle cx="10" cy="10" r="6"/><path d="m14.5 14.5 6 6"/>'+(kind==='zoom-in'?'<path d="M10 7v6M7 10h6"/>':'<path d="M7 10h6"/>'):(kind==='pan-left'?'<path d="m15 5-8 7 8 7"/>':'<path d="m9 5 8 7-8 7"/>');
    return svg;
@@ -519,14 +519,14 @@
    control.append(icon(kind));
    if(kind.startsWith('pan')){
     control.addEventListener('pointerdown',event=>{if(event.button!==0)return;control.__navPointerClick=true;this.startBluePan(kind==='pan-left'?-1:1,control,event)});
-    const release=event=>{if(this.bluePanHeld?.pointerId===event.pointerId)this.stopBluePan()};
+    const release=(/** @type {PointerEvent} */ event)=>{if(this.bluePanHeld?.pointerId===event.pointerId)this.stopBluePan()};
     control.addEventListener('pointerup',release);control.addEventListener('pointercancel',release);control.addEventListener('lostpointercapture',release);
    }
    group.append(control);
   }
   return group;
  }
- setEditorViewport(start,end){
+ setEditorViewport(/** @type {number} */ start,/** @type {number} */ end){
   this.doc=core().setViewport(this.doc,start,end);
   const v=this.doc.viewport,sr=this.doc.sampleRate;
   const viewport={startSec:v.start/sr,durationSec:(v.end-v.start)/sr};
@@ -537,8 +537,8 @@
   this.options.onViewChange?.();this.refresh(false);
  }
 
- setCursor(frame){this.options.previewCue?.clear?.();this.invalidate();this.doc=core().setSelection(this.doc,frame,frame);this.applySelection();this.refresh(false);if(this.nodes.length&&this.curveHint)this.curveHint.textContent='No active time range · choose a purple selection before Preview FX or Apply. Existing automation is retained but not rendered.';this.setStatus(`Insertion caret · Frame ${frame} · ${fmt(frame/this.doc.sampleRate,6)} s. Ctrl+V = Insert · Ctrl+Alt+V = Overwrite · Ctrl+Shift+V = Mix.`)}
- parseRangeNumber(raw){
+ setCursor(/** @type {number} */ frame){this.options.previewCue?.clear?.();this.invalidate();this.doc=core().setSelection(this.doc,frame,frame);this.applySelection();this.refresh(false);if(this.nodes.length&&this.curveHint)this.curveHint.textContent='No active time range · choose a purple selection before Preview FX or Apply. Existing automation is retained but not rendered.';this.setStatus(`Insertion caret · Frame ${frame} · ${fmt(frame/this.doc.sampleRate,6)} s. Ctrl+V = Insert · Ctrl+Alt+V = Overwrite · Ctrl+Shift+V = Mix.`)}
+ parseRangeNumber(/** @type {string} */ raw){
   const s=String(raw??'').trim().replace(',','.');
   if(!s)return NaN;
   const v=Number(s);
@@ -672,18 +672,18 @@
   /** @type {HTMLInputElement} */ this.endInput=$('input',{type:'hidden',value:'0','aria-hidden':'true'});
   /** @type {HTMLInputElement} */ this.startFrameInput=$('input',{type:'hidden',value:'0','aria-hidden':'true'});
   /** @type {HTMLInputElement} */ this.endFrameInput=$('input',{type:'hidden',value:'0','aria-hidden':'true'});
-  const makeActionBtn=(action,dir,content,ariaText,titleText,cls,isHtml=false)=>{
+  const makeActionBtn=(/** @type {string} */ action,/** @type {number} */ dir,/** @type {string} */ content,/** @type {string} */ ariaText,/** @type {string} */ titleText,/** @type {string} */ cls,isHtml=false)=>{
    /** @type {HTMLButtonElement & { __xweStepPtr?: boolean }} */
    const btn=$('button',{type:'button',tabindex:'-1',class:`xwe-num-step ${cls}`,'aria-label':ariaText,title:titleText,'data-xwe-range-action':`${action}:${dir>0?'up':'down'}`});
    if(isHtml)btn.innerHTML=content;
    else btn.textContent=content;
    btn.addEventListener('pointerdown',ev=>{if(ev.button!==0)return;ev.preventDefault();btn.__xweStepPtr=true;this.startRangeStep(action,dir,btn,ev)});
-   const release=ev=>{if(this.rangeStepHeld?.pointerId===ev.pointerId)this.stopRangeStep()};
+   const release=(/** @type {PointerEvent} */ ev)=>{if(this.rangeStepHeld?.pointerId===ev.pointerId)this.stopRangeStep()};
    btn.addEventListener('pointerup',release);btn.addEventListener('pointercancel',release);btn.addEventListener('lostpointercapture',release);
    btn.addEventListener('click',ev=>{if(btn.__xweStepPtr){btn.__xweStepPtr=false;return}this.stepRangeAction(action,dir,ev,true,1)});
    return btn;
   };
-  const makeDigitDisplay=(edge)=>{
+  const makeDigitDisplay=(/** @type {string} */ edge)=>{
    const hint='Click any digit and type 0–9 to replace immediately · ←/→ switch digit · ↑/↓ adjust (Shift = coarse, Alt = fine)';
    const display=$('div',{
     class:`xwe-num-digits xwe-num-digits-${edge}`,tabindex:'0',role:'spinbutton',
@@ -756,7 +756,7 @@
   const power=spec.intDigits-1-dPos;
   return Math.max(1,Math.round(Math.pow(10,power)));
  }
- replaceRangeDigit(ctrl,digitChar){
+ replaceRangeDigit(ctrl,/** @type {string} */ digitChar){
   if(!ctrl||!this.doc)return false;
   const unit=this.rangeUnit||'sec';
   const spec=ctrl.spec||this.rangeDigitSpec(unit);
@@ -831,7 +831,7 @@
    ctrl.display.blur();
   }
  }
- commitRangeSelection(a,b,pushUndo=true,forceSync=true){
+ commitRangeSelection(/** @type {number} */ a,/** @type {number} */ b,pushUndo=true,forceSync=true){
   if(!this.doc)return false;
   const prev=this.doc.selection;
   const nextA=clamp(Math.round(a),0,this.doc.frames),nextB=clamp(Math.round(b),0,this.doc.frames);
@@ -846,7 +846,7 @@
   if(forceSync)this.syncRangeInputs();
   return changed;
  }
- stepRangeAction(action,dir,event,pushUndo=true,accel=1,/** @type {Record<string, any> | null} */ holdState=null){
+ stepRangeAction(/** @type {string} */ action,/** @type {number} */ dir,event,pushUndo=true,accel=1,/** @type {Record<string, any> | null} */ holdState=null){
   if(!this.doc)return false;
   const sr=this.doc.sampleRate,frames=this.doc.frames,prev=this.doc.selection;
   const unit=this.rangeUnit||'sec';
@@ -854,7 +854,7 @@
    ? this.rangeControls?.[action]
    : (document.activeElement===this.rangeControls?.start?.display?this.rangeControls.start:document.activeElement===this.rangeControls?.end?.display?this.rangeControls.end:null);
   const focusedStep=(!event?.shiftKey&&!event?.altKey)?this.activeDigitStepFrames(activeCtrl):null;
-  let stepFrames;
+  let /** @type {number} */ stepFrames;
   if(focusedStep!=null){
    stepFrames=Math.max(1,Math.round(focusedStep*accel));
   }else if(unit==='sec'){
@@ -930,7 +930,7 @@
   this.rangeStepHeld=null;
   this.dialog?.querySelectorAll('[data-xwe-step-held]').forEach(b=>delete b.dataset.xweStepHeld);
  }
- startRangeStep(action,dir,/** @type {HTMLElement} */ control,/** @type {Xen.PointerInput} */ event){
+ startRangeStep(/** @type {string} */ action,/** @type {number} */ dir,/** @type {HTMLElement} */ control,/** @type {Xen.PointerInput} */ event){
   this.stopRangeStep();
   if(!this.doc)return;
   const mods={shiftKey:!!event?.shiftKey,altKey:!!event?.altKey};
@@ -943,7 +943,7 @@
   this.rangeStepTimer=setTimeout(()=>{
    this.rangeStepTimer=null;
    if(!this.rangeStepHeld||this.rangeStepHeld.control!==control)return;
-   const tick=now=>{
+   /** @param {number} now */ const tick=now=>{
     const state=this.rangeStepHeld;if(!state||state.control!==control)return;
     if(!state.start){state.start=now;state.lastTick=now}
     if(now-state.lastTick>=48){
@@ -970,7 +970,7 @@
   if(!Number.isFinite(sv)||!Number.isFinite(ev)){this.syncRangeInputs();return false}
   return this.commitRangeSelection(Math.round(sv),Math.round(ev),pushUndo,true);
  }
- addNode(type){if(type==='vstPlugin'){this.addVstPlugin();return}this.ensureScratchSelection();this.ensureEffectSelection();const effect=registry().find(x=>x.type===type);if(!effect)return;const params=Object.fromEntries(definitions(effect).map(([k,m])=>[k,m.default??m.defaultValue??0]));const node={id:'fx-'+(++serial),type,enabled:true,params,automation:{},targetRange:this.range(),channels:this.target(),version:1};if(type==='denoise'&&this.noiseProfile){node.noiseProfile=this.noiseProfile;node.params.profile=1}this.nodes.push(node);this.activeNode=node.id;this.activeParam=null;this.eqVisible=false;this.invalidate();this.refresh();this.setStatus(displayEffect(effect)+' added to FX chain · follows visible selection and channel.')}
+ addNode(/** @type {string} */ type){if(type==='vstPlugin'){this.addVstPlugin();return}this.ensureScratchSelection();this.ensureEffectSelection();const effect=registry().find(x=>x.type===type);if(!effect)return;const params=Object.fromEntries(definitions(effect).map(([k,m])=>[k,m.default??m.defaultValue??0]));const node={id:'fx-'+(++serial),type,enabled:true,params,automation:{},targetRange:this.range(),channels:this.target(),version:1};if(type==='denoise'&&this.noiseProfile){node.noiseProfile=this.noiseProfile;node.params.profile=1}this.nodes.push(node);this.activeNode=node.id;this.activeParam=null;this.eqVisible=false;this.invalidate();this.refresh();this.setStatus(displayEffect(effect)+' added to FX chain · follows visible selection and channel.')}
  async refreshVstPlugins(redraw=false){
   const wp=root.__XenDesktop?.wavePlugin;if(!wp?.list)return [];
   try{
@@ -1002,7 +1002,7 @@
   }
   this.setStatus(picked?(picked.name+' ('+(picked.format||'Plug-in')+') added · Open Plugin UI, Preview FX, or Apply / Bake.'):'VST3 / LV2 / AU stage added · pick a plug-in or run Scan Plug-ins.');
  }
- async openVstEditor(node){
+ async openVstEditor(/** @type {import('../ts/wave/editorAndPaint').WaveEffectNode} */ node){
   const wp=root.__XenDesktop?.wavePlugin;
   if(!wp?.openEditor||!node)return;
   if(!node.pluginId){this.setStatus('Select a VST3 / LV2 / AU plug-in first (or click Scan Plug-ins).');return}
@@ -1145,7 +1145,7 @@
    }
   }
   const hasLinkableGraph=!isScratch&&(hasSpectral||fxCount>0);
-  let recipeJson=null,sourceBlob=null;
+  let recipeJson=null,/** @type {Blob | null} */ sourceBlob=null;
   if(hasLinkableGraph){
    recipeJson=hasSpectral?(this.paint?.exportRecipeJson?.()||null):null;
    if(!recipeJson&&root.__XenMaterialGraph?.exportMaterialRecipe&&fxCount>0){
@@ -1190,7 +1190,7 @@
  scopeMatches(scope){if(!scope||!this.doc)return false;const now=this.renderScope();return Object.keys(now).every(key=>Object.is(now[key],scope[key]))}
  cachedRender(){return this.lastResult&&this.scopeMatches(this.lastResultScope)?this.lastResult:null}
  openVolumeEnvelope(){this.open();this.ensureScratchSelection();this.addNode('gain');this.activeParam='gainDb';this.refresh()}
- nodeDisplayLabel(node){
+ nodeDisplayLabel(/** @type {import('../ts/wave/editorAndPaint').WaveEffectNode} */ node){
   if(node.type==='liveRoomEQ')return 'Live-Room EQ · Offline';
   if(node.type==='vstPlugin')return node.pluginName?(node.pluginName+(node.pluginFormat?' · '+node.pluginFormat:'')):'VST3 / LV2 / AU Plug-in';
   const effect=registry().find(x=>x.type===node.type)||{label:node.type};
@@ -1633,7 +1633,7 @@
    this.invalidate();this.syncModStrip();this.requestMorphRefresh();
    return;
   }
-  let signal=null,bipolar=false;
+  let /** @type {Float32Array | null} */ signal=null,bipolar=false;
   const steps=96;
   if(cfg.source==='env'){
    signal=mod.analyzeEnvelope(doc.channels,range.start,range.end,doc.sampleRate,{steps,smoothMs:cfg.smoothMs});
@@ -1694,8 +1694,8 @@
  laneHistory(){const node=this.currentNode();if(!node)return;this.curveHistory||=[];this.curveHistory.push({id:node.id,param:this.activeParam,lane:this.activeLane()?JSON.parse(JSON.stringify(this.activeLane())):null});if(this.curveHistory.length>40)this.curveHistory.shift()}
  laneUndo(){const item=this.curveHistory?.pop();if(!item)return;const node=this.nodes.find(x=>x.id===item.id);if(!node)return;if(item.lane)node.automation[item.param]=item.lane;else delete node.automation[item.param];this.activeNode=node.id;this.activeParam=item.param;this.invalidate();this.refresh()}
  lanePaste(){if(!laneClipboard||!this.currentNode())return;this.laneHistory();const node=/** @type {import('../ts/wave/editorAndPaint').WaveEffectNode} */ (this.currentNode()),points=laneClipboard.points||[],lo=points[0]?.frame??node.targetRange.start,hi=points[points.length-1]?.frame??node.targetRange.end,meta=this.paramMeta();node.automation[this.activeParam]={interpolation:laneClipboard.interpolation,points:points.map(p=>({frame:Math.round(node.targetRange.start+(p.frame-lo)/Math.max(1,hi-lo)*(node.targetRange.end-node.targetRange.start-1)),value:clamp(p.value,meta.min,meta.max)}))};this.invalidate();this.requestMorphRefresh()}
- normalized(value,meta){const lo=meta.min??0,hi=meta.max??1;return (meta.scale==='log'||meta.log===true)&&lo>0?Math.log(clamp(value,lo,hi)/lo)/Math.log(hi/lo):(value-lo)/Math.max(1e-12,hi-lo)}
- denormalized(value,meta){const lo=meta.min??0,hi=meta.max??1;return (meta.scale==='log'||meta.log===true)&&lo>0?lo*Math.pow(hi/lo,value):lo+(hi-lo)*value}
+ normalized(/** @type {number} */ value,meta){const lo=meta.min??0,hi=meta.max??1;return (meta.scale==='log'||meta.log===true)&&lo>0?Math.log(clamp(value,lo,hi)/lo)/Math.log(hi/lo):(value-lo)/Math.max(1e-12,hi-lo)}
+ denormalized(/** @type {number} */ value,meta){const lo=meta.min??0,hi=meta.max??1;return (meta.scale==='log'||meta.log===true)&&lo>0?lo*Math.pow(hi/lo,value):lo+(hi-lo)*value}
  requestMorphRefresh(){this.options.onViewChange?.()}
  // W04: small data adapter only. G$ (shared MWCM) owns every curve gesture, brush,
  // warp, visual and undo button. W01 remains the owner of offline PCM automation.
@@ -1707,7 +1707,7 @@
   const base=Number(node.params[key]),center=clamp(this.normalized(base,meta),0,1);
   const min=Math.max(0,Number.isFinite(meta.min)?meta.min:0),max=Number.isFinite(meta.max)?meta.max:1;
   const toSigned=value=>{const n=clamp(this.normalized(value,meta),0,1);return clamp(n>=center?(n-center)/Math.max(1e-7,1-center):(n-center)/Math.max(1e-7,center),-1,1)};
-  const toValue=value=>this.denormalized(clamp(center+(value>=0?(1-center)*value:center*value),0,1),meta);
+  const toValue=(/** @type {number} */ value)=>this.denormalized(clamp(center+(value>=0?(1-center)*value:center*value),0,1),meta);
   const lane=node.automation[key],points=lane?.points?.slice().sort((a,b)=>a.frame-b.frame)||[];
   const read=count=>{
    if(!points.length)return new Array(count).fill(0);
@@ -1828,7 +1828,7 @@
   this.playheadElements=[];
   this.syncPlayButtonUI();
  }
- updatePlayheads(rafMs){
+ updatePlayheads(/** @type {number} */ rafMs){
   const t=this.transport;
   if(!t||!this.audioNode||!this.overlay)return;
   const ctx=this.audioContext,vc=globalThis.__XenVisualClock;
@@ -1897,6 +1897,7 @@
   }
   this.transportRaf=root.requestAnimationFrame(ts=>this.updatePlayheads(ts));
  }
+ /** @param {string} mode @param {any} range @param {number} sr */
  startPlayhead(mode,range,sr,frames,startAt){
   if(this.transportRaf!=null){root.cancelAnimationFrame(this.transportRaf);this.transportRaf=null}
   this.ensurePlayheads();

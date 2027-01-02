@@ -3,7 +3,7 @@
    Session-lane reassignment is a change of owner REFERENCE, not a conversion.
    No Root Follow bank registration, WAV rendering or audio asset duplication here.
    A target must independently own the SAME material ID before reassignment. */
-function __xenMetaLaneCompatibility(/** @type {Xen.SessionItem} */ entry,targetKind){
+function __xenMetaLaneCompatibility(/** @type {Xen.SessionItem} */ entry,/** @type {string} */ targetKind){
  if(!entry||typeof entry.id!=='string'||!entry.id)return {ok:false,reason:'Missing source identity.'};
  if(entry.kind===targetKind)return {ok:true,sameLane:true};
  if(!(['material','rootFollow'].includes(entry.kind)&&['material','rootFollow'].includes(targetKind)))
@@ -11,7 +11,7 @@ function __xenMetaLaneCompatibility(/** @type {Xen.SessionItem} */ entry,targetK
  if(entry.id.startsWith('loop-rec-')&&(typeof __XenMetaSessions==='undefined'||__XenMetaSessions.activeSessionTakeIds().includes(entry.id)))return {ok:false,reason:'Session Takes cannot change owner lane; their recording belongs to the session.'};
  const id=entry.id;
  // The Root Follow bank is authoritative even when its UI is unmounted.
- let bank=null;try{bank=typeof Yp==='function'?Yp():null}catch{return {ok:false,reason:'Root Follow bank unavailable; no changes made.'};}
+ let /** @type {import('../ts/runtime/rflBankAndMaterialSelection').RootFollowBankState | null} */ bank=null;try{bank=typeof Yp==='function'?Yp():null}catch{return {ok:false,reason:'Root Follow bank unavailable; no changes made.'};}
  if(targetKind==='rootFollow'){
   if(!bank||!Array.isArray(bank.memberIds)||!bank.memberIds.includes(id))
    return {ok:false,reason:'No Root Follow bank member for this material ID. Send through the native Root Follow route first.'};
@@ -47,7 +47,7 @@ async function __xenMetaCopyMaterialToRootFollow(/** @type {Xen.SessionItem} */ 
  let blob=source.blob,timing;
  if(front||back){
   const AC=window.AudioContext||window.webkitAudioContext;if(!AC)throw Error('Audio decoding is unavailable.');
-  const ctx=new AC();let decoded;
+  const ctx=new AC();let /** @type {AudioBuffer} */ decoded;
   try{decoded=await ctx.decodeAudioData(await source.blob.arrayBuffer());}finally{await ctx.close().catch(()=>{});}
   const rendered=await __xenRackRenderBarEdit(decoded,source,front,back);
   const duration=rendered.plan.frames/rendered.plan.rate;

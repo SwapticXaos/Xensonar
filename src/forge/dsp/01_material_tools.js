@@ -1,7 +1,7 @@
 // Identical shared helpers; every renderer gets its own closure.
 function __forgeMaterialToolsFactory(){const version = "donor-material-f3.56",
-    clamp = (v, a, b) => Math.max(a, Math.min(b, v));
-const phase = (p) => p - 2 * Math.PI * Math.round(p / (2 * Math.PI));
+    clamp = (/** @type {number} */ v, /** @type {number} */ a, /** @type {number} */ b) => Math.max(a, Math.min(b, v));
+const phase = (/** @type {number} */ p) => p - 2 * Math.PI * Math.round(p / (2 * Math.PI));
 const check = (o) => {
     if (o.isCancelled?.())
       throw new DOMException("Sound Material rendering cancelled.", "AbortError");
@@ -62,7 +62,7 @@ function allowedModel(input, cfg) {
       materialPrepared: true,
     };
   }
-function control(carrier, voice, sample, length, gainOnly = false) {
+function control(carrier, /** @type {number} */ voice, /** @type {number} */ sample, /** @type {number} */ length, gainOnly = false) {
     const b = carrier.bands[voice],
       d = b.gainCurve.length - 1,
       x = clamp((sample / Math.max(1, length - 1)) * d, 0, d),
@@ -80,7 +80,7 @@ function control(carrier, voice, sample, length, gainOnly = false) {
     return { gain, hz: ratio * carrier.rootReferenceHz, cell };
   }
 // Per-sample output mixing needs the same gain, without log-pitch work or an object.
-function gainAt(carrier, voice, sample, length) { return control(carrier, voice, sample, length, true); }
+function gainAt(carrier, /** @type {number} */ voice, /** @type {number} */ sample, /** @type {number} */ length) { return control(carrier, voice, sample, length, true); }
 function plan(carrier, input, sr, duration, cfg) {
     const model = input.materialPrepared ? input : allowedModel(input, cfg),
       length = Math.round(sr * duration),
@@ -167,7 +167,7 @@ function plan(carrier, input, sr, duration, cfg) {
       },
     };
   }
-function sample(model, run, position) {
+function sample(model, run, /** @type {number} */ position) {
     const lo = run.sourceStart,
       hi = run.sourceEnd;
     if (position < lo || position > hi) return 0;
@@ -176,12 +176,12 @@ function sample(model, run, position) {
       f = position - a;
     return model.samples[a] * (1 - f) + model.samples[b] * f;
   }
-function sourceAt(run, age) {
+function sourceAt(run, /** @type {number} */ age) {
     const span = run.sourceEnd - run.sourceStart + 1,
       offset = run.sourceOffset + age * run.sourceSpeed;
     return run.sourceStart + (run.timeMode === "loop" ? offset : clamp(offset, 0, span - 1));
   }
-function read(model, run, position) {
+function read(model, run, /** @type {number} */ position) {
     if (run.timeMode !== "loop") return sample(model, run, position);
     const span = run.sourceEnd - run.sourceStart + 1,
       local = position - run.sourceStart;
@@ -199,7 +199,7 @@ function read(model, run, position) {
       sample(model, run, run.sourceStart + at) * w
     );
   }
-function resample(model, run, position, step) {
+function resample(model, run, position, /** @type {number} */ step) {
     if (step <= 1.02) return read(model, run, position);
     const cutoff = 1 / step,
       radius = Math.min(64, Math.ceil(8 * step)),

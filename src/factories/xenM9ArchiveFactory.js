@@ -7,7 +7,7 @@
 function __xenM9ArchiveFactory(storage,metaStore,{idleDelay=950,batchSize=20,batchGap=35}={}){
  const DB='xensonar-meta-archive-m9',SOURCE='xensonar.meta-sessions.v2';
  const instance='m9-'+(globalThis.crypto?.randomUUID?.()??Math.random().toString(36).slice(2));
- let dbPromise=null,active=false,revision=0,timer=0,job=null,lastError='',lastComplete=null,foreignChange=false;
+ let /** @type {Promise<IDBDatabase> | null} */ dbPromise=null,active=false,revision=0,timer=0,job=null,lastError='',lastComplete=null,foreignChange=false;
  const slots={A:['recordsA','catalogA'],B:['recordsB','catalogB']};
  const signature=raw=>{ // Fast corruption/staleness detector; never confers canonical authority.
   if(typeof raw!=='string')return null;
@@ -35,18 +35,18 @@ function __xenM9ArchiveFactory(storage,metaStore,{idleDelay=950,batchSize=20,bat
   }).catch(e=>{dbPromise=null;throw e});
   return dbPromise;
  }
- function tx(db,names,mode,work){
+ function tx(db,names,/** @type {IDBTransactionMode} */ mode,work){
   return globalThis.__XenIDB.tx(db,names,mode,(t,set)=>work(t,set),{
    errorMessage:'Archive transaction failed',
    abortMessage:'Archive transaction aborted'
   });
  }
- const read=(db,key)=>tx(db,['control'],'readonly',(t,result)=>{
+ const read=(db,/** @type {string} */ key)=>tx(db,['control'],'readonly',(t,result)=>{
   const r=t.objectStore('control').get(key);r.onsuccess=()=>result(r.result??null);
  });
  const pause=()=>new Promise(resolve=>setTimeout(resolve,batchGap));
- const viable=(stamp)=>active&&revision===stamp&&!(typeof document!=='undefined'&&document.hidden);
- async function reserve(db,source,count){
+ const viable=(/** @type {number} */ stamp)=>active&&revision===stamp&&!(typeof document!=='undefined'&&document.hidden);
+ async function reserve(db,/** @type {string} */ source,/** @type {number} */ count){
   let claim=null;
   await tx(db,['control'],'readwrite',(t,result)=>{
    const store=t.objectStore('control'),req=store.get('lease');
@@ -62,7 +62,7 @@ function __xenM9ArchiveFactory(storage,metaStore,{idleDelay=950,batchSize=20,bat
  async function release(db){try{await tx(db,['control'],'readwrite',t=>{
   const store=t.objectStore('control'),r=store.get('lease');r.onsuccess=()=>{if(r.result?.owner===instance)store.delete('lease')};
  })}catch{}}
- async function build(stamp){
+ async function build(/** @type {number} */ stamp){
   let db,owns=false;
   try{
    if(!viable(stamp)||foreignChange)return null;

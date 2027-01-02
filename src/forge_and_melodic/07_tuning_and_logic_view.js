@@ -23,17 +23,17 @@ const bQe=[{id:"patternA",label:"Pattern A"},{id:"patternB",label:"Pattern B"},{
 
 
 /* xen-lazy:canonical */
-/** @returns {Xen.DrumGrid} */ function WR(e,t,n,r){const a=Math.max(1,Math.round(t||1)),o=No(n||16),i=sl(r,o),s=IL({pattern:e,bars:a,segmentsPerBar:o,segmentMarkers:i});return iR(e,s,!1)}
+/** @returns {Xen.DrumGrid} */ function WR(/** @type {string} */ e,/** @type {number} */ t,/** @type {number} */ n,/** @type {number[]} */ r){const a=Math.max(1,Math.round(t||1)),o=No(n||16),i=sl(r,o),s=IL({pattern:e,bars:a,segmentsPerBar:o,segmentMarkers:i});return iR(e,s,!1)}
 /* xen-lazy:canonical */
-function MQe(/** @type {Xen.DrumGrid} */ e,/** @type {Xen.DrumGrid} */ t,n,r,a){const o=im(e.useCustom?e:t);o.useCustom=!0,o.presetSource=n;const i=sl(o.segmentMarkers,o.segmentsPerBar);return i[r]=a,o.segmentMarkers=sl(i,o.segmentsPerBar),o}
+function MQe(/** @type {Xen.DrumGrid} */ e,/** @type {Xen.DrumGrid} */ t,/** @type {string} */ n,r,/** @type {number} */ a){const o=im(e.useCustom?e:t);o.useCustom=!0,o.presetSource=n;const i=sl(o.segmentMarkers,o.segmentsPerBar);return i[r]=a,o.segmentMarkers=sl(i,o.segmentsPerBar),o}
 /* xen-lazy:canonical */
-function RQe(/** @type {Xen.DrumGrid} */ e,/** @type {Xen.DrumGrid} */ t,n,r,a){const o=e.useCustom?e:t,i=wg(o,r,a,_S(a));return e.useCustom?{...i,useCustom:!0,presetSource:e.presetSource||n}:WR(n,r,a,i.segmentMarkers)}
-/* xen-lazy:canonical */
-
+function RQe(/** @type {Xen.DrumGrid} */ e,/** @type {Xen.DrumGrid} */ t,/** @type {string} */ n,/** @type {number} */ r,/** @type {number} */ a){const o=e.useCustom?e:t,i=wg(o,r,a,_S(a));return e.useCustom?{...i,useCustom:!0,presetSource:e.presetSource||n}:WR(n,r,a,i.segmentMarkers)}
 /* xen-lazy:canonical */
 
 /* xen-lazy:canonical */
-function IQe(/** @type {Xen.DrumGrid} */ e,t){return{pattern:t||"broken_lilt",bars:e.bars,segmentsPerBar:e.segmentsPerBar,segmentMarkers:[...e.segmentMarkers],stepCount:e.stepCount,laneOrder:[...e.laneOrder],laneSteps:Object.fromEntries(e.laneOrder.map(n=>[n,[...e.laneSteps[n]??[]]])),stepPrograms:e.stepPrograms,sampleSlots:__f52NormalizeSampleSlots(e.sampleSlots),sourceKind:"static"}}
+
+/* xen-lazy:canonical */
+function IQe(/** @type {Xen.DrumGrid} */ e,/** @type {string | undefined} */ t){return{pattern:t||"broken_lilt",bars:e.bars,segmentsPerBar:e.segmentsPerBar,segmentMarkers:[...e.segmentMarkers],stepCount:e.stepCount,laneOrder:[...e.laneOrder],laneSteps:Object.fromEntries(e.laneOrder.map(n=>[n,[...e.laneSteps[n]??[]]])),stepPrograms:e.stepPrograms,sampleSlots:__f52NormalizeSampleSlots(e.sampleSlots),sourceKind:"static"}}
 /* xen-lazy:canonical */
 
 /* xen-lazy:canonical */

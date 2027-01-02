@@ -22,7 +22,7 @@ function KLe(e) {
   let /** @type {any} */ t;
   const n = new Set(),
     r = () => t,
-    a = (s, l = !1) => {
+    a = (/** @type {import('../../ts/forge/forgeWorkspace').StorePatch<State>} */ s, l = !1) => {
       const c = typeof s == "function" ? s(t) : s,
         d = l ? c : Object.assign({}, t, c);
       Object.is(d, t) || ((t = d), n.forEach((p) => p()));
@@ -52,7 +52,7 @@ const {
   resampleUnitCurve: eBe,
   createInitialFreshnessState: nBe
 } = __XenTs_carrierBodyProfiles;
-function U1(e) {
+function U1(/** @type {number[]} */ e) {
   const t = Dx(),
     n = Math.max(96, e.length * 32),
     a = eBe(e, n).map((o) => ZLe(-1, 1, o));
@@ -71,7 +71,7 @@ function U1(e) {
     t
   );
 }
-function K1(e, t) {
+function K1(/** @type {import('../../ts/runtime/localFieldCurves').LocalFieldState} */ e, /** @type {number} */ t) {
   const n = gc(e, 192).resolved,
     r = br(t) * Math.max(0, n.length - 1),
     a = jQ(n, r);
@@ -690,10 +690,10 @@ const {
     resolveBodySourceModel: QBe
   } = __XenTs_carrierBodyProfiles,
   qBe = __XenTs_carrierBodyProfiles.buildNeutralPigmentDonorStub;
-function hB(e) {
+function hB(/** @type {string} */ e) {
   return mo(e).bodySourceModes[0];
 }
-function UQ(e, t) {
+function UQ(/** @type {string} */ e, t) {
   return mo(e).bodySourceModes.includes(t);
 } /* P7.22: a virgin browser opens Forge in Emilia. An explicit listening
    selection remembered in this browser takes precedence; project snapshots
@@ -718,7 +718,7 @@ function KQ() {
     source: "default"
   };
 }
-function fB(e) {
+function fB(/** @type {string} */ e) {
   return AR.find((t) => t.machineId === e)?.id ?? null;
 }
 function UBe(e) {
@@ -1060,7 +1060,7 @@ function vDe(/** @type {Xen.SpectralGrid} */ e, t, n = {}) {
     }
   }
 }
-function ADe(e, t) {
+function ADe(/** @type {import('../../ts/forge/forgeWorkspace').StoreSet<Xen.ForgeWorkspace>} */ e, t) {
   return {
     applyHarmonizer: (n, r = {}) => {
       const { spectralData: a } = t();
@@ -1068,10 +1068,10 @@ function ADe(e, t) {
     }
   };
 }
-function Ks(e) {
+function Ks(/** @type {number} */ e) {
   return Math.max(0, Math.min(1, e));
 }
-function TO(e) {
+function TO(/** @type {number} */ e) {
   const t = Ks(e);
   return t * t * (3 - 2 * t);
 }
@@ -1090,7 +1090,7 @@ class xDe {
   sourceSignature = "none";
   /** @type {import('../../ts/forge/projectSnapshot').BodyPiece | null} */
   stampMeta = null;
-  resize(t, n) {
+  resize(/** @type {number} */ t, /** @type {number} */ n) {
     (this.width === t && this.height === n && this.bodyMass.length === t * n) ||
       ((this.width = t),
       (this.height = n),
@@ -1118,10 +1118,10 @@ class xDe {
       (this.sourceSignature = "none"),
       (this.stampMeta = null));
   }
-  getIndex(t, n) {
+  getIndex(/** @type {number} */ t, /** @type {number} */ n) {
     return n * this.width + t;
   }
-  sampleBilinear(/** @type {Float32Array} */ t, n, r, a, o, i = 0) {
+  sampleBilinear(/** @type {Float32Array} */ t, /** @type {number} */ n, /** @type {number} */ r, /** @type {number} */ a, /** @type {number} */ o, i = 0) {
     if (a < 0 || a >= n || o < 0 || o >= r) return i;
     const s = Math.floor(a),
       l = Math.floor(o),
@@ -1140,7 +1140,7 @@ class xDe {
       ? `${t.fileName}:${t.originalDuration}:${t.importStartSec}:${t.importDurationSec}:${n.width}x${n.height}`
       : `none:${n.width}x${n.height}`;
   }
-  computeDefaultCellState(t, n, r) {
+  computeDefaultCellState(/** @type {number} */ t, /** @type {number} */ n, /** @type {number} */ r) {
     const a = t / Math.max(1, this.width - 1),
       o = n / Math.max(1, this.height - 1),
       i = TO((o - 0.2) / 0.8),
@@ -1154,7 +1154,7 @@ class xDe {
       traceBias: r > 0.01 ? 0.06 : 0
     };
   }
-  reseedCellFromSpectralData(/** @type {Xen.SpectralGrid} */ t, n, r, a = "reseed") {
+  reseedCellFromSpectralData(/** @type {Xen.SpectralGrid} */ t, /** @type {number} */ n, /** @type {number} */ r, a = "reseed") {
     const o = this.getIndex(n, r),
       i = t.get(n, r),
       s = this.computeDefaultCellState(n, r, i);
@@ -1215,7 +1215,7 @@ class xDe {
       }
     ((this.initialized = !0), (this.sourceSignature = this.buildSignature(n, t)));
   }
-  syncRegionFromSpectralData(/** @type {Xen.SpectralGrid} */ t, n, r, a, o = "reseed") {
+  syncRegionFromSpectralData(/** @type {Xen.SpectralGrid} */ t, /** @type {number} */ n, /** @type {number} */ r, /** @type {number} */ a, o = "reseed") {
     if (!this.initialized) return;
     const i = Math.max(1, Math.ceil(a + 2)),
       s = Math.max(0, n - i),
@@ -1225,10 +1225,10 @@ class xDe {
     for (let p = c; p <= d; p++)
       for (let f = s; f <= l; f++) this.reseedCellFromSpectralData(t, f, p, o);
   }
-  scrubSilentRegionFromSpectralData(/** @type {Xen.SpectralGrid} */ t, n, r, a) {
+  scrubSilentRegionFromSpectralData(/** @type {Xen.SpectralGrid} */ t, /** @type {number} */ n, /** @type {number} */ r, /** @type {number} */ a) {
     this.syncRegionFromSpectralData(t, n, r, a, "preserve");
   }
-  captureStampMeta(t, n, r, a) {
+  captureStampMeta(/** @type {number} */ t, /** @type {number} */ n, /** @type {number} */ r, /** @type {number} */ a) {
     if (!this.initialized || r <= 0 || a <= 0) {
       this.stampMeta = null;
       return;
@@ -1270,7 +1270,7 @@ class xDe {
       traceBias: f
     };
   }
-  excavateCapturedRegion(t, n, r, a) {
+  excavateCapturedRegion(/** @type {number} */ t, /** @type {number} */ n, /** @type {number} */ r, /** @type {number} */ a) {
     if (this.initialized)
       for (let o = 0; o < a; o++)
         for (let i = 0; i < r; i++) {
@@ -1283,7 +1283,7 @@ class xDe {
             (this.traceBias[c] = Math.min(1, this.traceBias[c] + 0.25)));
         }
   }
-  pasteCapturedStampMetadata(/** @type {Xen.SpectralGrid} */ t, n, r, a, o, i, s = {}) {
+  pasteCapturedStampMetadata(/** @type {Xen.SpectralGrid} */ t, n, /** @type {number} */ r, /** @type {number} */ a, /** @type {number} */ o, /** @type {boolean} */ i, s = {}) {
     if (!this.stampMeta) {
       this.syncRegionFromSpectralData(t, r, a, Math.max(n.width, n.height) * 0.6);
       return;
@@ -1369,7 +1369,7 @@ class xDe {
             (this.traceBias[te] = Math.max(this.traceBias[te], fe * X)));
       }
   }
-  applySteinmetz(/** @type {Xen.SpectralGrid} */ t, n, r, a, o, i, s) {
+  applySteinmetz(/** @type {Xen.SpectralGrid} */ t, /** @type {number} */ n, /** @type {number} */ r, /** @type {number} */ a, /** @type {number} */ o, /** @type {boolean} */ i, /** @type {number} */ s) {
     if (!this.initialized) return;
     const l = Math.max(1, Math.ceil(a));
     for (let c = -l; c <= l; c++)
@@ -1401,7 +1401,7 @@ class xDe {
         }
       }
   }
-  applyMorph(/** @type {Xen.SpectralGrid} */ t, n, r, a, o, i, s, l) {
+  applyMorph(/** @type {Xen.SpectralGrid} */ t, /** @type {number} */ n, /** @type {number} */ r, /** @type {number} */ a, /** @type {number} */ o, /** @type {string} */ i, /** @type {number} */ s, /** @type {number} */ l) {
     if (!this.initialized) return;
     const c = Math.max(2, Math.ceil(a)),
       d = Math.max(0, n - c - 2),
@@ -1536,7 +1536,7 @@ class xDe {
     }
     this.scrubSilentRegionFromSpectralData(t, n, r, a + 2);
   }
-  applySourceTraceMetadata(/** @type {Xen.SpectralGrid} */ t, /** @type {Xen.SourceAsset} */ n, r, a, o, i, s, l) {
+  applySourceTraceMetadata(/** @type {Xen.SpectralGrid} */ t, /** @type {Xen.SourceAsset} */ n, /** @type {number} */ r, /** @type {number} */ a, /** @type {number} */ o, /** @type {number} */ i, /** @type {number} */ s, /** @type {boolean} */ l) {
     if (!this.initialized) return;
     const c = n.analysisCache;
     if (!c) return;

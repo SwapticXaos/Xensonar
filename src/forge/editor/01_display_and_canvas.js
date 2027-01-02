@@ -9,14 +9,14 @@ function __f449ReleaseForgeDisplayCache(){
  __forgeDisplayRasterCache=new WeakMap();
  __forgeDonorDisplayCache=new WeakMap();
 }
-function __forgeDisplayCanvas(width,height){
+function __forgeDisplayCanvas(/** @type {number} */ width,/** @type {number} */ height){
   const canvas=document.createElement('canvas');canvas.width=width;canvas.height=height;return canvas;
 }
 // Only brush paths with proven extents register a rectangle. Missing revisions
 // (undo, project changes, unbounded tools) force consumers to rebuild.
 const __forgeBrushDisplayRegions = new WeakMap();
 const __forgeDisplayHistoryLength = 64;
-function __forgeRememberBrushDisplayRegion(/** @type {Xen.SpectralGrid} */ grid, version, dirty){
+function __forgeRememberBrushDisplayRegion(/** @type {Xen.SpectralGrid} */ grid, /** @type {number} */ version, dirty){
   let history=__forgeBrushDisplayRegions.get(grid);
   if(!history){
     history=new Map();
@@ -30,7 +30,7 @@ function __forgeRememberBrushDisplayRegion(/** @type {Xen.SpectralGrid} */ grid,
     history.set(version,{left:Math.floor(x0),top:Math.floor(y0),right:Math.ceil(x1)+1,bottom:Math.ceil(y1)+1});
   }
 }
-function __forgeBrushDisplayRegion(/** @type {Xen.SpectralGrid} */ grid, from, to){
+function __forgeBrushDisplayRegion(/** @type {Xen.SpectralGrid} */ grid, from, /** @type {number} */ to){
   if(!Number.isInteger(from)||!Number.isInteger(to)||to<=from||to-from>__forgeDisplayHistoryLength)return null;
   const history=__forgeBrushDisplayRegions.get(grid);
   if(!history)return null;
@@ -41,10 +41,10 @@ function __forgeBrushDisplayRegion(/** @type {Xen.SpectralGrid} */ grid, from, t
     left=Math.min(left,region.left);top=Math.min(top,region.top);
     right=Math.max(right,region.right);bottom=Math.max(bottom,region.bottom);
   }
-  const cap=(value,limit)=>Math.max(0,Math.min(limit,value));
+  const cap=(/** @type {number} */ value,/** @type {number} */ limit)=>Math.max(0,Math.min(limit,value));
   return {left:cap(left,grid.width),top:cap(top,grid.height),right:cap(right,grid.width),bottom:cap(bottom,grid.height)};
 }
-function __forgeOverviewRaster(ctx,cache,/** @type {Xen.SpectralGrid} */ grid,version,lut,grains,width,height){
+function __forgeOverviewRaster(/** @type {CanvasRenderingContext2D} */ ctx,cache,/** @type {Xen.SpectralGrid} */ grid,/** @type {number} */ version,lut,grains,/** @type {number} */ width,/** @type {number} */ height){
   const sameInputs=cache&&cache.grid===grid&&cache.lut===lut&&cache.grains===grains&&cache.width===width&&cache.height===height;
   if(sameInputs&&cache.version===version)return cache;
   const region=sameInputs?__forgeBrushDisplayRegion(grid,cache.version,version):null;
@@ -242,7 +242,7 @@ const __ForgeNavigatorSample=(()=>{
  const listeners=new Set();let /** @type {Readonly<import('../../ts/forge/forgeState').NavigatorSampleState>} */ state=Object.freeze({selection:null,busy:false,message:''});
  const snapshot=()=>state,subscribe=fn=>(listeners.add(fn),()=>listeners.delete(fn));
  function update(patch){state=Object.freeze({...state,...patch});for(const fn of listeners)fn()}
- function select(a,b){__f333StopNavigatorPreview();const source=pe.getState(),start=Math.max(0,Math.min(1,Math.min(a,b))),end=Math.max(0,Math.min(1,Math.max(a,b)));
+ function select(/** @type {number} */ a,/** @type {number} */ b){__f333StopNavigatorPreview();const source=pe.getState(),start=Math.max(0,Math.min(1,Math.min(a,b))),end=Math.max(0,Math.min(1,Math.max(a,b)));
   if(!Number.isFinite(start)||!Number.isFinite(end)||end-start<.003)return clear();
   update({selection:{start,end,source:source.sourceAsset,revision:source.renderVersion,route:__f333Route(source)},barsDraft:null,message:''});
  }
@@ -252,12 +252,12 @@ const __ForgeNavigatorSample=(()=>{
 })();
 /* Navigator selection metadata belongs to the selection draft, never to the Carrier.
    An untouched suggestion is marked uncertain; users can override it explicitly. */
-function __f333NavigatorEstimateBars(/** @type {import('../../ts/forge/forgeState').NavigatorSelection} */ selection,sourceBars){
+function __f333NavigatorEstimateBars(/** @type {import('../../ts/forge/forgeState').NavigatorSelection} */ selection,/** @type {number} */ sourceBars){
  if(!selection)return null;
  const source=__xenAudioMaterialBars(sourceBars);
  return __xenAudioMaterialBars((selection.end-selection.start)*source);
 }
-function __f333NavigatorBars(sourceBars){
+function __f333NavigatorBars(/** @type {number} */ sourceBars){
  const selected=__ForgeNavigatorSample.current();if(!selected)return null;
  const draft=__ForgeNavigatorSample.snapshot().barsDraft;
  return Number.isFinite(draft)&&draft>=1/64&&draft<=16?draft:__f333NavigatorEstimateBars(selected,sourceBars);

@@ -1,6 +1,6 @@
 function __createF341Recipe(catalog, normalizeSustainWindows) {
     const {defaults: defaults, limits: limits, presets: presets} = catalog;
-    const clamp = (v, a, b) => Math.max(a, Math.min(b, Number.isFinite(Number(v)) ? Number(v) : a));
+    const clamp = (/** @type {number} */ v, /** @type {number} */ a, /** @type {number} */ b) => Math.max(a, Math.min(b, Number.isFinite(Number(v)) ? Number(v) : a));
     function make(input = {}) {
         const p = {
             ...defaults,

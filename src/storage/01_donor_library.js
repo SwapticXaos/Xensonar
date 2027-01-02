@@ -82,7 +82,7 @@ function createDonorLibrary(storage, ports) {
             const /** @type {StoredAsset} */ asset = state.source.sourceAsset;
             const now = Date.now();
             const compactApi = typeof __XenCompactPcmV1 !== 'undefined' ? __XenCompactPcmV1 : null;
-            let assetId, savedSource = state.source, savedSelection = /** @type {DonorSelection} */ (smallClone(state.selection));
+            let /** @type {string} */ assetId, savedSource = state.source, savedSelection = /** @type {DonorSelection} */ (smallClone(state.selection));
             let durationSec = finite(state.source.durationSec ?? asset.durationSec ?? asset.originalDuration);
             let selectionStartSec = finite(state.selection.fineLoopRange.startSec);
             let selectionDurationSec = finite(state.selection.fineLoopRange.durationSec);

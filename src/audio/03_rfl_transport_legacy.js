@@ -6,7 +6,7 @@
 const RFL_NODE_CLEANUP_MS = 1200;
 
 /** A cycle below 25 ms cannot be played. Says so once per loop and clock, then lets the scheduler wait. */
-function warnRflCycleTooShort(refs, detail) {
+function warnRflCycleTooShort(/** @type {import('../ts/live/rootFollowLoop').RootFollowRefs} */ refs, detail) {
   const key = [refs.tokenRef.current, ...Object.values(detail)].join("|");
   if (refs.__xenFMB04LastUnsupported === key) return;
   refs.__xenFMB04LastUnsupported = key;
@@ -19,7 +19,7 @@ async function renderRflMaterial(/** @type {import('../ts/live/rootFollowLoop').
   const { nextWindowTime, planMaterialRun, clampRootHz } = __XenTs_rootFollowMaterial;
   const { MIN_CYCLE_SEC, requestedCycleSec, resolveMaterialClock } = __XenTs_rootFollowMaterial;
   let { nextSliceStart, sessionAnchorHz, materialSmoothedRootHz = null } = e;
-  const waitFor = (delayMs) => ({ nextSliceStart, sessionAnchorHz, materialSmoothedRootHz, delayMs });
+  const waitFor = (/** @type {number} */ delayMs) => ({ nextSliceStart, sessionAnchorHz, materialSmoothedRootHz, delayMs });
   const buffer = refs.cacheRef.current.get(entry.id);
   const bus = refs.gainRef.current;
   if (!buffer || !bus) return waitFor(16);
@@ -157,7 +157,7 @@ function hM(e, t = pM) {
   const n = finiteOr(e, t);
   return Math.max(pM, n);
 }
-function Jp(e, t, n) {
+function Jp(/** @type {AudioContext} */ e, /** @type {number | import('../ts/core/units').AudioSeconds} */ t, /** @type {number} */ n) {
   const r = finiteOr(t, e.currentTime),
     a = Math.max(0, finiteOr(n, 0));
   return e.currentTime <= r + a;
@@ -350,7 +350,7 @@ function Oye(/** @type {Xen.SoundRequest} */ e) {
     r({ node: v, cleanupDelayMs: L }));
   let B = 0,
     O = 0,
-    T;
+    /** @type {Float32Array} */ T;
   (i.oscillators.forEach((_) => {
     const G = t.createOscillator(),
       j = t.createGain(),
@@ -420,7 +420,7 @@ function gW(e) {
     baseHz: e.baseHz
   };
 }
-function bW(e, t = []) {
+function bW(/** @type {string} */ e, t = []) {
   if (!e) return null;
   if (e.startsWith("sample:")) {
     const n = e.slice(7),
@@ -1079,7 +1079,7 @@ function uo(e, t) {
     octaveBias: t?.octaveBias
   };
 }
-function Wye(e) {
+function Wye(/** @type {string} */ e) {
   switch (e) {
     case "glass_ping":
       return uo(
@@ -1442,7 +1442,7 @@ function Wye(e) {
       );
   }
 }
-function vW(e) {
+function vW(/** @type {string} */ e) {
   const t = Vye[e];
   if (!t) return null;
   const n = new Set(["crystal_bowl", "velvet_bloom", "shimmer_pad", "shimmer"]),
@@ -1455,7 +1455,7 @@ function vW(e) {
     octaveBias: r.has(e) ? -1 : void 0
   });
 }
-function qye(e) {
+function qye(/** @type {string} */ e) {
   const t = Ix[e] ?? Ix.warm_pad,
     n = e === "dark_sub",
     r = n ? 2 : t.overtoneRatio,
@@ -1481,7 +1481,7 @@ function qye(e) {
     octaveBias: o
   };
 }
-function Qye(e) {
+function Qye(/** @type {string} */ e) {
   const t = hg.find((r) => r.value === e);
   if (!t) return null;
   const n = vW(t.collision.preset);
@@ -1498,7 +1498,7 @@ function Qye(e) {
       }
     : null;
 }
-function Uye(e) {
+function Uye(/** @type {string} */ e) {
   return e.startsWith("wave:")
     ? Wye(e.slice(5))
     : e.startsWith("particle:")

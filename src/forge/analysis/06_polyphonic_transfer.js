@@ -10,7 +10,7 @@ function __xenCarrierAbsoluteHz(pattern,note){
  const hz=Number.isFinite(note.lineHz)&&note.lineHz>0?note.lineHz:pattern.baseHz||110;
  return hz*Math.pow(pattern.repetitionModel==='tritave'?3:2,note.octaveOffset||0);
 }
-function __xenCarrierTraceField(points,centerLog){
+function __xenCarrierTraceField(points,/** @type {number} */ centerLog){
  const count=Math.max(64,Math.min(512,points.length)),curve=[];
  for(let i=0;i<count;i++){
   const at=i/(count-1)*Math.max(0,points.length-1),left=Math.floor(at),right=Math.min(points.length-1,left+1);
@@ -25,7 +25,7 @@ function __xenCarrierTraceField(points,centerLog){
 function __xenCompileCarrierGeometry(grid,options={}){
  const bars=Math.max(1,Math.round(options.bars||1)),beatsPerBar=Math.max(1,Math.round(options.beatsPerBar||4));
  const totalBeats=bars*beatsPerBar,bpm=Math.max(1,Number(options.bpm)||108),durationSec=totalBeats*60/bpm;
- const empty=reason=>({config:null,summary:{version:1,sourceVoiceCount:0,noteCount:0,reason}});
+ const empty=(/** @type {string} */ reason)=>({config:null,summary:{version:1,sourceVoiceCount:0,noteCount:0,reason}});
  if(!grid||!(grid.width>0)||!(grid.height>1))return empty('No current carrier geometry is available.');
  // IR's default is a six-peak listening analysis. Export must not inherit it.
  const skeleton=IR(grid,durationSec,{maxAnchorsPerFrame:grid.height,minPeakAmplitude:.000001,

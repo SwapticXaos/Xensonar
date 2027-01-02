@@ -13,10 +13,10 @@ function __xenGridMuted(/** @type {Xen.LiveParams} */ params) {
 /* PSY-SNAP-02: the lead voice (mouse, Wave Starter, Psy Lab note, arrows) has three levels: Scale (Snap on = open Grid tones, the muted
    steps of the scale are skipped), Grid (cursorSnapAll: Snap on, EVERY Grid line incl. muted ones) and Free (Snap off). The Keyboard stays on the
    open tones. Data owner: lockCursorToGrid (unchanged) + the optional boolean cursorSnapAll; old data without it = Scale. */
-function __xenSnapMutedSteps(params) {
+function __xenSnapMutedSteps(/** @type {Xen.LiveParams} */ params) {
   return params?.cursorSnapAll === true ? __xenEmptyGrid : (params?.manualGridMutedSteps ?? __xenEmptyGrid);
 }
-function __xenCursorSnapMode(params) {
+function __xenCursorSnapMode(/** @type {Xen.LiveParams} */ params) {
   return params?.lockCursorToGrid !== true ? 'free' : params.cursorSnapAll === true ? 'grid' : 'scale';
 }
 function __xenRightClickGridRootMode(/** @type {Xen.LiveParams} */ params) {

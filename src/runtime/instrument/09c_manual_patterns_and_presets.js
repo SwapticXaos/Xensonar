@@ -139,7 +139,7 @@ function Iie({
     }
   };
 
-  const handleSend = async (dest) => {
+  const handleSend = async (/** @type {string} */ dest) => {
     if (!canSend) return;
     setBatchBusy(true);
     try {
@@ -171,7 +171,7 @@ function Iie({
     return `${bars} bars · ${counts} counts @ ${Math.round(gridBpm)} BPM`;
   };
 
-  const toggleAllSaved = (checked) => {
+  const toggleAllSaved = (/** @type {boolean} */ checked) => {
     for (const item of savedCrops || []) {
       if (item.checked !== checked) toggleSavedCrop?.(item.id);
     }
@@ -2175,21 +2175,21 @@ function Bie() {
     patternMutedPulseCount: 0
   };
 }
-function eG(e) {
+function eG(/** @type {number} */ e) {
   return Z6.includes(e);
 }
-function M4(e, t, n = sT) {
+function M4(/** @type {number} */ e, /** @type {number} */ t, n = sT) {
   const r = Number.isFinite(e) ? Math.round(e) : n;
   if (eG(r)) return r;
   const a = Number.isFinite(t) ? Math.round(t) : r;
   return Math.max(1, Math.min(256, a));
 }
-function l0(e, t) {
+function l0(e, /** @type {number} */ t) {
   const n = Math.max(1, Math.min(256, Math.round(t))),
     r = Array.isArray(e) ? e : [];
   return Array.from({ length: n }, (a, o) => (r[o] === 0 ? 0 : 1));
 }
-function tG(e, t, n) {
+function tG(/** @type {number[] | undefined} */ e, /** @type {number} */ t, /** @type {number} */ n) {
   const r = l0(e, t);
   if (r.length <= 0) return !0;
   const a = ((Math.round(n) % r.length) + r.length) % r.length;
@@ -2208,10 +2208,12 @@ function nG(e) {
     n
   );
 }
-const lT = (e) => e.trim() || "unknown-hold-key",
+const /** @param {string} e */ lT = e => e.trim() || "unknown-hold-key",
+  /** @param {boolean | undefined} e @param {boolean} [t] */
   Ux = (e, t) => (e || t ? "sustain-extend" : "normal"),
+  /** @param {boolean | undefined} e @param {boolean} [t] */
   Kx = (e, t) => (e || t ? "apostrophe-safe-extend" : "none");
-function rG(/** @type {Xen.HoldGesture} */ e, t, n) {
+function rG(/** @type {Xen.HoldGesture} */ e, /** @type {boolean} */ t, /** @type {number} */ n) {
   t &&
     ((e.sustainExtendLatched = !0),
     e.sustainExtendSinceMs === null && (e.sustainExtendSinceMs = n));
@@ -2408,8 +2410,8 @@ function w4(e) {
 const __XenSampleClock04 = (() => {
   const sessions = /** @type {Map<string, import('../../ts/live/holdGesture').SampleStepToken['owner']>} */ (new Map());
   let sequence = 0;
-  const key = (lane, code, epoch) => lane + ":" + code + ":" + epoch;
-  function get(ctx, lane, code, epoch) {
+  const key = (/** @type {string} */ lane, /** @type {string} */ code, /** @type {number} */ epoch) => lane + ":" + code + ":" + epoch;
+  function get(/** @type {BaseAudioContext} */ ctx, /** @type {import('../../ts/live/holdGesture').HoldLane} */ lane, /** @type {string} */ code, /** @type {number} */ epoch) {
     const id = key(lane, code, epoch);
     let s = sessions.get(id);
     if (!s || s.ctx !== ctx) {
@@ -2428,7 +2430,7 @@ const __XenSampleClock04 = (() => {
     );
   }
   /** @returns {import('../../ts/live/holdGesture').SampleStepToken} */
-  function reserve(/** @type {BaseAudioContext} */ ctx, lane, code, epoch, atSec) {
+  function reserve(/** @type {BaseAudioContext} */ ctx, /** @type {import('../../ts/live/holdGesture').HoldLane} */ lane, /** @type {string} */ code, /** @type {number} */ epoch, atSec) {
     const s = get(ctx, lane, code, epoch);
     for (const t of s.items) if (t.atSec + 2 < ctx.currentTime) s.items.delete(t);
     const t = {
@@ -2460,7 +2462,7 @@ const __XenSampleClock04 = (() => {
     s.items.delete(t);
     if (s.ended && s.items.size === 0) sessions.delete(key(s.lane, s.code, s.epoch));
   }
-  function cancelKey(ctx, lane, code, epoch, terminal = true) {
+  function cancelKey(/** @type {BaseAudioContext | AudioContext | undefined} */ ctx, /** @type {string} */ lane, /** @type {string} */ code, /** @type {number} */ epoch, terminal = true) {
     const s = sessions.get(key(lane, code, epoch));
     if (!s || s.ctx !== ctx) return;
     const now = ctx.currentTime;

@@ -837,7 +837,7 @@
       setContextNode(null);
     }
     function freshNodeId() {
-      let id;
+      let /** @type {string} */ id;
       do {
         id = "organ-" + Date.now().toString(36) + "-" + Math.random().toString(36).slice(2, 7);
       } while (current.current.nodes.some((n) => n.id === id));

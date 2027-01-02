@@ -5,7 +5,7 @@
 
 /** The carrier material: a sound and the window that is used of it. */
 export interface ForgeSource {
-  sourceAsset: any;
+  sourceAsset?: any;
   fileName?: string;
   name?: string;
   durationSec: number;

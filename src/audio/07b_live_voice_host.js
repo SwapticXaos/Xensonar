@@ -52,11 +52,11 @@ function __xenVoiceHostModule(){
  'use strict';
  const SR=sampleRate,F=Math.fround;
  /* Chromium's TimeToSampleFrame(kRoundUp): times are first rounded to 1/1024 frame */
- const frameUp=t=>Math.ceil(Math.round(t*SR*1024)/1024);
+ const frameUp=(/** @type {number} */ t)=>Math.ceil(Math.round(t*SR*1024)/1024);
  /* ---- AudioParam timeline subset: setValueAtTime, linearRampToValueAtTime, exponentialRampToValueAtTime, setTargetAtTime,
          cancelScheduledValues. Values are produced frame by frame in increasing time, like Chromium's audio_param_handler. ---- */
  class Timeline{
-  constructor(def,/** @type {import('../ts/live/voiceHost').CurveEvent[]} */ events){this.def=def;this.ev=events||[];this.p=-1;this.last=def;this.seg=-2;this.mul=1;this.acc=0;this.c=0}
+  constructor(/** @type {number} */ def,/** @type {import('../ts/live/voiceHost').CurveEvent[]} */ events){this.def=def;this.ev=events||[];this.p=-1;this.last=def;this.seg=-2;this.mul=1;this.acc=0;this.c=0}
   add(/** @type {import('../ts/live/voiceHost').CurveEvent} */ e){e.f=Math.ceil(e.t*SR);let i=this.ev.length;while(i>0&&this.ev[i-1].t>e.t)i--;this.ev.splice(i,0,e)}
   cancel(t){const ev=this.ev;let i=ev.length;while(i>0&&ev[i-1].t>=t)i--;if(i<ev.length){ev.length=i;if(this.p>=i)this.p=i-1;this.seg=-2}}
   /* value for frame f (time f/SR); f must not decrease between calls */
@@ -64,7 +64,7 @@ function __xenVoiceHostModule(){
    const ev=this.ev,t=f/SR;
    while(this.p+1<ev.length&&/** @type {number} */ (ev[this.p+1].f)<=f){this.p++} // an event takes effect at frame ceil(time*SR) (audio_param_handler.cc)
    const p=this.p,pe=p>=0?ev[p]:null,nx=ev[p+1];
-   let v;
+   let /** @type {number} */ v;
    if(nx&&(nx.k===1||nx.k===2)){                         // ramp towards nx
     const T0=pe?pe.t:0,V0=pe?(pe.k===3?this.last:pe.v):this.def,T1=nx.t,V1=nx.v;
     if(nx.k===1){const k=T1-T0<=1.1754943508222875e-38?0:F(1/(T1-T0));v=F(V0+F((t-T0)*k)*F(V1-V0))}
@@ -81,7 +81,7 @@ function __xenVoiceHostModule(){
    this.last=v;return v;
   }
  }
- const timeline=(def,/** @type {import('../ts/live/voiceHost').CurvePoint[]} */ list)=>new Timeline(def,(list||[]).map(e=>({k:e[0],t:e[1],f:Math.ceil(e[1]*SR),v:F(e[2]),tau:e[3]||0})));
+ const timeline=(/** @type {number} */ def,/** @type {import('../ts/live/voiceHost').CurvePoint[]} */ list)=>new Timeline(def,(list||[]).map(e=>({k:e[0],t:e[1],f:Math.ceil(e[1]*SR),v:F(e[2]),tau:e[3]||0})));
  /* continuous render clock: a stale currentFrame never moves voices backwards */
  class Clocked extends AudioWorkletProcessor{
   constructor(){super();this.clock=-1;this.dead=false}
@@ -116,7 +116,7 @@ function __xenVoiceHostModule(){
    if(this.voices.length>=512)this.voices.shift(); // pending voices cost nothing until they start; the cap only guards runaway input
    this.voices.push(v);
   }
-  choke(at){const v=this.openHat;if(!v||v.done||!v.gain)return;v.gain.cancel(at);v.gain.add({k:3,t:at,v:F(1e-4),tau:.01})}
+  choke(/** @type {number} */ at){const v=this.openHat;if(!v||v.done||!v.gain)return;v.gain.cancel(at);v.gain.add({k:3,t:at,v:F(1e-4),tau:.01})}
   process(inputs,outputs){
    if(this.dead)return false;
    const n=outputs[0]?outputs[0][0].length:128,f0=this.frame(n);
@@ -131,7 +131,7 @@ function __xenVoiceHostModule(){
      const f=f0+k;
      if(v.tail>0){ // the low-pass rings out after the source has ended, as the native filter does
       const a=/** @type {NonNullable<import('../ts/live/voiceHost').DrumVoice['lp']>} */ (v.lp).step(0),b=c1?/** @type {NonNullable<import('../ts/live/voiceHost').DrumVoice['lp']>} */ (v.lp).step2(0):a;
-      let oL,oR;
+      let /** @type {number} */ oL,/** @type {number} */ oR;
       if(c1){if(v.pan<=0){oL=F(a+b*v.gl);oR=F(b*v.gr)}else{oL=F(a*v.gl);oR=F(b+a*v.gr)}}else{oL=F(a*v.gl);oR=F(a*v.gr)}
       L[k]+=oL;R[k]+=oR;
       if(eL){eL[k]+=oL;eR[k]+=oR}
@@ -145,13 +145,13 @@ function __xenVoiceHostModule(){
         tail stops at that boundary; a mono tail rings on */
      if(f>=v.stop||idx>=len){if(v.lp&&!v.tail&&(!c1||k<n)){v.tail=c1?n-k:Math.ceil(.5*SR);v.quiet=0;k--;continue}v.done=true;break}
      const r=Math.floor(idx),fr=idx-r;let r2=r+1;if(r2>=len)r2=r;
-     let a,b=0;
+     let /** @type {number} */ a,b=0;
      if(fr===0){a=c0[r];if(c1)b=c1[r]}
      else if(r===r2&&r>=1){a=F(c0[r]+(c0[r]-c0[r-1])*fr);if(c1)b=F(c1[r]+(c1[r]-c1[r-1])*fr)}
      else{a=F((1-fr)*c0[r]+fr*c0[Math.min(r2,max)]);if(c1)b=F((1-fr)*c1[r]+fr*c1[Math.min(r2,max)])}
      if(v.gain){const g=v.gain.at(f,k===0);a=F(a*g);if(c1)b=F(b*g)}
      if(v.lp){a=v.lp.step(a);if(c1)b=v.lp.step2(b)}
-     let oL,oR;
+     let /** @type {number} */ oL,/** @type {number} */ oR;
      if(c1){
       if(v.pan<=0){oL=F(a+b*v.gl);oR=F(b*v.gr)}else{oL=F(a*v.gl);oR=F(b+a*v.gr)}
      }else{oL=F(a*v.gl);oR=F(a*v.gr)}
@@ -166,7 +166,7 @@ function __xenVoiceHostModule(){
   }
  }
  /* biquad low-pass, Chromium's coefficients (biquad.cc SetLowpassParams), two channel states */
- function lpCoef(/** @type {import('../ts/live/voiceHost').BiquadCoefficients} */ o,cutoffHz,q){
+ function lpCoef(/** @type {import('../ts/live/voiceHost').BiquadCoefficients} */ o,/** @type {number} */ cutoffHz,/** @type {number} */ q){
   let cutoff=Math.max(0,Math.min(1,cutoffHz/(SR*.5)));
   if(cutoff===1){o.b0=1;o.b1=0;o.b2=0;o.a1=0;o.a2=0;return}
   if(!(cutoff>0)){o.b0=0;o.b1=0;o.b2=0;o.a1=0;o.a2=0;return}
@@ -174,14 +174,14 @@ function __xenVoiceHostModule(){
   o.b0=beta*ia;o.b1=2*beta*ia;o.b2=beta*ia;o.a1=-2*cw*ia;o.a2=(1-alpha)*ia;
  }
  /* BASS-DAW-01: bandpass and notch biquad coefficients (RBJ / Chromium Biquad::SetBandpassParams & SetNotchParams). */
- function bqCoef(/** @type {import('../ts/live/voiceHost').BiquadCoefficients} */ o,cutoffHz,q,ftype){
+ function bqCoef(/** @type {import('../ts/live/voiceHost').BiquadCoefficients} */ o,/** @type {number} */ cutoffHz,/** @type {number} */ q,/** @type {string} */ ftype){
   if(!ftype||ftype==='lowpass'){lpCoef(o,cutoffHz,q);return}
   const cutoff=Math.max(1e-4,Math.min(.999,cutoffHz/(SR*.5)));
   const th=Math.PI*cutoff,cw=Math.cos(th),Q=Math.max(.1,q),alpha=Math.sin(th)/(2*Q),ia=1/(1+alpha);
   if(ftype==='bandpass'){o.b0=alpha*ia;o.b1=0;o.b2=-alpha*ia;o.a1=-2*cw*ia;o.a2=(1-alpha)*ia;return}
   o.b0=ia;o.b1=-2*cw*ia;o.b2=ia;o.a1=-2*cw*ia;o.a2=(1-alpha)*ia;
  }
- function lowpassFixed(hz,q){
+ function lowpassFixed(/** @type {number} */ hz,/** @type {number} */ q){
   const o=/** @type {NonNullable<import('../ts/live/voiceHost').DrumVoice['lp']>} */ ({b0:0,b1:0,b2:0,a1:0,a2:0,x1:0,x2:0,y1:0,y2:0,u1:0,u2:0,z1:0,z2:0});lpCoef(o,F(hz),F(q));
   o.step=x=>{const y=F(o.b0*x+o.b1*o.x1+o.b2*o.x2-o.a1*o.y1-o.a2*o.y2);o.x2=o.x1;o.x1=x;o.y2=o.y1;o.y1=y;return y};
   o.step2=x=>{const y=F(o.b0*x+o.b1*o.u1+o.b2*o.u2-o.a1*o.z1-o.a2*o.z2);o.u2=o.u1;o.u1=x;o.z2=o.z1;o.z1=y;return y};
@@ -189,7 +189,7 @@ function __xenVoiceHostModule(){
  }
  /* ---------------- bass: oscillator voices ---------------- */
  const curves=new Map();
- function curveFor(grit){let c=curves.get(grit);if(c)return c;c=new Float32Array(1024);const r=.65+grit*2.6;
+ function curveFor(/** @type {number} */ grit){let c=curves.get(grit);if(c)return c;c=new Float32Array(1024);const r=.65+grit*2.6;
   for(let a=0;a<1024;a+=1){const o=a/1023*2-1;c[a]=Math.tanh(o*r)}if(curves.size>64)curves.delete(curves.keys().next().value);curves.set(grit,c);return c}
  class BassVoices extends Clocked{
   static get parameterDescriptors(){return [{name:'detune',defaultValue:0,minValue:-4800,maxValue:4800,automationRate:'a-rate'}]}
@@ -268,7 +268,7 @@ function __xenVoiceHostModule(){
  }
  /* Chromium oscillator: wave table pair chosen per sample from the frequency, linear interpolation inside each table and between
     the two tables (oscillator_handler.cc, periodic_wave_handler.cc). Phase starts at 0 on the first frame. */
- function oscSample(/** @type {import('../ts/live/voiceHost').BassOscillator} */ o,hz){
+ function oscSample(/** @type {import('../ts/live/voiceHost').BassOscillator} */ o,/** @type {number} */ hz){
   const tab=o.tab,size=tab.size,mask=size-1;
   if(hz!==o.hz){ // table pair and increment only change with the frequency (log2 per sample would dominate the cost)
    const nyq=SR/2,fq=Math.max(-nyq,Math.min(nyq,hz));o.hz=hz;o.incr=F(fq*tab.rateScale);
@@ -304,13 +304,13 @@ const __XenLiveVoiceHost=(()=>{
  }
  /* ---- Chromium's band-limited wave tables, built once per sample rate off the main thread (Blob Worker, idle fallback), then sent to the worklet ---- */
  const tableCache=/** @type {Map<number, import('../ts/live/voiceHost').WaveTables>} */ (new Map()),tableJobs=/** @type {Map<number, Promise<import('../ts/live/voiceHost').WaveTables>>} */ (new Map());
- function computeTables(sampleRate){
+ function computeTables(/** @type {number} */ sampleRate){
   const size=sampleRate<=24000?2048:sampleRate<=88200?4096:16384,half=size/2,ranges=Math.round(3*Math.log2(size));
   const sin=new Float64Array(size);for(let k=0;k<size;k++)sin[k]=Math.sin(2*Math.PI*k/size);
-  const coef=(shape,n)=>{const pf=Math.fround(2/(n*Math.fround(Math.PI)));
+  const coef=(/** @type {string} */ shape,/** @type {number} */ n)=>{const pf=Math.fround(2/(n*Math.fround(Math.PI)));
    return shape==='sine'?(n===1?1:0):shape==='square'?((n&1)?Math.fround(2*pf):0):shape==='sawtooth'?Math.fround(pf*((n&1)?1:-1)):
     ((n&1)?Math.fround(2*Math.fround(pf*pf)*((((n-1)>>1)&1)?-1:1)):0)};
-  const partials=r=>Math.floor(Math.pow(2,-(r*Math.fround(1200/3))/1200)*half); // kept partials 1..min(half-1, P)
+  const partials=(/** @type {number} */ r)=>Math.floor(Math.pow(2,-(r*Math.fround(1200/3))/1200)*half); // kept partials 1..min(half-1, P)
   const /** @type {import('../ts/live/voiceHost').WaveTables} */ t={};
   for(const shape of ['sine','square','sawtooth','triangle']){
    const acc=new Float64Array(size),tables=new Array(ranges);let have=0;
@@ -325,7 +325,7 @@ const __XenLiveVoiceHost=(()=>{
   }
   return t;
  }
- function buildTables(sampleRate){
+ function buildTables(/** @type {number} */ sampleRate){
   let t=tableCache.get(sampleRate);if(t)return t;
   t=computeTables(sampleRate);tableCache.set(sampleRate,t);return t;
  }
@@ -430,7 +430,7 @@ const __XenLiveVoiceHost=(()=>{
   s.bass.set(dest,h);return h;
  }
  const api={allowOffline:false,
-  prepare(ctx){const s=state(ctx);return s?s.ready:Promise.resolve(false)},
+  /** @param {BaseAudioContext} ctx */ prepare(ctx){const s=state(ctx);return s?s.ready:Promise.resolve(false)},
   drums:drumHost,bass:bassHost,buildTables,
   status(ctx){const s=ctx&&contexts.get(ctx);return {disabled,ok:!!s?.ok,failed:!!s?.failed,tables:!!s?.tables}}};
  return api;

@@ -100,7 +100,7 @@ const __XenStampAtlas2026 = (() => {
     "cymbal-wash"
   ];
   let pending = null;
-  const clamp = (x) => Math.max(0, Math.min(1, x));
+  const clamp = (/** @type {number} */ x) => Math.max(0, Math.min(1, x));
   function refineSustains(originals) {
     return revisedIds
       .map((id, index) => {

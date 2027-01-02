@@ -36,7 +36,7 @@ const Vk = [
 ];
 
 /** Evaluates the reference vocal spectral envelope at frequency `e` (Hz) via linear interpolation. */
-function A3e(e) {
+function A3e(/** @type {number} */ e) {
   const t = Math.max(0, e / v3e - 1);
   const n = Math.floor(t);
   const r = t - n;
@@ -47,7 +47,7 @@ function A3e(e) {
  * Piecewise-linear formant frequency warper: maps target frequency `e` from the
  * morphed vowel + semitone formantShift back into the reference `/a/` formant coordinates.
  */
-function x3e(e, t) {
+function x3e(/** @type {number} */ e, t) {
   const n = Math.min(3, Math.floor(t.vowel));
   const r = t.vowel - n;
   const a = Math.pow(2, t.formantShift / 12);
@@ -85,7 +85,7 @@ function M3e(e, t, n) {
     o[d] = 2654435769 ^ ((d + 1) * 1234567);
   }
 
-  /** Lazily builds and caches the band-limited 1024-sample wavetable for integer MIDI note `d`. */
+  /** Lazily builds and caches the band-limited 1024-sample wavetable for integer MIDI note `d`. @param {number} d */
   function l(d) {
     const p = r.get(d);
     if (p) return p;
@@ -112,7 +112,7 @@ function M3e(e, t, n) {
   }
 
   /** Linearly interpolates wavetable `d` at fractional index `p`. */
-  function c(d, p) {
+  function c(d, /** @type {number} */ p) {
     const f = Math.floor(p);
     const b = p - f;
     return d[f] * (1 - b) + d[(f + 1) % Kc] * b;
@@ -173,12 +173,12 @@ function C3e(e) {
 
 
 /** One-pole exponential smoothing coefficient for time constant `e` (ms) at rate `t` (Hz). */
-function Uf(e, t) {
+function Uf(/** @type {number | import('../../ts/core/units').Milliseconds} */ e, /** @type {number} */ t) {
   return e <= 0 ? 1 : 1 - Math.exp(-1 / Math.max(1, t * Math.max(0.001, e / 1e3)));
 }
 
 /** Deterministic FNV-1a 32-bit hash mapped into [-1, 1] for reproducible stochastic jitter. */
-function o_(e, t, n) {
+function o_(/** @type {string} */ e, /** @type {number} */ t, /** @type {number} */ n) {
   let r = 2166136261;
   const a = `${e}|${t}|${n}`;
   for (let o = 0; o < a.length; o += 1) {
@@ -188,7 +188,7 @@ function o_(e, t, n) {
   return (r / 4294967295) * 2 - 1;
 }
 
-function I3e(e, t, n) {
+function I3e(/** @type {number} */ e, /** @type {number} */ t, n) {
   return Math.log2(YU(e, t));
 }
 
@@ -273,7 +273,7 @@ function E3e(/** @type {Xen.Props<'spectralData'>} */ e) {
 }
 
 /** Wraps a mono Float32Array in a 1-channel Web Audio AudioBuffer. */
-function i_(/** @type {Float32Array} */ e, t) {
+function i_(/** @type {Float32Array} */ e, /** @type {number} */ t) {
   const n = new AudioBuffer({ numberOfChannels: 1, length: e.length, sampleRate: t });
   n.getChannelData(0).set(e);
   return n;

@@ -14,10 +14,10 @@
  * @param {ReturnType<typeof __XenTs_songStructure.createPartRelations>} relations
  */
 function __xenSongPartsFactory(meter,structure,meterMap,tonal,relations){
- const I=meter.internals,clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
+ const I=meter.internals,clamp=(/** @type {number} */ v,/** @type {number} */ a,/** @type {number} */ b)=>Math.max(a,Math.min(b,v));
  const COLORS=['#38bdf8','#f472b6','#a3e635','#fbbf24','#a78bfa','#2dd4bf','#fb923c','#f87171','#818cf8','#e879f9','#facc15','#4ade80'];
- const letter=i=>i<26?String.fromCharCode(65+i):String.fromCharCode(65+i%26)+Math.floor(i/26+1);
- function decimate(/** @type {Float32Array} */ samples,sr,target=11025){
+ const letter=(/** @type {number} */ i)=>i<26?String.fromCharCode(65+i):String.fromCharCode(65+i%26)+Math.floor(i/26+1);
+ function decimate(/** @type {Float32Array} */ samples,/** @type {number} */ sr,target=11025){
   const f=Math.max(1,Math.floor(sr/target));if(f===1)return {samples:Float32Array.from(samples),sampleRate:sr};
   const n=Math.floor(samples.length/f),x=new Float32Array(n);for(let i=0,o=0;i<n;i++,o+=f){let s=0;for(let j=0;j<f;j++)s+=samples[o+j];x[i]=s/f}
   return {samples:x,sampleRate:sr/f};
@@ -62,14 +62,14 @@ function __xenSongPartsFactory(meter,structure,meterMap,tonal,relations){
   /* PULSE-LEVEL-01: windows that hear the same pulse once or twice as fast agree. They count together; only then the level is
      chosen, by how well each candidate explains the attacks of ALL these windows. */
   /** @typedef {{ T: number; items: import('../ts/wave/songParts').MeasuredWindow[] }} PulseGroup */
-  const near=(a,b)=>Math.abs(a/b-1)<.03,sum=(list,f)=>list.reduce((a,b)=>a+f(b),0);
+  const /** @param {number} a @param {number} b */ near=(a,b)=>Math.abs(a/b-1)<.03,sum=(/** @type {import('../ts/wave/songParts').MeasuredWindow[]} */ list,f)=>list.reduce((a,b)=>a+f(b),0);
   const cluster=(/** @type {import('../ts/wave/songParts').MeasuredWindow[]} */ list,/** @type {(group: PulseGroup, window: PulseGroup['items'][0]) => boolean} */ same)=>{const out=/** @type {PulseGroup[]} */ ([]);for(const r of list){const g=out.find(g=>same(g,r));if(g){g.items.push(r);g.T=sum(g.items,q=>q.T)/g.items.length}else out.push({T:r.T,items:[r]})}
    return out.sort((a,b)=>sum(b.items,q=>q.fit)-sum(a.items,q=>q.fit))};
   const family=cluster(res,(g,r)=>g.items.some(q=>near(q.T,r.T)||near(q.T,r.T*2)||near(q.T*2,r.T)))[0].items,levels=cluster(family,(g,r)=>near(g.T,r.T));
   /** @type {{ items: import('../ts/wave/songParts').MeasuredWindow[]; fit: number; } | null} */
   let best=null;
   for(const level of levels){const items=levels.length===1?family:family.map(r=>level.items.includes(r)?r:atLevel(r,level.T)),fit=sum(items,q=>q.fit);if(!best||fit>best.fit)best={items,fit}}
-  const n=/** @type {{ items: import('../ts/wave/songParts').MeasuredWindow[] }} */ (best).items.length,mean=k=>sum(/** @type {{ items: import('../ts/wave/songParts').MeasuredWindow[] }} */ (best).items,q=>q[k])/n;
+  const n=/** @type {{ items: import('../ts/wave/songParts').MeasuredWindow[] }} */ (best).items.length,mean=(/** @type {string} */ k)=>sum(/** @type {{ items: import('../ts/wave/songParts').MeasuredWindow[] }} */ (best).items,q=>q[k])/n;
   return {T:mean('T'),contrast:mean('contrast'),acf:mean('acf'),fit:mean('fit'),support:n/res.length,windows:res.length};
  }
  /* PULSE-RESCUE-01: a pulse can be weak in every single window and still run through the whole song. When the first look finds
@@ -87,10 +87,10 @@ function __xenSongPartsFactory(meter,structure,meterMap,tonal,relations){
    pulsing+=/** @type {any} true counts as 1 */ (I.pulse(F).ok);res.push(measure({F,w0,w1},tt));
   }
   if(pulsing<nw/2)return null;// held sounds beat evenly too, but nothing is struck
-  const same=(a,b)=>Math.abs(a/b-1)<.01;let best=/** @type {import('../ts/wave/songParts').MeasuredWindow[]} */ ([]);
+  /** @param {number} a @param {number} b */ const same=(a,b)=>Math.abs(a/b-1)<.01;let best=/** @type {import('../ts/wave/songParts').MeasuredWindow[]} */ ([]);
   for(const r of res){const hits=res.filter(q=>same(q.T,r.T)||same(q.T*2,r.T));if(hits.length>best.length)best=hits.map(q=>same(q.T,r.T)?q:{...q,T:q.T*2})}
   if(best.length<Math.max(6,nw*.4))return null;
-  const mean=k=>best.reduce((a,q)=>a+q[k],0)/best.length;
+  const mean=(/** @type {string} */ k)=>best.reduce((a,q)=>a+q[k],0)/best.length;
   return {T:mean('T'),contrast:mean('contrast'),acf:mean('acf'),fit:mean('fit'),support:best.length/nw,windows:nw,steady:true};
  }
  /* beat tracking by dynamic programming (Ellis 2007): onsets + a penalty for deviating from the period */
@@ -116,7 +116,7 @@ function __xenSongPartsFactory(meter,structure,meterMap,tonal,relations){
  * @param {number} W
  */
  function harmonicChange(fr,t,W){
-  const avg=(a,b)=>{const c=new Float64Array(12);let n=0;for(const f of fr){if(f.t<a)continue;if(f.t>=b)break;for(let k=0;k<12;k++)c[k]+=f.v[NMFCC+k];n++}let s=0;for(const v of c)s+=v;return s>0?c.map(v=>v/s):c};
+  const avg=(/** @type {number} */ a,/** @type {number} */ b)=>{const c=new Float64Array(12);let n=0;for(const f of fr){if(f.t<a)continue;if(f.t>=b)break;for(let k=0;k<12;k++)c[k]+=f.v[NMFCC+k];n++}let s=0;for(const v of c)s+=v;return s>0?c.map(v=>v/s):c};
   const x=avg(t-W,t),y=avg(t,t+W);let d=0;for(let k=0;k<12;k++)d+=(x[k]-y[k])**2;return Math.sqrt(d);
  }
 /**
@@ -127,7 +127,7 @@ function __xenSongPartsFactory(meter,structure,meterMap,tonal,relations){
  * @returns {import('../ts/wave/meterReading').CountingLevel & { St: number; phase: number; scores?: import('../ts/wave/meterReading').BarScores['scores'] }}
  */
  function barLength(F,beats,T0,fr){
-  const prior=S=>I.TATUM_PRIOR(S,T0);
+  const prior=(/** @type {number} */ S)=>I.TATUM_PRIOR(S,T0);
   const ks=beats.map((_,i)=>i),ms=I.meterScoresAt(F,beats,ks,T0,{maxS:32,prior,freePhase:true,minBarSec:1.1});
   let St=0,bs=-Infinity;for(const [S,v] of Object.entries(ms.scores))if(v.score>bs){bs=v.score;St=+S}
   if(!St)return {S:4,phase:0,level:1,St:4,groups:null};
@@ -154,7 +154,7 @@ function __xenSongPartsFactory(meter,structure,meterMap,tonal,relations){
  function frames(x,sr,D){
   const N=2048,hop=Math.max(.05,D/30000),win=new Float64Array(N);for(let i=0;i<N;i++)win[i]=.5-.5*Math.cos(2*Math.PI*i/(N-1));
   const nf=Math.max(1,Math.floor((x.length-N)/(hop*sr))+1),out=[],re=new Float64Array(N),im=new Float64Array(N),bin=sr/N,H=N/2;
-  const mel=f=>2595*Math.log10(1+f/700),imel=m=>700*(Math.pow(10,m/2595)-1),lo=mel(60),hi=mel(Math.min(5000,sr/2-50)),cent=[];
+  const mel=(/** @type {number} */ f)=>2595*Math.log10(1+f/700),imel=(/** @type {number} */ m)=>700*(Math.pow(10,m/2595)-1),lo=mel(60),hi=mel(Math.min(5000,sr/2-50)),cent=[];
   for(let i=0;i<NMEL+2;i++)cent.push(imel(lo+(hi-lo)*i/(NMEL+1)));
   const fb=[];for(let m=0;m<NMEL;m++){const w=[];for(let k=1;k<H;k++){const f=k*bin;let g=0;if(f>cent[m]&&f<cent[m+1])g=(f-cent[m])/(cent[m+1]-cent[m]);else if(f>=cent[m+1]&&f<cent[m+2])g=(cent[m+2]-f)/(cent[m+2]-cent[m+1]);if(g>0)w.push(k,g)}fb.push(w)}
   const dct=[];for(let c=0;c<NMFCC;c++){const r=new Float64Array(NMEL);for(let m=0;m<NMEL;m++)r[m]=Math.cos(Math.PI*c*(m+.5)/NMEL);dct.push(r)}
@@ -178,7 +178,7 @@ function __xenSongPartsFactory(meter,structure,meterMap,tonal,relations){
   let j0=0;const vs=units.map(([a,b])=>{const v=new Float64Array(DIM);let c=0;while(j0<fr.length&&fr[j0].t<a)j0++;for(let j=j0;j<fr.length&&fr[j].t<b;j++){for(let d=0;d<DIM-1;d++)v[d]+=fr[j].v[d];c++}
    if(c)for(let d=0;d<DIM-1;d++)v[d]/=c;else{const f=fr[Math.min(fr.length-1,j0)];for(let d=0;d<DIM-1;d++)v[d]=f?f.v[d]:0}
    let s=0,n=0;for(let i=Math.max(0,Math.floor((a-F.t0)*F.rate));i<Math.min(F.n,Math.ceil((b-F.t0)*F.rate));i++){s+=F.nov[i];n++}v[DIM-1]=n?s/n:0;return v});
-  const weight=d=>d===0?.4:d<NMFCC?1:d<NMFCC+12?2.2:.6;
+  const weight=(/** @type {number} */ d)=>d===0?.4:d<NMFCC?1:d<NMFCC+12?2.2:.6;
   for(let d=0;d<DIM;d++){const isChroma=d>=NMFCC&&d<NMFCC+12;let m=0;for(const v of vs)m+=v[d];m/=vs.length;let q=0;for(const v of vs)q+=(v[d]-m)**2;
    const sd=isChroma?1:Math.max(1e-6,Math.sqrt(q/vs.length));for(const v of vs)v[d]=(isChroma?v[d]:(v[d]-m)/sd)*weight(d)}
   return vs;
@@ -197,7 +197,7 @@ function __xenSongPartsFactory(meter,structure,meterMap,tonal,relations){
  /* repetition profile (second-order similarity): similarity scaled by the median distance, smoothed along diagonals over
     ±L bars (a repeated SEQUENCE becomes a strong stripe), then every bar = its row of similarities to the whole piece;
     two bars of the same kind of part are similar to the same places. Returns 1 − correlation of those rows. */
- function profileDistance(/** @type {Float64Array} */ dm,B,L){
+ function profileDistance(/** @type {Float64Array} */ dm,/** @type {number} */ B,/** @type {number} */ L){
   const off=[];for(let i=0;i<B;i++)for(let j=i+1;j<B;j+=Math.max(1,Math.floor(B/60)))off.push(dm[i*B+j]);off.sort((a,b)=>a-b);
   const sig=off[Math.floor(off.length/2)]||1,S=new Float64Array(B*B);for(let i=0;i<B*B;i++){const d=dm[i]/sig;S[i]=Math.exp(-d*d)}
   const Sp=new Float64Array(B*B);for(let i=0;i<B;i++)for(let j=0;j<B;j++){let s=0,c=0;for(let l=-L;l<=L;l++){const a=i+l,b=j+l;if(a<0||b<0||a>=B||b>=B)continue;s+=S[a*B+b];c++}Sp[i*B+j]=s/c}
@@ -221,7 +221,7 @@ function __xenSongPartsFactory(meter,structure,meterMap,tonal,relations){
   const n=units.length;if(n<8)return [];
   const vs=unitVectors(fr,F,units),V=vs.map(v=>{let q=0;for(const x of v)q+=x*x;q=Math.sqrt(q)||1;return v.map(x=>x/q)});
   const unitSec=(units[n-1][1]-units[0][0])/n,k=Math.max(4,Math.min(16,Math.round((opt.kernelSec??5)/unitSec)));
-  const sim=(i,j)=>{let c=0;const a=V[i],b=V[j];for(let d=0;d<a.length;d++)c+=a[d]*b[d];return c};
+  const sim=(/** @type {number} */ i,/** @type {number} */ j)=>{let c=0;const a=V[i],b=V[j];for(let d=0;d<a.length;d++)c+=a[d]*b[d];return c};
   const g=[];for(let a=-k;a<k;a++){const w=Math.exp(-.5*((a+.5)/(k/2))**2);g.push(w)}
   const nov=new Float64Array(n);
   for(let i=k;i<=n-k;i++){let s=0;for(let a=-k;a<k;a++)for(let b=-k;b<k;b++){const sign=(a<0)===(b<0)?1:-1;s+=sign*g[a+k]*g[b+k]*sim(i+a,i+b)}nov[i]=s}
@@ -244,12 +244,12 @@ function __xenSongPartsFactory(meter,structure,meterMap,tonal,relations){
    if(v-Math.max(lo,ro)>=(opt.prominence??.08))cand.push({i,v})}
   const minGap=Math.max(opt.minSec??4,4*(barSec||0)),chosen=[];
   for(const c of cand.sort((x,y)=>y.v-x.v)){const t=units[c.i][0];if(chosen.every(u=>Math.abs(u-t)>=minGap-.01))chosen.push(t)}
-  const snap=t=>{if(!downs||!downs.length)return t;let best=downs[0];for(const d of downs)if(Math.abs(d-t)<Math.abs(best-t))best=d;return Math.abs(best-t)<=.5*(barSec||1)?best:t};
+  const snap=(/** @type {number} */ t)=>{if(!downs||!downs.length)return t;let best=downs[0];for(const d of downs)if(Math.abs(d-t)<Math.abs(best-t))best=d;return Math.abs(best-t)<=.5*(barSec||1)?best:t};
   const out=[];for(const t of chosen.map(snap).sort((x,y)=>x-y))if(out.every(u=>Math.abs(u-t)>.05))out.push(t);
   return out.filter(t=>t>units[0][0]+1&&t<units[n-1][1]-1);
  }
  // The quick tonal map reads the full mix independently of beat segmentation.
- const keyTimeline=(x,sr)=>tonal.timeline(x,sr,fft);
+ const keyTimeline=(/** @type {Float32Array} */ x,/** @type {number} */ sr)=>tonal.timeline(x,sr,fft);
  const keyOfChroma=tonal.classify,keyOfRange=tonal.range,keyDistance=tonal.distance;
 /**
  * @param {number} D
@@ -260,7 +260,7 @@ function __xenSongPartsFactory(meter,structure,meterMap,tonal,relations){
  function single(D,reason,extra={}){return {ok:true,rhythmic:false,reason,durationSec:D,segmentsPerBar:1,bpm:null,parts:[{index:0,label:'A',colorIndex:0,color:COLORS[0],startSec:0,endSec:D,loopStartSec:0,loopEndSec:D,bars:1,segments:1,segmentsPerBar:1,bpm:null}],...extra}}
  /* PART-RELATIONS-01: how the detected sections relate (harmony with transposition, timbre, rhythm). 
     A changed return keeps its letter; part.relation says to which part (its id) it belongs, what changed and how sure that is. */
- function relationDebug(vectors,onsets,edges){
+ function relationDebug(/** @type {Float64Array[]} */ vectors,/** @type {Float64Array[]} */ onsets,/** @type {number[]} */ edges){
   const spans=edges.slice(1).map((b,i)=>({a:edges[i],b}));
   return {vectors,onsets,coefficients:NMFCC,relations:relations.relate(vectors,onsets,NMFCC,spans)};
  }
@@ -308,7 +308,7 @@ function __xenSongPartsFactory(meter,structure,meterMap,tonal,relations){
 
   const parts=lp.map(/** @returns {import('../ts/wave/songParts').SongPart} */ (p,i)=>{
    const size=map?.sizes[p.a]??S,localDur=size*step;
-   const first=bars[p.a],last=bars[p.b-1],fullBar=b=>b[1]-b[0]>=localDur*.9;
+   const first=bars[p.a],last=bars[p.b-1],fullBar=(/** @type {[number, number]} */ b)=>b[1]-b[0]>=localDur*.9;
    const loopEnd=fullBar(last)?last[1]:bars[Math.max(p.a,p.b-2)][1];const nBars=Math.max(1,fullBar(last)?p.b-p.a:p.b-p.a-1);
    return {index:i,id:i,label:letter(p.label),colorIndex:p.label%COLORS.length,color:COLORS[p.label%COLORS.length],
     startSec:i===0?0:first[0],endSec:i===lp.length-1?D:bars[p.b]?.[0]??D,loopStartSec:first[0],loopEndSec:Math.max(first[0]+localDur*.5,loopEnd),
@@ -322,7 +322,7 @@ function __xenSongPartsFactory(meter,structure,meterMap,tonal,relations){
    parts[i].relation={to,...(v??{kind:'variant',transpose:0,changed:[],confidence:'open'})}});
   /* meter per part: a part may have its own bar (4/4 verse, 7/8 bridge). Same tatum, own bar length, own "1", own counting
      level; taken only when it explains the part clearly better than the song meter */
-  let fastBeats=null,snapDowns=downs;const oddCandidates=[];
+  let /** @type {number[] | null} */ fastBeats=null,snapDowns=downs;const oddCandidates=[];
   if(!map)for(const p of parts){
    const pb=beats.filter(t=>t>=p.startSec-T*.3&&t<p.endSec-T*.3);if(pb.length<24)continue;
    const own=barLength(F,pb,T,fr);if(!own.scores||own.St===St||own.St%St===0||St%own.St===0)continue;   // 8 vs 4 is the same meter read twice
@@ -353,7 +353,7 @@ function __xenSongPartsFactory(meter,structure,meterMap,tonal,relations){
     Object.assign(p,{loopStartSec:start,loopEndSec:Math.min(D,start+n*barDur),bars:n,segments:n*S});p.bpm=60*p.segments/(p.loopEndSec-p.loopStartSec)}}
   // the grid for snapping and for edited parts: counting-level beats and bar lines (seconds, 1 ms)
   const snapMap=meterMap.grid(parts,segGrid,snapDowns,S);
-  const r3=t=>Math.round(t*1000)/1000,grid={mixed:snapMap.mixed,segments:snapMap.beats.filter(t=>t>=0&&t<=D).map(r3),bars:snapMap.downs.filter(t=>t>=0&&t<=D).map(r3),barSec:barDur,segmentsPerBar:S};
+  const r3=(/** @type {number} */ t)=>Math.round(t*1000)/1000,grid={mixed:snapMap.mixed,segments:snapMap.beats.filter(t=>t>=0&&t<=D).map(r3),bars:snapMap.downs.filter(t=>t>=0&&t<=D).map(r3),barSec:barDur,segmentsPerBar:S};
   return {ok:true,rhythmic:true,durationSec:D,grid,segmentsPerBar:S,groups:bl.groups,tatumsPerBar:St,bpm:60/(T*bl.level),tempo:tp,barCount:parts.reduce((sum,p)=>sum+p.bars,0),beats:beats.length,parts,novelty,keyChroma:keyTimeline(x,sr),...(debug?{debug:{...relationDebug(vs,onsets,bd.edges),bars,dm:Array.from(dm),threshold:bd.threshold,edges:bd.edges,contrast:bd.contrast}}:{})};
  }
  /* after the worker: put every loop edge on the real attack of the full-rate audio (sample exact, zero crossing) */
@@ -374,7 +374,7 @@ function __xenSongPartsFactory(meter,structure,meterMap,tonal,relations){
     anchors.set(Math.round(p.loopStartSec*1000),parts[i].loopStartSec);
     anchors.set(Math.round(p.loopEndSec*1000),parts[i].loopEndSec);
    });
-   const shift=t=>anchors.get(Math.round(t*1000))??t;
+   const shift=(/** @type {number} */ t)=>anchors.get(Math.round(t*1000))??t;
    return {...result,parts,grid:{...result.grid,bars:result.grid.bars.map(shift),segments:result.grid.segments.map(shift)}};
   }
   return {...result,parts};
@@ -383,9 +383,9 @@ function __xenSongPartsFactory(meter,structure,meterMap,tonal,relations){
 }
 const __xenSongParts=__xenSongPartsFactory(__xenMeterAnalysis,__XenTs_songStructure.createSongStructure(),__XenTs_songStructure.createMeterMap(),__XenTs_songStructure.createTonalMap(),__XenTs_songStructure.createPartRelations());
 /* worker run (keeps the UI responsive on long songs); falls back to the main thread when Blob workers are unavailable */
-const __xenSliceYield=(()=>{let ch=null;const waits=[];return()=>new Promise(resolve=>{if(typeof MessageChannel==='undefined'){setTimeout(resolve,0);return}if(!ch){ch=new MessageChannel();ch.port1.onmessage=()=>{const w=waits.shift();if(w)w()}}waits.push(resolve);ch.port2.postMessage(0)})})();
+const __xenSliceYield=(()=>{let /** @type {MessageChannel | null} */ ch=null;const waits=[];return()=>new Promise(resolve=>{if(typeof MessageChannel==='undefined'){setTimeout(resolve,0);return}if(!ch){ch=new MessageChannel();ch.port1.onmessage=()=>{const w=waits.shift();if(w)w()}}waits.push(resolve);ch.port2.postMessage(0)})})();
 /* STAB-02: decimate() in slices of about 8 ms with a yield between them: identical output */
-async function __xenDecimateSliced(/** @type {Float32Array} */ samples,sr,/** @type {AbortSignal | undefined} */ signal,target=11025){
+async function __xenDecimateSliced(/** @type {Float32Array} */ samples,/** @type {number} */ sr,/** @type {AbortSignal | undefined} */ signal,target=11025){
  const f=Math.max(1,Math.floor(sr/target)),n=f===1?samples.length:Math.floor(samples.length/f),x=new Float32Array(n),clock=()=>typeof performance!=='undefined'?performance.now():Date.now();let t=clock();
  for(let i=0,o=0;i<n;){const e=Math.min(n,i+(1<<16));
   if(f===1){x.set(samples.subarray(i,e),i);i=e}else for(;i<e;i++,o+=f){let s=0;for(let j=0;j<f;j++)s+=samples[o+j];x[i]=s/f}

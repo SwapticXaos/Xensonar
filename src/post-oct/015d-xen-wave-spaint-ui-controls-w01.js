@@ -76,7 +76,7 @@
         "aria-label": "Frequency zoom",
         "data-xwe-freq-zoom": "true"
       });
-      const zb = (icon, label, fn) => {
+      const zb = (/** @type {string} */ icon, /** @type {string} */ label, fn) => {
         const b = $("button", {
           type: "button",
           class: "xwe-paint-tool",
@@ -124,7 +124,7 @@
       });
       /** @type {HTMLSpanElement} */ this.toolNameEl = $("span", { class: "xwe-paint-name" });
       const ctx = $("div", { class: "xwe-paint-context" });
-      const seg = (items, key, attr, label) => {
+      const seg = (/** @type {string[][]} */ items, /** @type {string} */ key, /** @type {string} */ attr, /** @type {string} */ label) => {
         const g = $("div", { class: "xwe-paint-seg", role: "group", "aria-label": label });
         for (const [id, text, title] of items)
           g.append(
@@ -548,7 +548,7 @@
         this.stampGroup
       );
       const cursorOnlyParams = new Set(["size", "hardness", "roundness", "angle", "flow"]);
-      const slider = (label, key, min, max, scale, fmt, title) => {
+      const slider = (/** @type {string} */ label, /** @type {string} */ key, /** @type {number} */ min, /** @type {number} */ max, /** @type {number} */ scale, fmt, /** @type {string} */ title) => {
         const wrap = $("label", { class: "xwe-paint-slider", title, "data-xwe-paint-slider": key }),
           input = $("input", { type: "range", min, max, step: 1, "data-xwe-paint-param": key }),
           out = $("span", { class: "xwe-paint-value" });
@@ -993,7 +993,7 @@
         ["live", "Live Room root"]
       ])
         this.gridRootSource.append($("option", { value: val }, lbl));
-      const choice = (key, title, values) => {
+      const choice = (/** @type {string} */ key, /** @type {string} */ title, /** @type {string[][]} */ values) => {
         const el = $("select", {
           class: "xwe-paint-select",
           ["data-xwe-live-grid-" + key]: "true",
@@ -1060,7 +1060,7 @@
       ed.gridRootSource = this.gridRootSource;
       ed.gridXenTimbre = this.gridXenTimbre;
       ed.gridFormant = this.gridFormant;
-      const field = (lbl, el) => {
+      const field = (/** @type {string} */ lbl, /** @type {HTMLSelectElement} */ el) => {
         const w = $("label", { class: "xwe-livegrid-field" });
         w.append($("span", { class: "xwe-paint-label" }, lbl), el);
         return w;
@@ -1210,7 +1210,7 @@
         e.preventDefault();
         cv.setPointerCapture?.(e.pointerId);
         pick(e);
-        const mv = (ev) => pick(ev),
+        const mv = (/** @type {PointerEvent} */ ev) => pick(ev),
           up = () => {
             cv.removeEventListener("pointermove", mv);
             cv.removeEventListener("pointerup", up);
@@ -1240,7 +1240,7 @@
         H = cv.height,
         c = this.curve,
         X = (i) => 6 + (i / (c.length - 1)) * (W - 12),
-        Y = (v) => H - 4 - v * (H - 8);
+        Y = (/** @type {number} */ v) => H - 4 - v * (H - 8);
       g.clearRect(0, 0, W, H);
       g.fillStyle = "#0a1222";
       g.fillRect(0, 0, W, H);
@@ -1266,11 +1266,11 @@
       const r = root.__XenWaveDSPW01?.getRegistry?.() || root.__XenWaveDSPW01?.registry || {};
       return r;
     }
-    fxDef(type) {
+    fxDef(/** @type {string} */ type) {
       return this.fxRegistry()[type] || null;
     }
     /** the main parameters of an effect: up to three, without wet mix and output level (the brush is the mix) */
-    fxMainParams(type) {
+    fxMainParams(/** @type {string} */ type) {
       const d = this.fxDef(type);
       if (!d?.params) return [];
       return Object.entries(d.params)
@@ -1280,7 +1280,7 @@
         )
         .slice(0, 3);
     }
-    fxValues(type) {
+    fxValues(/** @type {string} */ type) {
       const d = this.fxDef(type),
         v = this.fxParams[type] || (this.fxParams[type] = {});
       if (d?.params)
@@ -1313,10 +1313,10 @@
       g.append(this.fxSelect, this.fxParamsEl);
       return g;
     }
-    isChainFx(type) {
+    isChainFx(/** @type {string} */ type) {
       return type === "__chain__" || type === "__stage__";
     }
-    fxStageLabel(node) {
+    fxStageLabel(/** @type {import('../ts/wave/editorAndPaint').WaveEffectNode} */ node) {
       if (!node) return "";
       if (node.type === "liveRoomEQ") return "Live-Room EQ · Offline";
       if (node.type === "vstPlugin")
@@ -1326,7 +1326,7 @@
       const def = this.fxDef(node.type);
       return def?.label || FX_BRUSHES.find((f) => f[0] === node.type)?.[1] || node.type;
     }
-    chainDspNodes(type, excerptStart, len) {
+    chainDspNodes(/** @type {string} */ type, /** @type {number} */ excerptStart, /** @type {number} */ len) {
       const ed = this.ed,
         nodes = ed?.nodes || [];
       if (!nodes.length) return [];
@@ -1364,7 +1364,7 @@
           };
         });
     }
-    chainSignature(type) {
+    chainSignature(/** @type {string} */ type) {
       const ed = this.ed,
         nodes = ed?.nodes || [];
       const rawList = /** @type {import('../ts/wave/editorAndPaint').WaveEffectNode[]} */ (
@@ -1541,7 +1541,7 @@
             log
               ? (Math.log(v / m.min) / Math.log(m.max / m.min)) * 1000
               : ((v - m.min) / (m.max - m.min)) * 1000,
-          fromUi = (x) =>
+          fromUi = (/** @type {number} */ x) =>
             log ? m.min * Math.pow(m.max / m.min, x / 1000) : m.min + ((m.max - m.min) * x) / 1000;
         const fmt = (v) =>
           (Math.abs(v) >= 100 ? Math.round(v) : Math.abs(v) >= 10 ? v.toFixed(1) : v.toFixed(2)) +
@@ -1572,7 +1572,7 @@
       if (s.wetKey[this.fxType] !== this.fxKey(this.fxType)) void this.computeWet(s, this.fxType);
     }
     /** a parameter of an effect changed: its processed version is computed again (debounced) and the painted cells follow */
-    fxChanged(type) {
+    fxChanged(/** @type {string} */ type) {
       const s = this.session;
       if (!s) return;
       const hasPainted = this.allSessionFieldNames(s).some(
@@ -1592,7 +1592,7 @@
         this.scheduleRender(0);
       }, 180);
     }
-    fxKey(type) {
+    fxKey(/** @type {string} */ type) {
       if (this.isChainFx(type)) return type + "|" + this.chainSignature(type);
       return type + "|" + JSON.stringify(this.fxValues(type));
     }
@@ -1609,7 +1609,7 @@
       if (!need.length) return null;
       return Promise.all(need.map((t) => this.computeWet(s, t))).then((r) => r.every(Boolean));
     }
-    computeWet(/** @type {import('../ts/wave/spectralPaint').PaintSession} */ s, type) {
+    computeWet(/** @type {import('../ts/wave/spectralPaint').PaintSession} */ s, /** @type {string} */ type) {
       const key = this.fxKey(type);
       if (s.wetJobs[type]?.key === key) return s.wetJobs[type].p;
       const d = root.__XenWaveDSPW01,
@@ -1755,7 +1755,7 @@
       panel.hidden = true;
       let points = [],
         index = 0;
-      const inspect = (i) => {
+      const inspect = (/** @type {number} */ i) => {
         index = clamp(i, 0, points.length - 1);
         const p = points[index];
         if (!p) return;
@@ -2021,7 +2021,7 @@
       } catch {}
     }
     /** Spawns a Blob Worker preloaded with canonical __XenFFT + SpectralPaintCore via __XenWorker.spawn */
-    spawnCoreWorker(body) {
+    spawnCoreWorker(/** @type {string} */ body) {
       const fftSrc =
         typeof root.__XenFFT?.workerSource === "function"
           ? root.__XenFFT.workerSource() + "\n"
@@ -2073,18 +2073,18 @@
     }
     gridCacheKey(
       /** @type {Xen.WaveDocument} */ doc,
-      a,
-      b,
+      /** @type {number} */ a,
+      /** @type {number} */ b,
       grid,
-      strength,
+      /** @type {number} */ strength,
       mapMode,
-      spread,
-      addVoice,
-      rootSource,
+      /** @type {number} */ spread,
+      /** @type {boolean} */ addVoice,
+      /** @type {string} */ rootSource,
       contour,
       material,
-      xenTimbre,
-      formantLock
+      /** @type {number} */ xenTimbre,
+      /** @type {boolean | undefined} */ formantLock
     ) {
       return [
         doc.id,
@@ -2110,10 +2110,10 @@
         this.engine
       ].join("|");
     }
-    async computeLiveGrid(/** @type {HTMLElement} */ out, strength, opts, /** @type {AbortController} */ abort, forPreview) {
+    async computeLiveGrid(/** @type {HTMLElement} */ out, /** @type {number} */ strength, opts, /** @type {AbortController} */ abort, /** @type {boolean} */ forPreview) {
       const ed = this.ed,
         doc = ed.doc,
-        show = (t) => {
+        show = (/** @type {string} */ t) => {
           if (out) {
             out.classList.remove("xwe-hidden");
             out.textContent = t;
@@ -2311,7 +2311,7 @@
     }
     async previewLiveGrid(/** @type {HTMLElement} */ out, strength = 1, opts = {}) {
       const ed = this.ed,
-        show = (t) => {
+        show = (/** @type {string} */ t) => {
           if (out) {
             out.classList.remove("xwe-hidden");
             out.textContent = t;
@@ -2390,7 +2390,7 @@
     }
     async applyLiveGrid(/** @type {HTMLElement} */ out, strength = 1, opts = {}) {
       const ed = this.ed,
-        show = (t) => {
+        show = (/** @type {string} */ t) => {
           if (out) {
             out.classList.remove("xwe-hidden");
             out.textContent = t;

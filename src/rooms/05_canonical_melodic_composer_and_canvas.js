@@ -212,7 +212,7 @@ function yQe(/** @type {Xen.Props<'loopComposer' | 'onMutateLoopComposer'>} */ {
       [Dn, A]
     ),
     po = P.useCallback(
-      (/** @type {Xen.DragInput} */ je, Jt) => {
+      (/** @type {Xen.DragInput} */ je, /** @type {string} */ Jt) => {
         if (Tp(Jt)) return !1;
         if (Dn && A.some((An) => An.id === Dn)) return !0;
         const Bt = Array.from(je.dataTransfer?.types ?? []);
@@ -225,7 +225,7 @@ function yQe(/** @type {Xen.Props<'loopComposer' | 'onMutateLoopComposer'>} */ {
       [Dn, A]
     ),
     nr = P.useCallback(
-      (/** @type {Xen.DragInput} */ je, Jt) => {
+      (/** @type {Xen.DragInput} */ je, /** @type {string} */ Jt) => {
         if (Tp(Jt)) return !1;
         const Bt = ka(je);
         return Bt
@@ -272,10 +272,10 @@ function yQe(/** @type {Xen.Props<'loopComposer' | 'onMutateLoopComposer'>} */ {
   };
   P.useEffect(() => {
     if (!__mlOpenSoundMenu) return;
-    const dismiss = (event) => {
+    const dismiss = (/** @type {PointerEvent} */ event) => {
         if (!__mlActiveSoundCardRef.current?.contains(event.target)) __mlSetOpenSoundMenu(null);
       },
-      key = (event) => {
+      key = (/** @type {KeyboardEvent} */ event) => {
         if (event.key === "Escape") __mlSetOpenSoundMenu(null);
       },
       relayout = () => {

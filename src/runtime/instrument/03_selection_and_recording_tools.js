@@ -29,7 +29,7 @@ const {
 } = __XenTs_localFieldCurves;
 const Zr = ai,
   $p = Yf;
-function A1(/** @type {CanvasRenderingContext2D} */ e, t, n) {
+function A1(/** @type {CanvasRenderingContext2D} */ e, /** @type {number[]} */ t, /** @type {number[]} */ n) {
   if (!(!t.length || !n.length)) {
     (e.beginPath(), e.moveTo(t[0] ?? 0, n[0] ?? 0));
     for (let r = 1; r < Math.min(t.length, n.length); r += 1) e.lineTo(t[r] ?? 0, n[r] ?? 0);
@@ -77,8 +77,8 @@ function pee(e) {
       o.stroke());
   }
   const g = gc(n, n.deformation.resolution),
-    y = (k) => l + k * d,
-    x = (k) => c + FP(k, p),
+    /** @param {number | import('../../ts/core/units').NormalizedUnit} k */ y = k => l + k * d,
+    x = (/** @type {number | import('../../ts/core/units').BipolarUnit} */ k) => c + FP(k, p),
     A = g.base.map((k, I) => y(I / Math.max(1, g.base.length - 1))),
     M = g.base.map((k) => x(k)),
     v = g.polylineX.map((k) => y(k)),
@@ -141,7 +141,7 @@ function pee(e) {
     A1(o, v, w),
     o.stroke(),
     o.restore());
-  const R = (k, I, E) => {
+  const R = (/** @type {number} */ k, I, /** @type {string} */ E) => {
     const F = y(k),
       L = x(I),
       B = 9;
@@ -166,7 +166,7 @@ function pee(e) {
 const hee = "xensonar-melodic-samples",
   by = "samples",
   fee = 3;
-let Mf = null;
+let /** @type {Promise<IDBDatabase> | null} */ Mf = null;
 const BP = new Map();
 function gee() {
   if (typeof window > "u" || !("indexedDB" in window))
@@ -213,7 +213,7 @@ function gee() {
     });
   return Mf;
 }
-function AS(e) {
+function AS(/** @type {IDBTransactionMode} */ e) {
   return gee().then((t) => t.transaction(by, e).objectStore(by));
 }
 // TS-MOD-22: Pure Melodic Sample pitch estimation, metadata projection, bytes, freshness & ref helpers
@@ -317,7 +317,7 @@ function __xenM6Invalidate(notify = false) {
     } catch {}
   }
 }
-let __xenM6Channel = null,
+let /** @type {BroadcastChannel | null} */ __xenM6Channel = null,
   __xenM6ListenersReady = false;
 function __xenM6EnsureListeners() {
   if (__xenM6ListenersReady) return;
@@ -357,7 +357,7 @@ function __xenM6OpenSidecar() {
   });
   return __xenM6Meta.sidecarOpen;
 }
-function __xenM6SidecarTransaction(db, stores, apply) {
+function __xenM6SidecarTransaction(db, /** @type {string[]} */ stores, apply) {
   return /** @type {Promise<void>} */ (new Promise((resolve, reject) => {
     let tx;
     try {
@@ -372,7 +372,7 @@ function __xenM6SidecarTransaction(db, stores, apply) {
     tx.onabort = () => reject(tx.error ?? new Error("metadata-sidecar transaction aborted"));
   }));
 }
-async function __xenM6PersistMetadata(rows, epoch) {
+async function __xenM6PersistMetadata(rows, /** @type {number} */ epoch) {
   if (epoch !== __xenM6Meta.epoch || (typeof document !== "undefined" && document.hidden)) return;
   try {
     const db = await __xenM6OpenSidecar();
@@ -406,7 +406,7 @@ async function __xenM6PersistMetadata(rows, epoch) {
     // Sidecar is an optional optimization. Original samples are never changed.
   }
 }
-function __xenM6QueueMetadata(rows, epoch) {
+function __xenM6QueueMetadata(rows, /** @type {number} */ epoch) {
   if (__xenM6Meta.saveTimer) clearTimeout(__xenM6Meta.saveTimer);
   __xenM6Meta.saveTimer = setTimeout(() => {
     __xenM6Meta.saveTimer = 0;
@@ -461,7 +461,7 @@ async function gs() {
   }
 }
 /* xen-lazy:canonical */
-async function xS(e, /** @type {Blob} */ t) {
+async function xS(/** @type {string} */ e, /** @type {Blob} */ t) {
   return Ij(t, { name: e });
 }
 async function xee(/** @type {Blob} */ e, t) {
@@ -489,14 +489,14 @@ async function xee(/** @type {Blob} */ e, t) {
   };
   return (await EF(n), pw({ reason: "save", sampleId: n.id, name: n.name }), fw(n));
 } /* STORAGE04: use the existing strict, transaction-complete, donor-safe owner. */
-async function DP(e) {
+async function DP(/** @type {string | undefined | null} */ e) {
   return __xenP24SampleDeleteStrict(e);
 }
-async function gw(e) {
+async function gw(/** @type {string | null} */ e) {
   try {
     const t = await AS("readonly");
     return await new Promise((n, r) => {
-      const a = t.get(e);
+      const a = t.get(/** @type {string} */ (e));
       ((a.onsuccess = () => {
         const o = a.result;
         n(o?.blob ?? null);
@@ -507,7 +507,7 @@ async function gw(e) {
     return null;
   }
 }
-async function mg(e, t) {
+async function mg(/** @type {string} */ e, t) {
   __xenM6Invalidate();
   const store = await AS("readwrite");
   /** @type {any} */
@@ -589,7 +589,7 @@ async function mg(e, t) {
 async function __xenP23SampleListStrict() {
   return __xenM6CanonicalList();
 }
-async function __xenP23SampleBlobStrict(id) {
+async function __xenP23SampleBlobStrict(/** @type {string} */ id) {
   const store = await AS("readonly");
   return new Promise((resolve, reject) => {
     const request = store.get(id);
@@ -599,7 +599,7 @@ async function __xenP23SampleBlobStrict(id) {
   });
 }
 /* P2.4: package-only delete port. Await transaction completion; never swallow errors. */
-async function __xenP24SampleDeleteStrict(id) {
+/** @param {string | undefined | null} id */ async function __xenP24SampleDeleteStrict(id) {
   if (typeof id !== "string" || !id) throw new TypeError("Missing Sample ID for strict deletion");
   const db = await gee();
   const row = await new Promise((resolve, reject) => {
@@ -630,11 +630,11 @@ async function __xenP24SampleDeleteStrict(id) {
   return true;
 }
 /* P9/M5: read exactly one canonical record (PCM + metadata) by key. */
-async function __xenSampleReadRecord(id) {
+async function __xenSampleReadRecord(/** @type {string | undefined} */ id) {
   try {
     const store = await AS("readonly");
     return await new Promise((resolve, reject) => {
-      const request = store.get(id);
+      const request = store.get(/** @type {string} */ (id));
       request.onsuccess = () => resolve(request.result ?? null);
       request.onerror = () => reject(request.error ?? new Error("Failed to read melodic sample"));
     });
@@ -642,7 +642,7 @@ async function __xenSampleReadRecord(id) {
     return null;
   }
 }
-async function pg(id, /** @type {BaseAudioContext} */ ctx) {
+async function pg(/** @type {string} */ id, /** @type {BaseAudioContext} */ ctx) {
   // The generation-aware outer cache is the single decoded-PCM owner.
   // Never consult or publish the legacy unbounded BP map.
   const record = await __xenSampleReadRecord(id);
@@ -688,7 +688,7 @@ typeof window < "u" &&
     const t = e.detail;
     kee(t?.sampleId);
   });
-function bw(e, t) {
+function bw(/** @type {string} */ e, t) {
   return __xenDecodedSampleCache.decode(e, t);
 }
 function Pee(e) {

@@ -5,13 +5,13 @@
    never a grain clock or a repetition of the source melody. */
 function createFractaliaLegacyCore(){
  const ENGINE='fractalia-contour-resonance-f2',SIZE=1024,STATES=7,POINTS=128,LEVELS=[1,2,4,8,16,32,64,128,256],TAU=Math.PI*2;
- const clamp=(v,a=0,b=1)=>Math.max(a,Math.min(b,Number.isFinite(v)?v:a)),wrap=v=>v-Math.floor(v);
- const read=(/** @type {Float64Array} */ a,x,cyclic=true)=>{const p=(cyclic?wrap(x):clamp(x))*(cyclic?a.length:a.length-1),i=Math.floor(p),f=p-i;return a[i]+(a[cyclic?(i+1)%a.length:Math.min(i+1,a.length-1)]-a[i])*f};
+ const clamp=(/** @type {number} */ v,a=0,b=1)=>Math.max(a,Math.min(b,Number.isFinite(v)?v:a)),wrap=(/** @type {number} */ v)=>v-Math.floor(v);
+ const read=(/** @type {Float64Array} */ a,/** @type {number} */ x,cyclic=true)=>{const p=(cyclic?wrap(x):clamp(x))*(cyclic?a.length:a.length-1),i=Math.floor(p),f=p-i;return a[i]+(a[cyclic?(i+1)%a.length:Math.min(i+1,a.length-1)]-a[i])*f};
  function fft(/** @type {Float64Array} */ re,/** @type {Float64Array} */ im,inverse=false){return globalThis.__XenFFT.fft(re,im,inverse);}
  const freeze=v=>{if(v&&typeof v==='object'&&!Object.isFrozen(v)){for(const x of Object.values(v))freeze(x);Object.freeze(v)}return v};
  function material(input){
   if(!input||input.schema!=='xensonar.fractalia-material'||input.version!==2)throw Error('Unsupported Fractalia material');
-  const curve=key=>{const a=input[key];if(!Array.isArray(a)||a.length!==POINTS||!a.every(Number.isFinite))throw Error('Invalid Fractalia '+key);return a.map(v=>clamp(v,-4,4))};
+  const curve=(/** @type {string} */ key)=>{const a=input[key];if(!Array.isArray(a)||a.length!==POINTS||!a.every(Number.isFinite))throw Error('Invalid Fractalia '+key);return a.map(v=>clamp(v,-4,4))};
   const out={schema:input.schema,version:2,contour:curve('contour'),energy:curve('energy'),profile:curve('profile'),detail:curve('detail'),density:clamp(input.density),roughness:clamp(input.roughness),asymmetry:clamp(input.asymmetry,-1,1),silent:input.silent===true};
   if(input.legacyWaves){if(!Array.isArray(input.legacyWaves)||input.legacyWaves.length>17)throw Error('Invalid legacy instrument');out.legacyWaves=input.legacyWaves.map(a=>{if(!Array.isArray(a)||a.length!==SIZE||!a.every(Number.isFinite))throw Error('Invalid legacy waveform');return a.map(v=>clamp(v,-4,4))})}
   return freeze(out);
@@ -19,7 +19,7 @@ function createFractaliaLegacyCore(){
  function settings(input={}){
   if(input.schema&&input.schema!=='xensonar.fractalia')throw Error('Invalid Fractalia recipe');
   if(input.version!=null&&![1,2].includes(input.version))throw Error('Unsupported Fractalia recipe version');
-  const p=input.params||input,n=(key,fallback,min=0,max=1)=>Number.isFinite(p[key])?clamp(p[key],min,max):fallback;
+  const p=input.params||input,n=(/** @type {string} */ key,/** @type {number} */ fallback,min=0,max=1)=>Number.isFinite(p[key])?clamp(p[key],min,max):fallback;
   return freeze({schema:'xensonar.fractalia',version:2,engine:ENGINE,name:String(input.name||'Contour Instrument').slice(0,120),params:{
    body:['prism','reed','hollow'].includes(p.body)?p.body:p.method==='surface'?'hollow':p.method==='classic'?'reed':'prism',
    depth:Math.round(n('depth',2,0,4)),fold:n('fold',.8,0,1.5),motion:n('motion',.45),brightness:n('brightness',.6)},material:input.material?material(input.material):null});
@@ -60,7 +60,7 @@ function createFractaliaLegacyCore(){
   for(let si=0;si<STATES;si++){check();const u=si/(STATES-1),shift=(u-.5)*.36*p.motion,wave=new Float64Array(SIZE);
    for(let i=0;i<SIZE;i++){
     const phase=i/SIZE,a=TAU*phase,contour=read(m.contour,phase+shift),edge=read(m.detail,phase*2-shift),ink=read(m.energy,phase+shift);
-    let x;
+    let /** @type {number} */ x;
     if(m.legacyWaves)x=read(m.legacyWaves[Math.min(m.legacyWaves.length-1,Math.round(u*(m.legacyWaves.length-1)))],phase);
     else {
      // Curvature warps phase within each cycle. Fold recursion operates on this
@@ -93,7 +93,7 @@ function createFractaliaLegacyCore(){
  }
  function inkMean(m){return m.energy.reduce((a,b)=>a+b,0)/POINTS}
  const sine=Float32Array.from({length:2048},(_,i)=>Math.sin(TAU*i/2048));
- function oscillator(/** @type {Float32Array} */ table,phase){const pos=phase*table.length,i=Math.floor(pos),f=pos-i;return table[i]+(table[(i+1)%table.length]-table[i])*f}
+ function oscillator(/** @type {Float32Array} */ table,/** @type {number} */ phase){const pos=phase*table.length,i=Math.floor(pos),f=pos-i;return table[i]+(table[(i+1)%table.length]-table[i])*f}
  async function renderPCM({tracks=[],durationSec,instrument={},atlas=/** @type {any} */ (null),grid,sampleRate=48000,onProgress,check=()=>{}}){
   if(!Number.isFinite(durationSec)||durationSec<=0||durationSec>600||!Number.isFinite(sampleRate)||sampleRate<8000||sampleRate>192000)throw Error('Invalid Fractalia render bounds');
   const frames=Math.ceil(durationSec*sampleRate);if(frames>24000000)throw Error('Fractalia figure is too long for this sample rate');
@@ -101,7 +101,7 @@ function createFractaliaLegacyCore(){
   const block=64,lastYield={time:Date.now()},edge=Math.min(32,frames/2);
   for(let ti=0;ti<tracks.length;ti++){
    const track=tracks[ti],phases=new Float64Array(atlas.modes.length);let phase=0,active=false,age=0,lastHz=220;
-   const gainAt=typeof track.gainAt==='function'?t=>clamp(track.gainAt(t)):t=>clamp(track.at(t)?.gain);
+   const gainAt=typeof track.gainAt==='function'?(/** @type {number} */ t)=>clamp(track.gainAt(t)):t=>clamp(track.at(t)?.gain);
    for(let start=0;start<frames;start+=block){const count=Math.min(block,frames-start),a=track.at((start+.5)/sampleRate),b=track.at((start+count-.5)/sampleRate);
     let hz0=Number.isFinite(a?.hz)&&a.hz>0?a.hz:lastHz,hz1=b?.gain>0&&b.hz>0?b.hz:hz0;
     for(let j=0;j<count;j++){

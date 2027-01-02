@@ -8,7 +8,7 @@
 
 /* F3.56.42 independent ORIGINAL renderers — unchanged F3.56.40 code. */
 function __f35636ArticulationFactoryOriginal() {
-  const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+  const clamp = (/** @type {number} */ v, /** @type {number} */ a, /** @type {number} */ b) => Math.max(a, Math.min(b, v));
   const median = a => { const s=a.slice().sort((x,y)=>x-y); return s[Math.floor(s.length/2)]??0; };
   function apply(carrier, model, sr, duration, cfg, material) {
     const amount=clamp(cfg.params.articulationAmount??1,0,1), sourceRate=model.sampleRate;
@@ -44,9 +44,9 @@ function __f35636ArticulationFactoryOriginal() {
       const releaseStart=Math.max(sustainEnd,release?.center??run.sourceEnd-span*.09);
       const old=run.gestalt.sourceCurve, curve=new Float64Array(old.length);
       const bridge=Math.min(.035/Math.max(.001,seconds),.12), bodyEnd=1-releaseFraction;
-      const lerp=(a,b,t)=>a+(b-a)*clamp(t,0,1);
+      const lerp=(/** @type {number} */ a,/** @type {number} */ b,/** @type {number} */ t)=>a+(b-a)*clamp(t,0,1);
       for(let i=0;i<curve.length;i++) {
-        const t=i/Math.max(1,curve.length-1); let at;
+        const t=i/Math.max(1,curve.length-1); let /** @type {number} */ at;
         if(t<onsetFraction) at=lerp(from,attackEnd,t/onsetFraction);
         else if(t<onsetFraction+bridge) at=lerp(attackEnd,sustainStart,(t-onsetFraction)/bridge);
         else if(t<bodyEnd-bridge) at=lerp(sustainStart,sustainEnd,(t-onsetFraction-bridge)/Math.max(.001,bodyEnd-onsetFraction-2*bridge));

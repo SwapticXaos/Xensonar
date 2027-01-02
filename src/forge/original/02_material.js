@@ -1,8 +1,8 @@
 
 
 function __f347OriginalMaterialFactory(){
- const version='donor-material-f3.56', clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
- const phase=p=>p-2*Math.PI*Math.round(p/(2*Math.PI));
+ const version='donor-material-f3.56', clamp=(/** @type {number} */ v,/** @type {number} */ a,/** @type {number} */ b)=>Math.max(a,Math.min(b,v));
+ const phase=(/** @type {number} */ p)=>p-2*Math.PI*Math.round(p/(2*Math.PI));
  const check=o=>{if(o.isCancelled?.())throw new DOMException("Sound Material rendering cancelled.",'AbortError');};
  const tick=()=>new Promise(r=>setTimeout(r,0));
  function complexFFT(/** @type {Float64Array} */ real, /** @type {Float64Array} */ imag, inverse = false) { return globalThis.__XenFFT.fft(real, imag, inverse); }
@@ -25,7 +25,7 @@ function __f347OriginalMaterialFactory(){
   if(!windows.length)throw Error("The markings leave no continuous donor region.");
   return {...model,sourceIndex:{windows,fallback:false,selection:'whole-recorded-material'},materialPrepared:true};
  }
- function control(carrier,voice,sample,length){
+ function control(carrier,/** @type {number} */ voice,/** @type {number} */ sample,/** @type {number} */ length){
   const b=carrier.bands[voice],d=b.gainCurve.length-1,x=clamp(sample/Math.max(1,length-1)*d,0,d),cell=Math.round(x);
   if(!(b.gainCurve[cell]>0))return null;
   const a=Math.floor(x),z=Math.min(d,a+1),f=x-a,connected=b.gainCurve[a]>0&&b.gainCurve[z]>0;
@@ -55,17 +55,17 @@ function __f347OriginalMaterialFactory(){
   return {version,sampleRate:sr,durationSec:duration,runs,workbench:cfg,sourceFallback:false,maximumLevelCorrection:1,
    structuralPlan:{version:'f353-continuity-adapted-f356',mode:cfg.params.planning,sourceJumps:0,states:runs.length,warnings:[],roles:['whole-source-span-per-carrier-event']}};
  }
- function sample(model,run,position){
+ function sample(model,run,/** @type {number} */ position){
   const lo=run.sourceStart,hi=run.sourceEnd;
   if(position<lo||position>hi)return 0;
   const a=Math.floor(position),b=Math.min(hi,a+1),f=position-a;
   return model.samples[a]*(1-f)+model.samples[b]*f;
  }
- function sourceAt(run,age){
+ function sourceAt(run,/** @type {number} */ age){
   const span=run.sourceEnd-run.sourceStart+1,offset=run.sourceOffset+age*run.sourceSpeed;
   return run.sourceStart+(run.timeMode==='loop'?offset:clamp(offset,0,span-1));
  }
- function read(model,run,position){
+ function read(model,run,/** @type {number} */ position){
   if(run.timeMode!=='loop')return sample(model,run,position);
   const span=run.sourceEnd-run.sourceStart+1,local=position-run.sourceStart;
   const fade=Math.min(span/8,model.sampleRate*.025),period=span-fade;
@@ -78,7 +78,7 @@ function __f347OriginalMaterialFactory(){
   const w=.5-.5*Math.cos(Math.PI*at/fade);
   return sample(model,run,run.sourceStart+period+at)*(1-w)+sample(model,run,run.sourceStart+at)*w;
  }
- function resample(model,run,position,step){
+ function resample(model,run,position,/** @type {number} */ step){
   if(step<=1.02)return read(model,run,position);
   const cutoff=1/step,radius=Math.min(64,Math.ceil(8*step)),center=Math.floor(position);let value=0,weight=0;
   for(let i=center-radius+1;i<=center+radius;i++){const x=(position-i)*cutoff;if(Math.abs(x)>=8)continue;

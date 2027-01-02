@@ -196,7 +196,7 @@ globalThis.__XenMaterialBarsInput=__XenMaterialBarsInput;
  */
 function __ForgeMaterialQuickFields({meta,onPatch,disabled=false}){
  const h=P.createElement,cls='xen-forge-quick-input rounded border border-neutral-700 bg-neutral-950 px-2 py-1 text-neutral-100';
- const field=(label,input)=>h('label',{className:'xen-forge-quick-field',key:label},
+ const field=(/** @type {string} */ label,input)=>h('label',{className:'xen-forge-quick-field',key:label},
    h('span',{className:'xen-forge-quick-caption',title:label},label),input);
  return h('div',{'data-forge-inline-metadata':true,className:'xen-forge-inline-metadata'},
    field('Number of Bars',h(__XenMaterialBarsInput,{value:meta.bars,disabled,onCommit:bars=>onPatch({bars}),className:cls,'aria-label':'Number of Bars'})),

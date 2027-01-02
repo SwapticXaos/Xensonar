@@ -25,7 +25,7 @@ function __f351ReadWorkspace() {
     return {};
   }
 }
-function __f351SaveDraft(which, value) {
+function __f351SaveDraft(/** @type {string} */ which, value) {
   if (__f351PreviewActive || typeof window === "undefined" || !["drum", "bass"].includes(which))
     return;
   if (which === "drum") {
@@ -88,7 +88,7 @@ const __f351BassUiEvent = "xensonar:bass-draft-ui";
 let __f351BassAudioTimer = 0,
   __f351BassAudioAt = -1e9,
   __f351BassSaveTimer = 0;
-function __f351BassPublish(gesture) {
+function __f351BassPublish(/** @type {boolean} */ gesture) {
   if (!gesture || typeof window === "undefined") {
     clearTimeout(__f351BassAudioTimer);
     clearTimeout(__f351BassSaveTimer);
@@ -171,7 +171,7 @@ function __f351ClearBassDraft() {
   kce();
 }
 const __f350RhythmStorageKey = "xensonar:main:drum-bass-memory:v1";
-function __f350IsRhythmKey(key) {
+function __f350IsRhythmKey(/** @type {string} */ key) {
   return __XenTs_workspaceAndTransport.isRhythmStorageKey(key);
 }
 function __f350RhythmSnapshot(params) {
@@ -179,7 +179,7 @@ function __f350RhythmSnapshot(params) {
 }
 function __f350RestoreRhythm(defaults) {
   if (typeof window === "undefined") return defaults;
-  let raw = null;
+  let /** @type {string | null} */ raw = null;
   try {
     raw = window.localStorage.getItem(__f350RhythmStorageKey);
   } catch {
@@ -443,7 +443,7 @@ function tke(sequence, createdAt = Date.now()) {
 function nke(intent) {
   return __XenTs_workspaceAndTransport.isCutUploadScrollIntent(intent);
 }
-function dy(intent) {
+function dy(/** @type {import('../ts/forge/labState').EntryScrollIntent | null} */ intent) {
   return __XenTs_workspaceAndTransport.isCutUploadScrollIntent(intent);
 }
 function rke({
@@ -576,10 +576,10 @@ function ake() {
     setTransientRuntimeMonitor: V
   };
 }
-function rS(system, requestedMode) {
+function rS(/** @type {string} */ system, /** @type {string} */ requestedMode) {
   return __XenTs_workspaceAndTransport.resolveSupportedMode(Ka(system), requestedMode);
 }
-function ike(particleSystem, requestedMode) {
+function ike(/** @type {string} */ particleSystem, /** @type {string} */ requestedMode) {
   const nodes = lw(particleSystem),
     resolvedMode = rS(particleSystem, requestedMode),
     nextEnabled = MF(particleSystem, resolvedMode),
@@ -597,7 +597,7 @@ function ike(particleSystem, requestedMode) {
     }
   };
 }
-function ske(particleSystem, requestedMode) {
+function ske(/** @type {string} */ particleSystem, requestedMode) {
   const resolvedMode = rS(particleSystem, requestedMode),
     nextEnabled = Au(resolvedMode, particleSystem);
   return {
@@ -606,7 +606,7 @@ function ske(particleSystem, requestedMode) {
     nexusPatch: { churchMode: resolvedMode, agentEnabled: nextEnabled }
   };
 }
-function lke(gridTuning, requestedMode) {
+function lke(/** @type {string} */ gridTuning, /** @type {string} */ requestedMode) {
   const resolvedMode = rS(gridTuning, requestedMode),
     enabledFlags = Au(resolvedMode, gridTuning),
     stepCount = Zd(gridTuning),
@@ -622,7 +622,7 @@ function gke() {
   return { activeOvertoneMixer, setActiveOvertoneMixer };
 }
 function xke() {
-  const e = P.useRef(null);
+  const e = P.useRef(/** @type {number | null} */ (null));
   e.current === null && (e.current = Qa(ir / 2));
   const t = P.useRef(e.current),
     n = P.useRef(0),
@@ -815,7 +815,7 @@ function Gke({ transientRuntimeRef: e, setTransientRuntimeMonitor: t, intervalMs
     // The only UI consumer is inside the collapsible Effects rack.  Never
     // refresh React snapshots or keep a polling timer while the rack is closed.
     const button = document.querySelector(".xen-effects-rack-toggle");
-    let timer = null;
+    let /** @type {number | null} */ timer = null;
     const active = () =>
       !!button &&
       button.isConnected &&
@@ -920,7 +920,7 @@ function Uke({ resonanceInputActive: t }) {
 }
 function Kke() {
   P.useEffect(() => {
-    const e = (t) => {
+    const e = (/** @type {WheelEvent} */ t) => {
       if (t.ctrlKey || t.metaKey) {
         t.preventDefault();
         return;
@@ -1010,11 +1010,11 @@ const __xenKeyHeal = (() => {
     log = [];
   let note = null,
     noteTimer = 0;
-  const held = (n) => {
+  const held = (/** @type {string} */ n) => {
     for (const v of down.values()) if (v === n) return true;
     return false;
   };
-  const say = (text, sticky) => {
+  const say = (/** @type {string} */ text, /** @type {boolean} */ sticky) => {
     try {
       if (!note?.isConnected) {
         note = document.createElement("div");
@@ -1037,7 +1037,7 @@ const __xenKeyHeal = (() => {
         }, 9000);
     } catch {}
   };
-  const entry = (mod, how, code) => {
+  const entry = (/** @type {string} */ mod, /** @type {string} */ how, /** @type {string} */ code) => {
     log.push({ mod, how, key: code, at: Math.round(performance.now()) });
     if (log.length > 20) log.shift();
   };
@@ -1066,7 +1066,7 @@ const __xenKeyHeal = (() => {
       return;
     }
     if (ev.type !== "keydown" || ev.repeat) return;
-    let shown = null;
+    let /** @type {string | null} */ shown = null;
     for (const n of NAMES) {
       if (ev.getModifierState(n) && !held(n)) {
         const c = cand.get(n) || { hits: 0 };
@@ -1145,7 +1145,7 @@ function Zke(e) {
   const octave = P.useRef(!1),
     sustain = P.useRef(!1),
     enter = P.useRef(!1);
-  const setSustain = P.useCallback((held) => {
+  const setSustain = P.useCallback((/** @type {boolean} */ held) => {
     const was = sustain.current;
     sustain.current = held;
     /* PSY-SUS-01 / MOD-SYNTH-01 */ if (typeof __XenSynthRegistry !== "undefined")
@@ -1154,7 +1154,7 @@ function Zke(e) {
     n((v) => (v.sustain === held ? v : { ...v, sustain: held }));
     return was;
   }, []);
-  const updateExpressionHold = P.useCallback((which, held) => {
+  const updateExpressionHold = P.useCallback((/** @type {string} */ which, /** @type {boolean} */ held) => {
     const ref = which === "swell" ? swellHeld : dampHeld;
     const changed = ref.current !== held;
     ref.current = held;
@@ -1171,11 +1171,11 @@ function Zke(e) {
     );
   }, []);
   const setSwell = P.useCallback(
-    (held) => updateExpressionHold("swell", held),
+    (/** @type {boolean} */ held) => updateExpressionHold("swell", held),
     [updateExpressionHold]
   );
   const setDamp = P.useCallback(
-    (held) => updateExpressionHold("damp", held),
+    (/** @type {boolean} */ held) => updateExpressionHold("damp", held),
     [updateExpressionHold]
   );
   const setOctaveRaw = P.useCallback((held) => {
@@ -1232,7 +1232,7 @@ function Zke(e) {
     }
     let frame = 0,
       last = 0;
-    const tick = (now) => {
+    /** @param {number} now */ const tick = now => {
       const dt = last ? Math.min(48, Math.max(0, now - last)) : 16.667;
       last = now;
       const direction = comboConsumed.current
@@ -1599,7 +1599,7 @@ function pPe(/** @type {{ params: Xen.LiveParams; [own: string]: any }} */ {
   }
   return true;
 }
-function hPe(system, currentMode, delta) {
+function hPe(/** @type {string} */ system, /** @type {string} */ currentMode, /** @type {number} */ delta) {
   return __XenTs_workspaceAndTransport.cycleModeValue(Ka(system), currentMode, delta);
 }
 function fPe(/** @type {{ params: Xen.LiveParams; [own: string]: any }} */ {
@@ -2187,7 +2187,7 @@ function MPe(/** @type {Xen.Props<'nexusRefs'>} */ e) {
           }
         }
       },
-      o = (i) => {
+      o = (/** @type {KeyboardEvent} */ i) => {
         if (!releaseOwned(i) && Yw(i)) {
           const h = holdActions();
           const was = h.setSustainHoldActive(!1);

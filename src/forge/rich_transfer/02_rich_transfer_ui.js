@@ -2,7 +2,7 @@
    Fuses a living Audio Passage (Active Purple Mask or Donor Library entry) with the
    SpectralForge Carrier Skeleton, optionally locked/enriched via the Live Room Harmony Grid. */
 const __ForgeRichTransferRuntime=(()=>{
- let scriptURL=null,direct=null;
+ let /** @type {string | null} */ scriptURL=null,direct=null;
 
  function script(){
   if(!scriptURL){
@@ -21,9 +21,9 @@ const __ForgeRichTransferRuntime=(()=>{
   try{check()}catch(err){return Promise.reject(err)}
   if(typeof Worker==='undefined')return local().render(job,{check,onProgress,cooperative:true});
   return new Promise((resolve,reject)=>{
-   let worker=null,timer=null,done=false;
+   let /** @type {Worker | null} */ worker=null,/** @type {number | null} */ timer=null,done=false;
    const onAbort=()=>finish(abortErr());
-   const finish=(err,val)=>{
+   const finish=(/** @type {DOMException | Error | null} */ err,val)=>{
     if(done)return;done=true;
     if(timer!==null){clearInterval(timer);timer=null}
     if(signal&&typeof signal.removeEventListener==='function')signal.removeEventListener('abort',onAbort);
@@ -53,7 +53,7 @@ const __ForgeRichTransferRuntime=(()=>{
   });
  }
 
- function resampleLinear(src,fromRate,toRate){
+ function resampleLinear(src,fromRate,/** @type {number} */ toRate){
   if(Math.abs(fromRate-toRate)<1)return src.slice();
   const ratio=fromRate/toRate;
   const outLen=Math.max(16,Math.round(src.length/ratio));
@@ -70,7 +70,7 @@ const __ForgeRichTransferRuntime=(()=>{
 
  function gridSnapshotOf(/** @type {Xen.SpectralGrid} */ grid){
   const w=grid.width,h=grid.height,len=w*h;
-  let data;
+  let /** @type {Float32Array} */ data;
   if(grid.data instanceof Float32Array&&grid.data.length>=len){
    data=grid.data.slice(0,len);
   }else{
@@ -165,7 +165,7 @@ function __useForgeTransferPassage(enabled=true){
 
 function __ForgeTransferSourcePicker({input,mode}){
  const h=P.createElement;
- const [donors,setDonors]=P.useState([]);
+ const [donors,setDonors]=P.useState(/** @type {import('../../ts/runtime/recordStore').DonorPreset[]} */ ([]));
  P.useEffect(()=>{
   let live=true,revision=0;
   const refresh=async()=>{
@@ -321,7 +321,7 @@ function RichTransferForgeLab(){
   ctx.textAlign='left';
  },[recipe,renderVersion,activePassageInfo]);
 
- const commitParam=(k,v)=>__ForgePassageImplant.set({params:{[k]:v}});
+ const commitParam=(/** @type {string} */ k,/** @type {number | string} */ v)=>__ForgePassageImplant.set({params:{[k]:v}});
  const pct=v=>Math.round(v*100)+'%';
 
  /** @type {[key: string, label: string, min: number, max: number, step: number, format: (value: any) => string, hint: string][]} */

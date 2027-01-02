@@ -5,7 +5,7 @@
  * component as the full and compact Drum Machine. No second EQ control state. */
 const __LanePan=(()=>{
  let closeCurrent=null;
- function open(/** @type {Xen.MouseInput} */ event,lane){
+ function open(/** @type {Xen.MouseInput} */ event,/** @type {string} */ lane){
   event.preventDefault();event.stopPropagation();closeCurrent?.();
   if(!Object.hasOwn(__f52DrumLaneNames,lane))return;
   const panel=document.createElement('div');panel.setAttribute('role','dialog');
@@ -20,7 +20,7 @@ const __LanePan=(()=>{
   const title=document.createElement('strong');title.textContent=__f52DrumLaneNames[lane]+' · Mixer & EQ';
   const closeButton=document.createElement('button');closeButton.type='button';closeButton.textContent='×';
   closeButton.setAttribute('aria-label','Close lane mixer');header.append(title,closeButton);panel.append(header);
-  function slider(label,min,max,step,value,onValue){
+  function slider(/** @type {string} */ label,min,max,step,value,onValue){
    const row=document.createElement('label');Object.assign(row.style,{display:'grid',gridTemplateColumns:'56px 1fr 55px',alignItems:'center',gap:'8px',marginTop:'9px'});
    const name=document.createElement('span');name.textContent=label;
    const input=document.createElement('input');input.type='range';input.min=min;input.max=max;input.step=step;input.value=value;

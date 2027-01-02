@@ -7,7 +7,7 @@ const __XenEntrophonLibrary = createNodalInstrumentLibrary({
   key: 'xensonar.entrophon.instruments.v1', schema: 'xensonar.entrophon-library',
   event: 'xensonar:entrophon-library-changed', idPrefix: 'entrophon-', label: 'Entrophon'
 });
-function __xenEntrophonFactoryDefinition(preset){
+function __xenEntrophonFactoryDefinition(/** @type {string} */ preset){
   const match=typeof preset==='string'&&/^entrophon:factory:([a-z0-9-]+)@1$/.exec(preset);
   if(!match)return null;
   const profile=Yx.find(entry=>entry.id===match[1]);
@@ -15,7 +15,7 @@ function __xenEntrophonFactoryDefinition(preset){
   return normalizeEntrophonInstrument({schema:'xensonar.entrophon-instrument',schemaVersion:1,
     engineVersion:'c11-v1',name:profile.label,surface:'wave',config:{...profile.patch,enabled:true}});
 }
-function entrophonFindInstrument(preset, composer) {
+function entrophonFindInstrument(/** @type {string} */ preset, /** @type {(Xen.LoopComposer | null | undefined)=} */ composer) {
   if (typeof preset !== 'string' || !preset.startsWith('entrophon:')) return null;
   const match = /^entrophon:(.+)@([1-9][0-9]*)$/.exec(preset);
   if (!match) return null;

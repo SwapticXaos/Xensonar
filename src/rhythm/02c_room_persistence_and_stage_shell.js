@@ -37,7 +37,7 @@ function __xenReadRoomScrollMap() {
     return {};
   }
 }
-function __xenSaveRoomScroll(rm, y) {
+function __xenSaveRoomScroll(/** @type {string} */ rm, /** @type {number} */ y) {
   if (!rm || !__XEN_PERSISTABLE_ROOMS.has(rm)) return;
   try {
     const map = __xenReadRoomScrollMap();
@@ -56,7 +56,7 @@ function Yde() {
     leaveGuard = P.useRef(null),
     roomRef = P.useRef(e),
     restoringRef = P.useRef(!1),
-    t = P.useCallback((next) => {
+    t = P.useCallback((/** @type {string} */ next) => {
       if (typeof next !== "function" && leaveGuard.current && leaveGuard.current(next) === false)
         return false;
       bootHopRef.current = null;
@@ -369,7 +369,7 @@ function Sme({ contracts: e, topology: t, installation: n, viewport: r }) {
     }
   });
 }
-function vme(e) {
+function vme(/** @type {string} */ e) {
   return e === "root-follow"
     ? "Root-Follow-Loop"
     : e === "particle-classic"
@@ -701,7 +701,7 @@ function hpe(/** @type {BaseAudioContext} */ e, /** @type {Xen.LiveGraph} */ t, 
   };
   return ((t._topologicalResonator = d), d);
 }
-function gpe(e, /** @type {Xen.LiveGraph} */ t, n, /** @type {AudioBuffer | null} */ r) {
+function gpe(/** @type {AudioContext} */ e, /** @type {Xen.LiveGraph} */ t, n, /** @type {AudioBuffer | null} */ r) {
   return { semantic: lpe(e, t, n, r), topological: hpe(e, t, n) };
 }
 const ype = () => ({ tension: 0, rawTension: 0, voidPressure: 0, splash: 0 });
@@ -726,7 +726,7 @@ function Spe(/** @type {Xen.LiveGraph} */ e, t, n, r, a) {
     e._topologicalResonator?.masterGain.gain.setTargetAtTime(1e-4, a, 0.05));
 } // P3: retire only explicitly owned Myzel nodes after a finite OFF fade.
 // Never traverse nexusRefs as a whole: it also contains protected music lanes.
-function __xenRetireMyzelNodes(ctx, nodes, masters = [], seconds = 0.16) {
+function __xenRetireMyzelNodes(/** @type {AudioContext} */ ctx, nodes, masters = [], seconds = 0.16) {
   const owned = new Set();
   function collect(value) {
     if (!value || typeof value !== "object" || owned.has(value)) return;
@@ -844,7 +844,7 @@ function Ape(/** @type {Xen.Props<'nexusRefs' | 'nParamsUI'>} */ e) {
     d.droneMaxFreq
   ]);
 }
-const eS = (e) => {
+const eS = (/** @type {string} */ e) => {
     if (!e) return null;
     if (e.toLowerCase() === "root") return 1;
     const t = e.match(/(\d+)\/(\d+)/);
@@ -853,13 +853,13 @@ const eS = (e) => {
       r = Number(t[2]);
     return !Number.isFinite(n) || !Number.isFinite(r) || r === 0 ? null : n / r;
   },
-  xpe = (e) =>
+  xpe = (/** @type {import('../ts/live/liveState').OvertoneMix | undefined | null} */ e) =>
     Object.entries(e ?? {})
       .map(([t, n]) => ({ label: t, ratio: eS(t), amount: clampNum(n ?? 0, 0, 1) }))
       .filter((t) => t.ratio !== null && t.amount > 0.01)
       .sort((t, n) => n.amount - t.amount)
       .slice(0, 3),
-  Mpe = (e, t) => {
+  Mpe = (/** @type {string} */ e, t) => {
     const n = eS(e);
     if (!n || !t.length) return 0;
     let r = 0;
@@ -930,7 +930,7 @@ function Fpe(/** @type {Xen.Props<'nParamsUI'>} */ e) {
         const b = p.current(t, "space");
         Ppe(t, l.myzelLegacyAudioRef.current, b);
       }
-      const g = (A) => {
+      const g = (/** @type {boolean} */ A) => {
         Epe(t, l.myzelLegacyAudioRef.current, {
           enabled: A,
           audible: installationAudible,
@@ -1012,7 +1012,7 @@ const Lpe = ({
   Npe = (e) => {
     (Lpe(e), Bpe(e), Dpe(e));
   },
-  Ope = (e) => {
+  Ope = (/** @type {import('../ts/runtime/react').SetState<import('../ts/nodal/nodalDeviceMatrix').NodalDeviceMatrix>} */ e) => {
     const t = P.useCallback(
         (a, o) => {
           e((i) => tI(i, a, { enabled: o }));
@@ -1053,7 +1053,7 @@ const Q4 = {
     webLevel: 0.7
   };
 new Map(fc.map((e) => [e.label, e.ratio]));
-const Gpe = (e, t, n) =>
+const Gpe = (/** @type {number} */ e, t, n) =>
   myzelRandomEffectAssignments(
     fc.map((r, a) => ({
       x: t * 0.1 + Math.random() * t * 0.8,

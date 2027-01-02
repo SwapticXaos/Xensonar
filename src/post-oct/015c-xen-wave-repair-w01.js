@@ -9,14 +9,14 @@
 'use strict';
 function createWaveRepair(){
   const TAU=Math.PI*2;
-  const clamp=(v,a,b)=>v<a?a:v>b?b:v;
-  const db=v=>Math.pow(10,v/20);
-  const toDb=v=>20*Math.log10(Math.max(v,1e-12));
+  const clamp=(/** @type {number} */ v,/** @type {number} */ a,/** @type {number} */ b)=>v<a?a:v>b?b:v;
+  /** @param {number} v */ const db=(v)=>Math.pow(10,v/20);
+  const toDb=(/** @type {number} */ v)=>20*Math.log10(Math.max(v,1e-12));
   const isDesktopHiRes=()=>!!(globalThis.__xenDesktopHiRes||globalThis.__XenDesktop?.isDesktop);
   function fftApi(){const f=globalThis.__XenFFT;if(!f||typeof f.fft!=='function')throw new Error('FFT engine is not available.');return f}
   /* RBJ biquad, transposed direct form II. Returns [b0,b1,b2,a1,a2]. */
-  function biq(type,f,q,gainDb,sr){
-    const w=TAU*clamp(f,5,sr*0.49)/sr,c=Math.cos(w),s=Math.sin(w),alpha=s/(2*q),A=Math.pow(10,(gainDb||0)/40);let b0,b1,b2,a0,a1,a2;
+  function biq(/** @type {string} */ type,/** @type {number} */ f,/** @type {number} */ q,/** @type {number} */ gainDb,/** @type {number} */ sr){
+    const w=TAU*clamp(f,5,sr*0.49)/sr,c=Math.cos(w),s=Math.sin(w),alpha=s/(2*q),A=Math.pow(10,(gainDb||0)/40);let /** @type {number} */ b0,/** @type {number} */ b1,/** @type {number} */ b2,/** @type {number} */ a0,/** @type {number} */ a1,/** @type {number} */ a2;
     if(type==='lowpass'){b0=(1-c)/2;b1=1-c;b2=b0;a0=1+alpha;a1=-2*c;a2=1-alpha}
     else if(type==='highpass'){b0=(1+c)/2;b1=-(1+c);b2=b0;a0=1+alpha;a1=-2*c;a2=1-alpha}
     else if(type==='bandpass'){b0=alpha;b1=0;b2=-alpha;a0=1+alpha;a1=-2*c;a2=1-alpha}
@@ -26,11 +26,11 @@ function createWaveRepair(){
     else {b0=1+alpha*A;b1=-2*c;b2=1-alpha*A;a0=1+alpha/A;a1=-2*c;a2=1-alpha/A}
     return [b0/a0,b1/a0,b2/a0,a1/a0,a2/a0];
   }
-  function filt(co){return {co,s1:0,s2:0}}
-  function tick(f,x){const c=f.co,y=c[0]*x+f.s1;f.s1=c[1]*x-c[3]*y+f.s2;f.s2=c[2]*x-c[4]*y;return y}
+  function filt(/** @type {number[] | null} */ co){return {co,s1:0,s2:0}}
+  function tick(f,/** @type {number} */ x){const c=f.co,y=c[0]*x+f.s1;f.s1=c[1]*x-c[3]*y+f.s2;f.s2=c[2]*x-c[4]*y;return y}
   const BW=Math.SQRT1_2;
   /* ---- shared: linear prediction (autocorrelation method, Levinson–Durbin) ---- */
-  function lpc(/** @type {Float64Array} */ x,segments,order){
+  function lpc(/** @type {Float64Array} */ x,/** @type {number[][]} */ segments,/** @type {number} */ order){
     const r=new Float64Array(order+1);let total=0;
     for(const [from,to] of segments){const n=to-from;if(n<=order)continue;total+=n;
       const w=new Float64Array(n);for(let i=0;i<n;i++)w[i]=x[from+i]*(0.5-0.5*Math.cos(TAU*(i+0.5)/n));
@@ -42,21 +42,21 @@ function createWaveRepair(){
     return a;
   }
   /* Fill y[a..b) from both sides with the AR model: forward prediction from the left, backward from the right, crossfaded. */
-  function arFill(/** @type {Float64Array} */ y,a,b,/** @type {Float64Array} */ coef,limit){
+  function arFill(/** @type {Float64Array} */ y,/** @type {number} */ a,/** @type {number} */ b,/** @type {Float64Array} */ coef,/** @type {number} */ limit){
     const p=coef.length-1,len=b-a,L=y.length,fw=new Float64Array(len),bw=new Float64Array(len);
     const hasLeft=a>=p,hasRight=b+p<=L;
     if(hasLeft){for(let i=0;i<len;i++){let s=0;for(let j=1;j<=p;j++){const k=a+i-j;s-=coef[j]*(k>=a?fw[k-a]:y[k])}fw[i]=s}}
     if(hasRight){for(let i=len-1;i>=0;i--){let s=0;for(let j=1;j<=p;j++){const k=a+i+j;s-=coef[j]*(k<b?bw[k-a]:y[k])}bw[i]=s}}
     for(let i=0;i<len;i++){
-      const w=(i+1)/(len+1);let v;
+      const w=(i+1)/(len+1);let /** @type {number} */ v;
       if(hasLeft&&hasRight)v=fw[i]*(1-w)+bw[i]*w;else if(hasLeft)v=fw[i];else if(hasRight)v=bw[i];
       else {const l=a>0?y[a-1]:0,r=b<L?y[b]:0;v=l+(r-l)*w}
       if(!Number.isFinite(v))v=0;y[a+i]=clamp(v,-limit,limit);
     }
   }
-  function localPeak(/** @type {Float64Array} */ y,a,b,span){let m=0;for(let i=Math.max(0,a-span);i<Math.min(y.length,b+span);i++)if(i<a||i>=b)m=Math.max(m,Math.abs(y[i]));return m}
+  function localPeak(/** @type {Float64Array} */ y,/** @type {number} */ a,/** @type {number} */ b,/** @type {number} */ span){let m=0;for(let i=Math.max(0,a-span);i<Math.min(y.length,b+span);i++)if(i<a||i>=b)m=Math.max(m,Math.abs(y[i]));return m}
   /* ---- De-Click / De-Crackle ---- */
-  function detectClicks(/** @type {Float64Array} */ src,L,sr,sensitivity,maxLen){
+  function detectClicks(/** @type {Float64Array} */ src,/** @type {number} */ L,sr,/** @type {number} */ sensitivity,/** @type {number} */ maxLen){
     const P=isDesktopHiRes()?(sr>=88000?48:32):(sr>=88000?40:24),block=4096,K=11-7.5*clamp(sensitivity,0,1),marks=[];
     for(let bs=0;bs<L;bs+=block){const be=Math.min(L,bs+block);const a=lpc(src,[[Math.max(0,bs-512),Math.min(L,be+512)]],P);if(!a)continue;
       const from=Math.max(P,bs),n=be-from;if(n<=8)continue;const e=new Float64Array(n);
@@ -81,7 +81,7 @@ function createWaveRepair(){
   }
   /* ---- De-Clip ---- */
   /* the clip ceiling: flat runs (≥ 3 equal samples) high in the waveform; a click above it does not fool it. null = no flat runs */
-  function plateaus(ch,from,to,peak){const levels=[];let runs=0;
+  function plateaus(ch,/** @type {number} */ from,/** @type {number} */ to,/** @type {number} */ peak){const levels=[];let runs=0;
     for(let i=from+1;i<to;){const v=ch[i];if(Math.abs(v)>0.25*peak&&Math.abs(v-ch[i-1])<=1e-7+Math.abs(v)*2e-5){let j=i;while(j+1<to&&Math.abs(ch[j+1]-v)<=1e-7+Math.abs(v)*2e-5)j++;if(j-i+2>=3){levels.push(Math.abs(v));runs++}i=j+1}else i++}
     if(runs<2)return {level:null,runs};levels.sort((a,b)=>a-b);return {level:levels[Math.floor(levels.length*0.25)],runs}}
   function declip(data,node,ev,start,ctx){
@@ -95,7 +95,7 @@ function createWaveRepair(){
           /* Hermite arc from the slopes on both sides: the shape a clipped peak had */
           const y0=y[i-1],y1=y[j],m0=(i>=2?y[i-1]-y[i-2]:0)*(len+1),m1=(j+1<L?y[j+1]-y[j]:0)*(len+1),herm=new Float64Array(len);
           for(let k=0;k<len;k++){const t=(k+1)/(len+1),t2=t*t,t3=t2*t;herm[k]=(2*t3-3*t2+1)*y0+(t3-2*t2+t)*m0+(-2*t3+3*t2)*y1+(t3-t2)*m1}
-          let ar=null;if(coef){const w0=Math.max(0,i-64),loc=y.slice(w0,Math.min(L,j+64));arFill(loc,i-w0,j-w0,coef,thr*4);ar=loc.subarray(i-w0,j-w0)}
+          let /** @type {Float64Array | null} */ ar=null;if(coef){const w0=Math.max(0,i-64),loc=y.slice(w0,Math.min(L,j+64));arFill(loc,i-w0,j-w0,coef,thr*4);ar=loc.subarray(i-w0,j-w0)}
           for(let k=0;k<len;k++){let v=herm[k];if(ar&&ar[k]*sign>=thr)v=0.5*(v+ar[k]);v=sign*clamp(v*sign,thr,thr*4);y[i+k]=v}
           runs++}
         i=j}
@@ -104,9 +104,9 @@ function createWaveRepair(){
   }
   /* ---- Spectral noise reduction (decision-directed Wiener gain, learned or automatic noise profile) ---- */
   const STFT=sr=>isDesktopHiRes()?(sr>=88200?8192:4096):(sr>=88200?4096:2048);
-  function sqrtHann(N){const w=new Float64Array(N);for(let i=0;i<N;i++)w[i]=Math.sqrt(0.5-0.5*Math.cos(TAU*i/N));return w}
-  function frameMag(fft,get,p,N,/** @type {Float64Array} */ win,/** @type {Float64Array} */ re,/** @type {Float64Array} */ im){for(let i=0;i<N;i++){re[i]=get(p+i)*win[i];im[i]=0}fft.fft(re,im,false,true)}
-  function profileFor(get,from,to,N,mode){/* mode 'mean' (learned from noise) or 'auto' (quiet moments: 20th percentile, Rayleigh-corrected) */
+  function sqrtHann(/** @type {number} */ N){const w=new Float64Array(N);for(let i=0;i<N;i++)w[i]=Math.sqrt(0.5-0.5*Math.cos(TAU*i/N));return w}
+  function frameMag(fft,get,/** @type {number} */ p,/** @type {number} */ N,/** @type {Float64Array} */ win,/** @type {Float64Array} */ re,/** @type {Float64Array} */ im){for(let i=0;i<N;i++){re[i]=get(p+i)*win[i];im[i]=0}fft.fft(re,im,false,true)}
+  function profileFor(get,/** @type {number} */ from,/** @type {number} */ to,/** @type {number} */ N,/** @type {string} */ mode){/* mode 'mean' (learned from noise) or 'auto' (quiet moments: 20th percentile, Rayleigh-corrected) */
     const fft=fftApi(),hop=N/2,half=N/2,win=sqrtHann(N),re=new Float64Array(N),im=new Float64Array(N);
     const autoCap=isDesktopHiRes()?1800:600;
     const count=Math.max(1,Math.floor((to-from-N)/hop)+1),take=Math.min(count,mode==='auto'?autoCap:4000),step=count/take;
@@ -122,7 +122,7 @@ function createWaveRepair(){
     const sm=new Float64Array(half+1);for(let k=0;k<=half;k++){let s=0,n=0;for(let d=-2;d<=2;d++){const j=k+d;if(j>=0&&j<=half){s+=prof[j];n++}}sm[k]=s/n}
     return sm;
   }
-  function resizeProfile(mag,N){const half=N/2;if(mag.length===half+1)return Float64Array.from(mag);const out=new Float64Array(half+1),srcHalf=mag.length-1;
+  function resizeProfile(mag,/** @type {number} */ N){const half=N/2;if(mag.length===half+1)return Float64Array.from(mag);const out=new Float64Array(half+1),srcHalf=mag.length-1;
     for(let k=0;k<=half;k++){const x=k*srcHalf/half,i=Math.floor(x),t=x-i;out[k]=(mag[i]||0)*(1-t)+(mag[Math.min(srcHalf,i+1)]||0)*t}return out}
   function noiseProfile(channels,sampleRate,range){
     const N=STFT(sampleRate),from=Math.max(0,range?.start|0),to=Math.min(channels[0].length,range?.end??channels[0].length);
@@ -199,24 +199,24 @@ function createWaveRepair(){
     return {profile:learned?'learned':'auto',fft:N,energyRemovedDb:+reducedDb.toFixed(2)};
   }
   /* dry → processed raised-cosine at a selection edge that has neighbours (no step in the noise floor / no click) */
-  function edgeBlend(data,ctx,start,len){
+  function edgeBlend(data,ctx,start,/** @type {number} */ len){
     if(!(len>1))return;data.forEach((ch,k)=>{const c=ctx.indices[k],L=Math.min(ch.length,ctx.selectionLength||ch.length);if(L<4)return;const n=Math.min(len,L>>1);
       if(start>0)for(let i=0;i<n;i++){const w=0.5-0.5*Math.cos(Math.PI*i/n),dry=ctx.dry(c,start+i);ch[i]=dry+(ch[i]-dry)*w}
       if(ctx.hasAfter)for(let i=0;i<n;i++){const at=L-1-i,w=0.5-0.5*Math.cos(Math.PI*i/n),dry=ctx.dry(c,start+at);ch[at]=dry+(ch[at]-dry)*w}})}
   /* ---- De-Hum (50 / 60 Hz family, automatic detection, harmonic notch comb) ---- */
-  function detectHum(get,L,sr,refine){
+  function detectHum(get,/** @type {number} */ L,sr,/** @type {boolean=} */ refine){
     const fft=fftApi(),N=sr>=88200?65536:32768;if(L<N/2)return {hz:0,strength:0};
     const half=N/2,segs=Math.max(1,Math.min(8,Math.floor(L/N))),hop=segs>1?Math.floor((L-N)/(segs-1)):0,pw=new Float64Array(half+1),re=new Float64Array(N),im=new Float64Array(N);
     for(let s=0;s<segs;s++){const p=s*hop;for(let i=0;i<N;i++){re[i]=(p+i<L?get(p+i):0)*(0.5-0.5*Math.cos(TAU*i/N));im[i]=0}fft.fft(re,im,false,false);for(let k=0;k<=half;k++)pw[k]+=re[k]*re[k]+im[k]*im[k]}
-    const binHz=sr/N,peakAt=f=>{const c=Math.round(f/binHz);let best=c;for(let k=c-2;k<=c+2;k++)if(k>0&&k<half&&pw[k]>pw[best])best=k;return best};
-    const floorAt=f=>{const c=Math.round(f/binHz),v=[];for(let k=c-40;k<=c+40;k++)if(k>0&&k<half&&Math.abs(k-c)>4)v.push(pw[k]);v.sort((a,b)=>a-b);return v[v.length>>1]||1e-30};
+    const binHz=sr/N,peakAt=(/** @type {number} */ f)=>{const c=Math.round(f/binHz);let best=c;for(let k=c-2;k<=c+2;k++)if(k>0&&k<half&&pw[k]>pw[best])best=k;return best};
+    const floorAt=(/** @type {number} */ f)=>{const c=Math.round(f/binHz),v=[];for(let k=c-40;k<=c+40;k++)if(k>0&&k<half&&Math.abs(k-c)>4)v.push(pw[k]);v.sort((a,b)=>a-b);return v[v.length>>1]||1e-30};
     let best={hz:0,strength:0};
     for(const base of [50,60]){let score=0,n=0;for(let h=1;h<=6;h++){const f=base*h;if(f>sr*0.45)break;const k=peakAt(f);score+=10*Math.log10(pw[k]/floorAt(f));n++}
       score/=Math.max(1,n);if(score>best.strength){let k=peakAt(base),hz=base;for(let h=1;h<=3;h++){const kk=peakAt(base*h);if(pw[kk]/floorAt(base*h)>pw[k]/floorAt(base)){k=kk;hz=base*h}}
         const a=pw[k-1],b=pw[k],c=pw[k+1],d=(a-c)/(2*(a-2*b+c)||1),f=(k+clamp(d,-.5,.5))*binHz,h=Math.round(hz/base);best={hz:+(f/h).toFixed(3),strength:+score.toFixed(2)}}}
     if(best.hz>0&&refine!==false){/* fine: golden-section search of the summed harmonic power (windowed DTFT, up to 4 s) around the coarse peak */
       const T=Math.min(L,Math.round(sr*4)),seg=new Float64Array(T);for(let i=0;i<T;i++)seg[i]=get(i)*(0.5-0.5*Math.cos(TAU*i/T));
-      const power=f=>{let tot=0;for(let h=1;h<=6;h++){const w=TAU*f*h/sr;if(f*h>sr*0.45)break;const k=2*Math.cos(w);let s1=0,s2=0;for(let i=0;i<T;i++){const s0=seg[i]+k*s1-s2;s2=s1;s1=s0}tot+=(s1*s1+s2*s2-k*s1*s2)/h}return tot};
+      const power=(/** @type {number} */ f)=>{let tot=0;for(let h=1;h<=6;h++){const w=TAU*f*h/sr;if(f*h>sr*0.45)break;const k=2*Math.cos(w);let s1=0,s2=0;for(let i=0;i<T;i++){const s0=seg[i]+k*s1-s2;s2=s1;s1=s0}tot+=(s1*s1+s2*s2-k*s1*s2)/h}return tot};
       let a=best.hz-0.5,b=best.hz+0.5;const g=(Math.sqrt(5)-1)/2;let c=b-g*(b-a),d=a+g*(b-a),fc=power(c),fd=power(d);
       for(let it=0;it<22;it++){if(fc>fd){b=d;d=c;fd=fc;c=b-g*(b-a);fc=power(c)}else{a=c;c=d;fc=fd;d=a+g*(b-a);fd=power(d)}}
       best.hz=+((a+b)/2).toFixed(3)}
@@ -296,7 +296,7 @@ function createWaveRepair(){
     const dcAlpha=1-Math.exp(-TAU*15/sr4);
     data.forEach(ch=>{
       const L=ch.length,ring=new Float64Array(F),archive=new Float64Array(32);
-      const raw=idx=>idx<0||idx>=L?0:idx<=lastWritten?archive[idx%32]:ch[idx];
+      const raw=(/** @type {number} */ idx)=>idx<0||idx>=L?0:idx<=lastWritten?archive[idx%32]:ch[idx];
       let f=node.params.frequency,co=biq('highpass',f,BW,0,sr4),h1=filt(co),h2=filt(co),dc=0,lastWritten=-1,cachedFrame=-1;
       let d=db(node.params.driveDb),even=node.params.even,b=0.6*even,tb=Math.tanh(b),norm=1-tb*tb;
       for(let high=0;high<L*factor+delay;high++){
@@ -333,7 +333,7 @@ function createWaveRepair(){
     const listen=Math.round(clamp(node.params.output??0,0,1))===1;
     data.forEach(ch=>{
       const L=ch.length,ring=new Float64Array(F),archive=new Float64Array(32);
-      const raw=idx=>idx<0||idx>=L?0:idx<=lastWritten?archive[idx%32]:ch[idx];
+      const raw=(/** @type {number} */ idx)=>idx<0||idx>=L?0:idx<=lastWritten?archive[idx%32]:ch[idx];
       const l1=filt(biq('lowpass',f,BW,0,sr4)),l2=filt(biq('lowpass',f,BW,0,sr4)),hp=filt(biq('highpass',f*0.9,BW,0,sr4)),lp=filt(biq('lowpass',f*6,BW,0,sr4));
       let env=0,lastWritten=-1,cachedFrame=-1,mix=node.params.character;
       for(let high=0;high<L*factor+delay;high++){
@@ -360,7 +360,7 @@ function createWaveRepair(){
   }
   /* ---- Transient Shaper (adjustable detector windows + 4th-order sidechain HPF to ignore subbass, stereo linked) ---- */
   function transientShaper(data,node,ev,start,ctx){
-    const sr=ctx.sampleRate,co=ms=>Math.exp(-1/(sr*ms/1000)),fA=co(0.3),gS=co(0.6);
+    const sr=ctx.sampleRate,co=(/** @type {number} */ ms)=>Math.exp(-1/(sr*ms/1000)),fA=co(0.3),gS=co(0.6);
     const hpHz=node.params.detectorHpHz??20,useHp=hpHz>20.5;
     const hpCo=useHp?biq('highpass',hpHz,BW,0,sr):null;
     const hpF=useHp?data.map(()=>[filt(hpCo),filt(hpCo)]):null;
@@ -433,7 +433,7 @@ function createWaveRepair(){
   }
   /* Frequency shifter: IIR Hilbert pair (two 4-stage all-pass chains, ~90° over 20 Hz – 20 kHz), single-sideband modulation */
   const HA=[0.6923878,0.9360654322959,0.9882295226860,0.9987488452737],HB=[0.4021921162426,0.8561710882420,0.9722909545651,0.9952884791278];
-  function hilbertChain(coefs){const st=coefs.map(c=>({a:c*c,x1:0,x2:0,y1:0,y2:0}));return x=>{for(const s of st){const y=s.a*(x+s.y2)-s.x2;s.x2=s.x1;s.x1=x;s.y2=s.y1;s.y1=y;x=y}return x}}
+  function hilbertChain(/** @type {number[]} */ coefs){const st=coefs.map(c=>({a:c*c,x1:0,x2:0,y1:0,y2:0}));return x=>{for(const s of st){const y=s.a*(x+s.y2)-s.x2;s.x2=s.x1;s.x1=x;s.y2=s.y1;s.y1=y;x=y}return x}}
   function freqShift(data,node,ev,start,ctx){
     const sr=ctx.sampleRate,chains=data.map(()=>({a:hilbertChain(HA),b:hilbertChain(HB),d:0}));let ph=0;
     for(let i=0;i<data[0].length;i++){const frame=start+i,w=ev.wet(frame),co=Math.cos(ph),si=Math.sin(ph);
@@ -441,7 +441,7 @@ function createWaveRepair(){
       ph=(ph+TAU*ev.shiftHz(frame)/sr)%TAU}
   }
   function vibrato(data,node,ev,start,ctx){
-    const sr=ctx.sampleRate;data.forEach(ch=>{const src=Float64Array.from(ch),L=src.length,at=k=>src[k<0?0:k>=L?L-1:k];let ph=0;
+    const sr=ctx.sampleRate;data.forEach(ch=>{const src=Float64Array.from(ch),L=src.length,at=(/** @type {number} */ k)=>src[k<0?0:k>=L?L-1:k];let ph=0;
       for(let i=0;i<L;i++){const frame=start+i,rate=Math.max(0.05,ev.rateHz(frame)),r=Math.pow(2,ev.depthCents(frame)/1200),D=(r-1)/(TAU*rate)*sr,pos=i+D*Math.sin(ph),k=Math.floor(pos),t=pos-k;
         const p0=at(k-1),p1=at(k),p2=at(k+1),p3=at(k+2);ch[i]=p1+0.5*t*(p2-p0+t*(2*p0-5*p1+4*p2-p3+t*(3*(p1-p2)+p3-p0)));ph=(ph+TAU*rate/sr)%TAU}})
   }
@@ -456,7 +456,7 @@ function createWaveRepair(){
   const UTILITY_MODES=['Mono sum (L+R)/2','Swap L ↔ R','Side only (L−R)/2','Invert polarity L','Invert polarity R','Left to both','Right to both','Encode L/R → M/S','Decode M/S → L/R'];
   function channelUtility(data,node,ev,start,ctx){
     const mode=Math.round(node.params.mode),n=data[0].length,pos=new Map(ctx.indices.map((c,k)=>[c,k]));
-    const get=(c,i)=>pos.has(c)?data[pos.get(c)][i]:ctx.read(c,start+i);
+    const get=(/** @type {number} */ c,/** @type {number} */ i)=>pos.has(c)?data[pos.get(c)][i]:ctx.read(c,start+i);
     for(let i=0;i<n;i++){const l=get(0,i),r=get(1,i);let L=l,R=r;
       switch(mode){case 0:L=R=(l+r)*0.5;break;case 1:L=r;R=l;break;case 2:L=(l-r)*0.5;R=-L;break;case 3:L=-l;break;case 4:R=-r;break;case 5:R=l;break;case 6:L=r;break;case 7:L=(l+r)*0.5;R=(l-r)*0.5;break;case 8:L=l+r;R=l-r;break}
       if(pos.has(0))data[pos.get(0)][i]=L;if(pos.has(1))data[pos.get(1)][i]=R}
@@ -465,7 +465,7 @@ function createWaveRepair(){
   // power (not a mono sum) so a wide stereo signal cannot cancel itself.
   function alignDetail(data,original,sr){
     const len=data[0].length,total=original[0].length,hop=Math.max(1,Math.round(.004*sr));
-    const fail=reason=>{throw Error(reason+' Set the original start manually or choose Standalone.')};
+    const fail=(/** @type {string} */ reason)=>{throw Error(reason+' Set the original start manually or choose Standalone.')};
     if(len<.5*sr||len*.8>total)fail('Auto alignment needs a matching passage of at least 0.5 s.');
     function contour(channels){
       const size=Math.floor(channels[0].length/hop),power=new Float64Array(size);
@@ -494,7 +494,7 @@ function createWaveRepair(){
     // Compare both the broad dynamics and the timing of the strongest
     // attacks. Mean centering removes a stationary background, and
     // normalization makes the search independent of mastering gain.
-    function score(start,end,step){
+    function score(/** @type {number} */ start,/** @type {number} */ end,/** @type {number} */ step){
       const rate=(end-start)/span, envMax=b.env.length-1, riseMax=b.rise.length-1;
       if(envMax<1||riseMax<0)return -1;
       let x=0,y=0,xx=0,yy=0,xy=0,n=0,uv=0,uu=0,vv=0;
@@ -581,7 +581,7 @@ function createWaveRepair(){
     const rate=(end-start)/len,cutoff=Math.min(1,1/rate);
     if(end-start===len)return {channels:original.map(x=>x.slice(start,end)),start,end,confidence};
     const channels=original.map(()=>new Float32Array(len));
-    const sinc=t=>Math.abs(t)<1e-12?1:Math.sin(Math.PI*t)/(Math.PI*t);
+    const sinc=(/** @type {number} */ t)=>Math.abs(t)<1e-12?1:Math.sin(Math.PI*t)/(Math.PI*t);
     const table=Array.from({length:512},(_,i)=>Float64Array.from({length:16},(_,j)=>{
       const t=j-7-i/512;return sinc(t*cutoff)*sinc(t/8);
     }));
@@ -599,11 +599,11 @@ function createWaveRepair(){
   }
   // Repair tiny digital dropouts from adjoining cycles of the *edited*
   // recording. One lag for both channels prevents stereo image drift.
-  function bridgeGaps(data,sr,amount){
+  function bridgeGaps(data,sr,/** @type {number} */ amount){
     const len=data[0].length,context=Math.round(.003*sr),limit=Math.round(.006*sr);
     // Keep only the next zero run per channel. Separate scans also catch
     // asymmetric dropouts without ever writing into the intact channel.
-    function next(x,i){
+    function next(x,/** @type {number} */ i){
       while(i<len-context){
         if(Math.abs(x[i])>=1e-8){i++;continue}
         const a=i;while(i<len&&Math.abs(x[i])<1e-8)i++;
@@ -639,7 +639,7 @@ function createWaveRepair(){
       fill(gap,j=>gain*y[j]);return true;
     }
     // Four-point cubic interpolation for fractional periods.
-    function read(x,t){
+    function read(x,/** @type {number} */ t){
       const last=x.length-1;
       if(last<0)return 0;
       const tc=clamp(t,0,last), i=Math.floor(tc), u=tc-i;
@@ -651,7 +651,7 @@ function createWaveRepair(){
       const max=Math.min(a-context,len-b-context,Math.round(sr*.025));
       const stride=Math.max(1,Math.round(sr/48000));
       let best=Infinity,lag=0;
-      function cost(d){
+      function cost(/** @type {number} */ d){
         let worst=0;
         for(const {x} of group){
           let left=0,right=0,pl=0,pr=0;
@@ -710,7 +710,7 @@ function createWaveRepair(){
     const power=new Float64Array(Math.ceil(len/step)),prefix=new Float64Array(power.length+1);
     for(const x of channels)for(let i=0;i<len;i++)power[Math.floor(i/step)]+=x[i]*x[i]/channels.length;
     for(let i=0;i<power.length;i++)prefix[i+1]=prefix[i]+power[i];
-    const avg=(i,r)=>{
+    const avg=(/** @type {number} */ i,/** @type {number} */ r)=>{
       const lo=Math.max(0,i-r),hi=Math.min(power.length,i+r+1);
       return (prefix[hi]-prefix[lo])/(Math.min(len,hi*step)-lo*step);
     };
@@ -719,7 +719,7 @@ function createWaveRepair(){
   // Track the complex phase advance of each partial across overlapping
   // frames. A stable sinusoid need not lie on a bin centre. Accumulate
   // channel cross products separately so an anti-phase pair cannot cancel.
-  function phaseTracker(K,C){
+  function phaseTracker(/** @type {number} */ K,C){
     const history=Array.from({length:C},()=>({r:new Float64Array(K),i:new Float64Array(K)}));
     const real=new Float64Array(K),imag=new Float64Array(K),norm=new Float64Array(K);
     const stable=new Float64Array(K);
@@ -763,7 +763,7 @@ function createWaveRepair(){
   function restoreDetail(channels,reference,sr,options={},progress){
     const len=channels[0].length,C=channels.length,linked=!!reference;
     if(!len||channels.some(x=>x.length!==len)||linked&&(!reference.length||reference.some(x=>x.length!==len)))throw Error('Repair requires matching time ranges.');
-    const param=(name,fallback)=>clamp(Number.isFinite(options[name])?options[name]:fallback,0,1);
+    const param=(/** @type {string} */ name,/** @type {number} */ fallback)=>clamp(Number.isFinite(options[name])?options[name]:fallback,0,1);
     const clarity=param('clarity',.6),tone=linked?param('tone',.35):0,attack=param('attack',.5),gaps=param('gaps',0);
     const out=channels.map(x=>x.slice()),count=gaps?bridgeGaps(out,sr,gaps):0;
     const tails=linked?param('tails',0):0;
@@ -790,7 +790,7 @@ function createWaveRepair(){
       bands.push(K);
       const power=new Float64Array(K),smooth=new Float64Array(K),local=new Float64Array(K+1);
       const track=clarity?phaseTracker(K,C):null;
-      function analyse(data,p){
+      function analyse(data,/** @type {number} */ p){
         power.fill(0);
         for(let c=0;c<data.length;c++){
           const {r,i}=bins[c],x=data[c];i.fill(0);
@@ -900,7 +900,7 @@ function createWaveRepair(){
     if(L<64)return report;
     for(const ch of channels){let peak=0;for(let i=from;i<lim;i++)peak=Math.max(peak,Math.abs(ch[i]));if(peak>0.05)report.clipRuns+=plateaus(ch,from,lim,peak).runs;
       const seg=Float64Array.from(ch.subarray(from,lim));report.clicks+=detectClicks(seg,L,sampleRate,0.45,Math.round(sampleRate*0.004)).regions.length}
-    const mono=i=>{let s=0;for(const ch of channels)s+=ch[from+i];return s/channels.length};
+    const mono=(/** @type {number} */ i)=>{let s=0;for(const ch of channels)s+=ch[from+i];return s/channels.length};
     try{const h=detectHum(mono,L,sampleRate,false);if(h.strength>8)report.hum={hz:h.hz,strengthDb:h.strength}}catch{}
     const blk=Math.round(sampleRate*0.05),levels=[];for(let p=0;p+blk<=L;p+=blk){let s=0;for(let i=0;i<blk;i++){const v=mono(p+i);s+=v*v}levels.push(10*Math.log10(s/blk+1e-20))}
     if(levels.length>=4){levels.sort((a,b)=>a-b);report.noiseFloorDb=+levels[Math.floor(levels.length*0.1)].toFixed(1)}

@@ -248,7 +248,7 @@ function rie(e) {
 function aie(e) {
   return s0.includes(Math.round(e));
 }
-function R2(e, t = 16) {
+function R2(/** @type {number} */ e, t = 16) {
   const n = Number.isFinite(e) ? Math.round(e) : Math.round(t);
   return Math.max(1, Math.min(256, n));
 }
@@ -349,7 +349,7 @@ function __XenKeyboardWindowControls() {
     return () => clearInterval(t);
   }, []);
   const keys = layout === "en" ? { down: "[", up: "-" } : { down: "Ü", up: "ß / ?" };
-  const move = (d) => {
+  const move = (/** @type {number} */ d) => {
     __NodalBallGrid.shiftWindow(d);
     setPos({ at: __NodalBallGrid.windowOffset(), of: __NodalBallGrid.rows().length });
   };
@@ -414,7 +414,7 @@ function __XenTempoRampControl({ bpm, commit }) {
   const [to, setTo] = P.useState(String(bpm)),
     [bars, setBars] = P.useState("8"),
     [unit, setUnit] = P.useState("bars");
-  const num = (v, lo, hi, d) => {
+  const num = (/** @type {string} */ v, /** @type {number} */ lo, /** @type {number} */ hi, /** @type {number} */ d) => {
     const x = parseFloat(v);
     return Number.isFinite(x) ? Math.max(lo, Math.min(hi, x)) : d;
   };
@@ -898,11 +898,11 @@ const sie = 40,
     { mode: "Custom", label: "Custom", description: "Custom 16th-Note Pattern" }
   ],
   K6 = [1, 0, 0, 1, 0, 0, 1, 0, 0, 1, 0, 1, 0, 0, 1, 0];
-function Sy(e) {
+function Sy(/** @type {number[] | undefined} */ e) {
   const t = Array.from({ length: 16 }, (n, r) => (e?.[r] ? 1 : 0));
   return t.some(Boolean) ? t : [1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0];
 }
-function $6(e, t) {
+function $6(/** @type {string} */ e, /** @type {number[]=} */ t) {
   return e === "Off"
     ? Array.from({ length: 16 }, () => 1)
     : e === "Puls 1/4"
@@ -926,7 +926,7 @@ function uie(e) {
         ? "1/16"
         : "continuous";
 }
-function mie(e, t, n, r) {
+function mie(/** @type {string} */ e, /** @type {number} */ t, /** @type {number} */ n, /** @type {number[]} */ r) {
   if (e === "Off") return 1;
   const o = 60 / clampNum(t, sie, lie),
     i = o / 4;
@@ -944,7 +944,7 @@ function mie(e, t, n, r) {
   }
   return 1;
 }
-function pie(e, t) {
+function pie(e, /** @type {number[]} */ t) {
   return { mode: e, steps: $6(e, t), subdivisionLabel: uie(e) };
 }
 function X6({ title: e, open: t, onToggle: n, children: r, tabMode: i = false }) {
@@ -998,7 +998,7 @@ function __XenStemRecorderControls({ masterRecording, name }) {
     const t = setTimeout(() => __XenStemRecorder.reset(), 20000);
     return () => clearTimeout(t);
   }, [st.phase, st.message]);
-  const fmt = (ms) => {
+  const fmt = (/** @type {number} */ ms) => {
     const s = Math.floor(ms / 1000);
     return Math.floor(s / 60) + ":" + String(s % 60).padStart(2, "0");
   };
@@ -1007,7 +1007,7 @@ function __XenStemRecorderControls({ masterRecording, name }) {
   };
   const list = inst ? st.setup.parts : st.setup.roles,
     items = inst ? __XenStemRecorder.parts : __XenStemRecorder.roles;
-  const seg = (a, b, second) => [
+  const seg = (/** @type {string} */ a, /** @type {string} */ b, /** @type {boolean} */ second) => [
     u.jsx("span", { className: "xen-seg-opt" + (second ? "" : " is-on"), children: a }, "a"),
     u.jsx("span", { className: "xen-seg-opt" + (second ? " is-on" : ""), children: b }, "b")
   ];
@@ -1161,7 +1161,7 @@ function __XenStemRecorderControls({ masterRecording, name }) {
     ]
   });
 }
-function __xenHoldSlotGain(values, index) {
+function __xenHoldSlotGain(values, /** @type {number} */ index) {
   const value =
     Array.isArray(values) && values.length
       ? values[((Math.round(index) % values.length) + values.length) % values.length]
@@ -1170,7 +1170,7 @@ function __xenHoldSlotGain(values, index) {
     ? Math.max(0, Math.min(1.5, value))
     : 1;
 }
-function __xenHoldMicroRatio(values, index) {
+function __xenHoldMicroRatio(values, /** @type {number} */ index) {
   const value =
     Array.isArray(values) && values.length
       ? values[((Math.round(index) % values.length) + values.length) % values.length]
@@ -1179,20 +1179,20 @@ function __xenHoldMicroRatio(values, index) {
     ? Math.max(-0.45, Math.min(0.45, value))
     : 0;
 }
-function __xenHoldVolumeVector(values, count) {
+function __xenHoldVolumeVector(/** @type {number[]} */ values, /** @type {number} */ count) {
   const n = Math.max(1, Math.min(256, Math.round(Number(count) || 1)));
   return Array.from({ length: n }, (_, index) => __xenHoldSlotGain(values, index));
 }
-function __xenHoldMicroVector(values, count) {
+function __xenHoldMicroVector(values, /** @type {number} */ count) {
   const n = Math.max(1, Math.min(256, Math.round(Number(count) || 1)));
   return Array.from({ length: n }, (_, index) => __xenHoldMicroRatio(values, index));
 }
-function __xenHoldSlotDueMs(start, index, interval, ratios) {
+function __xenHoldSlotDueMs(/** @type {number} */ start, /** @type {number} */ index, /** @type {number} */ interval, /** @type {number[] | undefined} */ ratios) {
   const i = Math.max(0, Math.round(index));
   const delta = __xenHoldMicroRatio(ratios, i);
   return start + (i + Math.max(i === 0 ? 0 : -0.45, delta)) * interval;
 }
-function __xenHoldExpressive(volumes, micro) {
+function __xenHoldExpressive(/** @type {number[]} */ volumes, micro) {
   return (
     (Array.isArray(volumes) &&
       volumes.some((_, i) => Math.abs(__xenHoldSlotGain(volumes, i) - 1) > 1e-6)) ||
@@ -1201,18 +1201,18 @@ function __xenHoldExpressive(volumes, micro) {
 }
 /* THUNDER-HPM02-DYNAMICS01-END */
 const __xenHoldPitchCache = new WeakMap();
-function __xenHoldPitchValue(values, index) {
+function __xenHoldPitchValue(/** @type {number[]} */ values, /** @type {number} */ index) {
   if (!Array.isArray(values) || index < 0 || index >= values.length) return 0;
   const raw = values[index];
   return typeof raw === "number" && Number.isFinite(raw)
     ? Math.max(-1200, Math.min(1200, Math.round(raw * 1000) / 1000))
     : 0;
 }
-function __xenHoldPitchVector(values, count) {
+function __xenHoldPitchVector(values, /** @type {number} */ count) {
   const n = Math.max(1, Math.min(256, Math.round(Number(count) || 1)));
   return Array.from({ length: n }, (_, index) => __xenHoldPitchValue(values, index));
 }
-function __xenHoldPitchState(values) {
+function __xenHoldPitchState(/** @type {number[] | undefined} */ values) {
   if (!Array.isArray(values) || !values.length) return null;
   if (__xenHoldPitchCache.has(values)) return __xenHoldPitchCache.get(values);
   let active = false;
@@ -1234,12 +1234,12 @@ function __xenHoldPitchState(values) {
   __xenHoldPitchCache.set(values, state);
   return state;
 }
-function __xenHoldPitchHz(hz, values, index) {
+function __xenHoldPitchHz(hz, /** @type {number[] | undefined} */ values, /** @type {number} */ index) {
   if (!Number.isFinite(hz) || !Array.isArray(values) || !values.length) return hz;
   const cents = __xenHoldPitchValue(values, index % values.length);
   return cents === 0 ? hz : hz * (__xenHoldPitchState(values)?.ratios[index % values.length] ?? 1);
 }
-function __xenHoldPitchStateHz(hz, state, index) {
+function __xenHoldPitchStateHz(hz, state, /** @type {number} */ index) {
   return state ? hz * (state.ratios[index % state.ratios.length] ?? 1) : hz;
 }
 /* THUNDER_PITCH02: fretless JI references and slot-native pitch witness. */
@@ -1316,11 +1316,11 @@ function __xenHoldPitchTickText(tick) {
     " cents"
   );
 }
-function __xenHoldPitchVisualPct(cents) {
+function __xenHoldPitchVisualPct(/** @type {number} */ cents) {
   const safe = Number.isFinite(cents) ? Math.max(-1200, Math.min(1200, cents)) : 0;
   return 50 - safe / 24;
 }
-function __xenHoldPitchPointerCents(rect, y) {
+function __xenHoldPitchPointerCents(rect, /** @type {number} */ y) {
   if (!rect || !Number.isFinite(rect.height) || rect.height <= 0 || !Number.isFinite(y)) return 0;
   return Math.round(
     Math.max(-1200, Math.min(1200, (1200 * (rect.top + rect.height / 2 - y)) / (rect.height / 2)))
@@ -1328,7 +1328,7 @@ function __xenHoldPitchPointerCents(rect, y) {
 }
 /* One slot face for the Main Room cards and the Hold Pattern Studio: slot number over a red pitch line.
    The line sits at the slot's pitch inside the card (+1 period-octave = top edge, -1 = bottom edge, 0 = middle). */
-function __xenHoldPitchSlotFace(index, cents) {
+function __xenHoldPitchSlotFace(/** @type {number} */ index, /** @type {number} */ cents) {
   return u.jsxs(P.Fragment, {
     children: [
       u.jsx("span", {
@@ -1373,7 +1373,7 @@ function iT({
       )
         setPopup(null);
     };
-    const key = (ev) => {
+    const key = (/** @type {KeyboardEvent} */ ev) => {
       if (ev.key === "Escape") setPopup(null);
     };
     const hide = () => {
@@ -1413,7 +1413,7 @@ function iT({
       dragPointer.current = null;
     };
   }, [popup]);
-  const setCents = (index, value) => {
+  const setCents = (/** @type {number} */ index, /** @type {number} */ value) => {
     if (!W) return;
     const cents = Math.max(-1200, Math.min(1200, Math.round(value)));
     const old = __xenHoldPitchValue(pitchesRef.current, index);
@@ -1423,7 +1423,7 @@ function iT({
     pitchesRef.current = next;
     W(next);
   };
-  const showPitch = (/** @type {Xen.FieldInput} */ event, index) => {
+  const showPitch = (/** @type {Xen.FieldInput} */ event, /** @type {number} */ index) => {
     if (!W) return;
     event.preventDefault();
     event.stopPropagation();

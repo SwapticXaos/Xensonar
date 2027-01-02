@@ -6,7 +6,7 @@
  */
 
 /* Extracted from src/rooms/canonical.js: Import Slot Listing, Sample Rack Browser & Compose Dialogs */
-function yje(e) {
+function yje(/** @type {string} */ e) {
   return e === bje;
 }
 function Sje(/** @type {import('../ts/melodic/melodicRoom').ImportChoice | null} */ e) {
@@ -106,7 +106,7 @@ function X7e({
       __XenImportSlotListing.snapshot,
       __XenImportSlotListing.snapshot
     ),
-    [removeLane, setRemoveLane] = P.useState(null),
+    [removeLane, setRemoveLane] = P.useState(/** @type {string | null} */ (null)),
     [removeIds, setRemoveIds] = P.useState([]),
     [confirmRemove, setConfirmRemove] = P.useState(false),
     [removeError, setRemoveError] = P.useState(null);
@@ -1099,7 +1099,7 @@ function lQe(/** @type {Xen.Props<'onMutateLoopComposer'>} */ {
   );
   const __mlDisplayState =
     __mlCurrentRole === "melodic" ? __mlState : __mlLiveSnapshot[__mlCurrentRole];
-  const __mlSetPlayback = (delta, label) => {
+  const __mlSetPlayback = (delta, /** @type {string} */ label) => {
     if (__mlCurrentRole !== "melodic") {
       __XenLiveSampleProfiles.set(__mlCurrentRole, delta);
       return;
@@ -1492,10 +1492,10 @@ function uQe(e) {
     [l, c] = P.useState("linked");
   P.useEffect(() => {
     if (!n) return;
-    const g = (x) => {
+    const g = (/** @type {PointerEvent} */ x) => {
         t.current?.contains(x.target) || r(null);
       },
-      y = (x) => {
+      /** @param {KeyboardEvent} x */ y = x => {
         x.key === "Escape" && r(null);
       };
     return (
@@ -1543,7 +1543,7 @@ function __XenComposeWiring() {
     const svg = svgRef.current;
     const frame = svg?.parentElement;
     if (!svg || !frame) return;
-    const query = (key) => frame.querySelector('[data-xen-compose-port="' + key + '"]');
+    const query = (/** @type {string} */ key) => frame.querySelector('[data-xen-compose-port="' + key + '"]');
     const upload = query("upload"),
       preset = query("presets"),
       compose = query("compose");
@@ -1623,7 +1623,7 @@ function __XenMelodicProjectSaveDialog({ projects, selectedId, onSave, onClose }
     event?.stopPropagation();
     if (!pendingRef.current) onClose();
   };
-  const submit = async (mode) => {
+  const submit = async (/** @type {string} */ mode) => {
     if (pendingRef.current) return;
     pendingRef.current = true;
     setPending(true);
@@ -1758,7 +1758,7 @@ function __mlGridLineDegree(/** @type {Xen.LoopComposer} */ composer, /** @type 
 function __mlGridModeValue(/** @type {Xen.LoopComposer} */ composer) {
   return _c.detectActiveGridMode(composer.pitchLines, __mlGridModeOptions(composer), Kp(composer.tuning).length, (v) => xF(v, composer.tuning));
 }
-function __mlApplyGridMode(/** @type {Xen.LoopComposer} */ composer, modeId) {
+function __mlApplyGridMode(/** @type {Xen.LoopComposer} */ composer, /** @type {string} */ modeId) {
   if (!__mlGridModeOptions(composer).some((mode) => mode.value === modeId)) return;
   composer.pitchLines = _c.applyGridModeToPitchLines(composer.pitchLines, xF(modeId, composer.tuning), Kp(composer.tuning).length);
   composer.pitchSteps = WS(composer.pitchLines, composer.baseHz);

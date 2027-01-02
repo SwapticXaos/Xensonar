@@ -9,19 +9,19 @@ const complexSpectrum_1 = require("../audio/complexSpectrum");
 const carrierSupportField_1 = require("../donorV2/carrierSupportField");
 const donorHybridModel_1 = require("./donorHybridModel");
 const donorMaterialPlan_1 = require("./donorMaterialPlan");
-const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
-const fractionAt = (sample, length) => clamp(sample / Math.max(1, length - 1), 0, 1);
+/** @param {number} v @param {number} lo @param {number} hi */ const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
+const fractionAt = (/** @type {number} */ sample, /** @type {number} */ length) => clamp(sample / Math.max(1, length - 1), 0, 1);
 function check(options) {
 if (options.isCancelled?.())
 throw new DOMException('Donor preview cancelled.', 'AbortError');
 }
-function gainAt(plan, voice, sample, length, broad, texture) {
+function gainAt(plan, /** @type {number} */ voice, /** @type {number} */ sample, /** @type {number} */ length, /** @type {boolean} */ broad, /** @type {boolean} */ texture) {
 const p = fractionAt(sample, length), r = (0, carrierSupportField_1.supportRegionAt)(plan, voice, p);
 if (!r || (texture || r.regime !== 'tonal') !== broad)
 return 0;
 const field = plan.supportField, x = (0, carrierSupportField_1.supportColumn)(field, p), gain = plan.bands[voice].gainCurve[x] ?? 0;
 const edgeCells = Math.min(.49, .002 * (field.width - 1) / field.durationSec), cell = p * (field.width - 1);
-const same = (j) => {
+const same = (/** @type {number} */ j) => {
 const region = field.regions[j]?.[plan.bands[voice].supportRegionCurve?.[j] ?? -1];
 return region && (texture || region.regime !== 'tonal') === broad;
 };
@@ -29,7 +29,7 @@ const left = x === 0 || !same(x - 1) ? clamp((cell - x + .5) / Math.max(1e-9, ed
 const right = x === field.width - 1 || !same(x + 1) ? clamp((x + .5 - cell) / Math.max(1e-9, edgeCells), 0, 1) : 1;
 return gain * Math.min(left, right);
 }
-function localPermission(plan, x, r, hz, binHz) {
+function localPermission(plan, x, r, /** @type {number} */ hz, /** @type {number} */ binHz) {
 const field = plan.supportField;
 const value = (0, carrierSupportField_1.supportAmplitude)(field, x, hz, r) / Math.max(1e-20, r.peak);
 if (value > 0)
@@ -42,7 +42,7 @@ const edgeBin = hz < r.centerHz ? r.lastBin : r.firstBin;
 const edgeAmplitude = field.values[edgeBin * field.width + x] / Math.max(1e-20, r.peak);
 return Math.sqrt(edgeAmplitude) * Math.exp(-.5 * (distance / Math.max(1e-6, binHz * .65)) ** 2);
 }
-function frameControl(plan, voice, center, hop, length, broad, texture) {
+function frameControl(plan, /** @type {number} */ voice, /** @type {number} */ center, /** @type {number} */ hop, /** @type {number} */ length, /** @type {boolean} */ broad, /** @type {boolean} */ texture) {
 for (const offset of [0, -.25, .25, -.5, .5]) {
 const at = clamp(center + offset * hop, 0, length - 1), p = fractionAt(at, length);
 const r = (0, carrierSupportField_1.supportRegionAt)(plan, voice, p);
@@ -112,7 +112,7 @@ continue;
 const delta = (sourceCenter - lastSourceCenter) / step;
 const continuous = run.windowId === lastWindow && Math.abs(delta) > .5 && Math.abs(delta) < size / 2 && center - lastOutputCenter === hop;
 const stretch = clamp(Math.max(control.r.logSigma, binHz / Math.max(35, control.r.centerHz) * .35) / sourceSigma, .01, 8);
-const mapHz = (hz) => control.r.centerHz * Math.exp(Math.log(Math.max(1, hz) / sourceReference) * stretch);
+const mapHz = (/** @type {number} */ hz) => control.r.centerHz * Math.exp(Math.log(Math.max(1, hz) / sourceReference) * stretch);
 const outRe = new Float64Array(size), outIm = new Float64Array(size), nextPhase = new Float64Array(bins);
 const peakPhase = new Map(), peakTarget = new Map();
 for (const peak of peaks) {
@@ -204,7 +204,7 @@ for (let k = first; k <= last; k++)
 values[band] = Math.max(values[band], Math.hypot(sourceRe[k], sourceIm[k]));
 }
 const floor = Math.max(1e-12, Math.max(...values) * .006);
-envelopeAt = (hz) => {
+envelopeAt = (/** @type {number} */ hz) => {
 const p = clamp(Math.log(Math.max(35, hz) / 35) / Math.log(model.sampleRate * .46 / 35) * (values.length - 1), 0, values.length - 1);
 const a = Math.floor(p), f = p - a;
 return Math.exp(Math.log(Math.max(floor, values[a])) * (1 - f) + Math.log(Math.max(floor, values[Math.min(values.length - 1, a + 1)])) * f);

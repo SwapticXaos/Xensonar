@@ -3,7 +3,7 @@ const __Fractalia=__xenLazyObject('forge-fractalia','__Fractalia');
 const __FractaliaLiveTransfer=__xenLazyObject('forge-fractalia','__FractaliaLiveTransfer');
 const __FractaliaMaterialRuntime=__xenLazyObject('forge-fractalia','__FractaliaMaterialRuntime');
 const __FractaliaExperiments=__xenLazyObject('forge-fractalia','__FractaliaExperiments');
-function fractaliaDonorSnapshot(...args){return __xenLoadChunk('forge-fractalia').fractaliaDonorSnapshot(...args)}
+/** @param {[]} args */ function fractaliaDonorSnapshot(...args){return __xenLoadChunk('forge-fractalia').fractaliaDonorSnapshot(...args)}
 function __xenFractaliaColdSnapshot(){
   if(typeof __xenLazyRuntime==='undefined'||__xenLazyRuntime.isLoaded('chunk','forge-fractalia'))return __Fractalia.snapshot();
   try{

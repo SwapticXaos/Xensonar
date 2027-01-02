@@ -24,7 +24,7 @@ const __XenDjStage = (() => {
   /* SONG-PART-TAGS-01/02: "Song · A1b" → name "Song" + part chip A1b. The colour code of the entry is the one its Quick Rack card
      shows (__xenQuickTint: a session colour wins, else the song-part colours): border = sub rubric, body = main rubric.
      No colour code → plain look. */
-  function songPartView(name, /** @type {string | null} */ id = null) {
+  function songPartView(/** @type {string} */ name, /** @type {string | null} */ id = null) {
     const tint = typeof __XenSongPartTint !== 'undefined' ? __XenSongPartTint.tintFor(name) : null;
     const label = __XenDjMixMath.compactTrackLabel(tint ? __XenSongPartTint.withTag(name, null) || name : name);
     let card = {};
@@ -90,7 +90,7 @@ const __XenDjStage = (() => {
   // The mix part of the state (also the song payload). allow: optional Set of material IDs that may appear.
   const cleanDesk = (raw, /** @type {Set<string> | null} */ allow = null) => _djm.cleanDeskState(raw, allow);
   const deskPayload = (st = state, /** @type {Set<string> | null} */ allow = null) => _djm.buildDeskPayload(st, allow);
-  function applyDesk(desk, /** @type {Record<string, any> | null} */ view = null) {
+  function applyDesk(/** @type {import('../ts/live/djMixStageMath').CleanDeskState | null} */ desk, /** @type {Record<string, any> | null} */ view = null) {
     if (!desk) return;
     const { eqSnapshots, ...mix } = desk; // a desk's own state has no EQ snapshot (EQs belong to the EQ store)
     void eqSnapshots;
@@ -131,13 +131,13 @@ const __XenDjStage = (() => {
     emit();
   };
 
-  function flashStatus(msg) {
+  function flashStatus(/** @type {string} */ msg) {
     clearTimeout(statusTimer);
     setState({ statusMsg: msg });
     statusTimer = setTimeout(() => setState({ statusMsg: '' }), 3200);
   }
 
-  function deckMultiplier(id, st = state) {
+  function deckMultiplier(/** @type {string} */ id, st = state) {
     return __XenDjMixMath.effectiveDeckMultiplier({
       bus: st.buses[id] || 'THRU',
       muted: !!st.muted[id],
@@ -148,12 +148,12 @@ const __XenDjStage = (() => {
     });
   }
 
-  function readLiveVolume(id, primaryId, params) {
+  function readLiveVolume(/** @type {string} */ id, primaryId, params) {
     if (id === primaryId) return Math.max(0, Number(params?.materialLoopVolume) || 0);
     return __XenMaterialVoiceMix.get(id).volume;
   }
 
-  function ensureBaseVolumes(ids, primaryId, params) {
+  function ensureBaseVolumes(/** @type {string[]} */ ids, primaryId, params) {
     let changed = false;
     const nextBase = { ...state.baseVolumes };
     for (const id of ids) {
@@ -169,7 +169,7 @@ const __XenDjStage = (() => {
     if (changed) state = { ...state, baseVolumes: nextBase };
   }
 
-  function beginLinkedMorphGestures(ids) {
+  function beginLinkedMorphGestures(/** @type {string[]} */ ids) {
     endLinkedMorphGestures();
     if (!state.linkEqMorph || !ids?.length) return;
     const keys = [];
@@ -193,13 +193,13 @@ const __XenDjStage = (() => {
     }
   }
 
-  function deckEffective(id, primaryId, params, st = state) {
+  function deckEffective(/** @type {string} */ id, primaryId, params, st = state) {
     const base = typeof st.baseVolumes[id] === 'number' ? st.baseVolumes[id] : readLiveVolume(id, primaryId, params);
     return __XenDjMixMath.clamp(base * deckMultiplier(id, st), 0, id === primaryId ? 1 : 1.5);
   }
 
   // Crossfader → EQ A↔B morph of the decks on bus A / B ("Sync EQ Morph").
-  function applyLinkedEqMorph(ids, st = state) {
+  function applyLinkedEqMorph(/** @type {string[]} */ ids, st = state) {
     if (!st.linkEqMorph) return;
     for (const id of ids) {
       const targetMorph = _djm.computeLinkedEqMorphTarget(st.buses[id] || 'THRU', st.crossfade);
@@ -211,7 +211,7 @@ const __XenDjStage = (() => {
 
   // Write one deck level into its owner store (primary: materialLoopVolume param, layers: VoiceMix).
   // Returns the value the store holds afterwards (tiny differences are not written).
-  function writeDeckLevel(id, eff, primaryId, params, update) {
+  function writeDeckLevel(/** @type {string} */ id, /** @type {number} */ eff, primaryId, params, update) {
     const v = Number(eff.toFixed(3));
     if (id === primaryId) {
       const cur = Number(params?.materialLoopVolume) || 0;
@@ -225,7 +225,7 @@ const __XenDjStage = (() => {
     return held;
   }
 
-  function applyLiveMix(ids, primaryId, params, update) {
+  function applyLiveMix(/** @type {string[]} */ ids, primaryId, params, update) {
     if (!ids.length) return;
     // A direct desk action while a clock morph runs: take over from the audible position.
     if (clockMorph) interruptClockMorph();
@@ -268,7 +268,7 @@ const __XenDjStage = (() => {
   let roomBpm = 120; // exact key tempo the desk last rendered with (room grid)
   const MORPH_POINTS = 64;
 
-  function roomClock(bpm) {
+  function roomClock(/** @type {number} */ bpm) {
     const lt = typeof __XenLiveTempo !== 'undefined' ? __XenLiveTempo : null;
     const b = __XenDjMixMath.clamp(Number(bpm) || 120, 30, 300);
     const mapped = !!(lt && lt.mapped?.() && typeof lt.beatAt === 'function' && typeof lt.timeAt === 'function');
@@ -279,7 +279,7 @@ const __XenDjStage = (() => {
   }
 
   // [t0, t1] on the audio clock. quantize: t0 = next room bar line (4 beats). beats: musical length (follows a tempo glide).
-  function planMorphWindow(ctx, bpm, /** @type {{ quantize: boolean; beats?: number; ms?: number }} */ opts) {
+  function planMorphWindow(/** @type {BaseAudioContext} */ ctx, /** @type {number} */ bpm, /** @type {{ quantize: boolean; beats?: number; ms?: number }} */ opts) {
     const clock = roomClock(bpm);
     return _djm.planMorphTimeWindow(ctx.currentTime, clock.beatAt, clock.timeAt, opts);
   }
@@ -387,13 +387,13 @@ const __XenDjStage = (() => {
   }
 
   // Fallback without a running voice clock (nothing audible): the classic frame-driven path.
-  function runFadeFrames(targetPos, durationMs, dirLabel, getCtx) {
+  function runFadeFrames(/** @type {number} */ targetPos, durationMs, /** @type {string} */ dirLabel, getCtx) {
     const startPos = state.crossfade;
     const startTime = performance.now();
     const ctx0 = getCtx();
     if (ctx0) beginLinkedMorphGestures(ctx0.ids);
     setState({ autoFadeDir: dirLabel, armedFadeDir: null, activeScene: -1 });
-    const step = (now) => {
+    /** @param {number} now */ const step = (now) => {
       const t = Math.min(1, (now - startTime) / Math.max(120, durationMs));
       state = { ...state, crossfade: __XenDjMixMath.lerp(startPos, targetPos, __XenDjMixMath.easeInOutSine(t)) };
       const ctx = getCtx();
@@ -406,7 +406,7 @@ const __XenDjStage = (() => {
   }
 
   /* spec: { ms, beats } (beats = musical length in room beats, null for seconds). */
-  function startAutoFade(targetPos, spec, dirLabel, getCtx, bpm) {
+  function startAutoFade(/** @type {number} */ targetPos, spec, /** @type {string} */ dirLabel, getCtx, bpm) {
     stopAutoFade();
     stopSceneMorph();
     const c = getCtx();
@@ -417,7 +417,7 @@ const __XenDjStage = (() => {
     const { t0, t1 } = planMorphWindow(ctx, bpm, { quantize: state.quantizeFade, beats: spec.beats, ms: spec.ms });
     const x0 = state.crossfade;
     const st0 = state;
-    const xAt = e => __XenDjMixMath.lerp(x0, targetPos, e);
+    const xAt = (/** @type {number} */ e) => __XenDjMixMath.lerp(x0, targetPos, e);
     beginLinkedMorphGestures(c.ids);
     const armed = t0 - ctx.currentTime > 0.06;
     setState({ autoFadeDir: armed ? null : dirLabel, armedFadeDir: armed ? dirLabel : null, activeScene: -1 });
@@ -452,7 +452,7 @@ const __XenDjStage = (() => {
   }
 
   // Mix Scenes snapshot real painted 24-band __XenEQ curves (A, B, morph, enabled) + volumes + crossfade + buses
-  function captureScene(slotIdx, deckIds, primaryId, params) {
+  function captureScene(/** @type {number} */ slotIdx, /** @type {string[]} */ deckIds, primaryId, params) {
     ensureBaseVolumes(deckIds, primaryId, params);
     /** @type {Record<string, import('../ts/live/djStage').DeckEqSnapshot>} */
     const eqSnapshots = {};
@@ -480,7 +480,7 @@ const __XenDjStage = (() => {
     flashStatus('Scene S' + (slotIdx + 1) + ' stored (' + deckIds.length + ' tracks + 24-band EQ)');
   }
 
-  function recallScene(slotIdx, getCtx, bpm) {
+  function recallScene(/** @type {number} */ slotIdx, getCtx, /** @type {number} */ bpm) {
     /** @type {import('../ts/live/djStage').DeskScene | null} */
     const target = /** @type {import('../ts/live/djStage').DeskScene} */ (state.scenes[slotIdx]);
     if (!target) return;
@@ -506,8 +506,8 @@ const __XenDjStage = (() => {
     }
     activeMorphKeys = gestureKeys;
 
-    const volsAt = (e) => _djm.computeSceneVolumesAt(ids, startVols, target.baseVolumes, e);
-    const eqAt = (e) => {
+    const volsAt = (/** @type {number} */ e) => _djm.computeSceneVolumesAt(ids, startVols, target.baseVolumes, e);
+    const eqAt = (/** @type {number} */ e) => {
       for (const id of ids) {
         const eqTo = target.eqSnapshots?.[id];
         const eqFrom = startEq[id];
@@ -537,7 +537,7 @@ const __XenDjStage = (() => {
     if (ctx) {
       const { t0, t1 } = planMorphWindow(ctx, bpm, { quantize: state.quantizeFade, ms: durationMs });
       if (t0 - ctx.currentTime > 0.06) flashStatus('Scene S' + (slotIdx + 1) + ' starts on the next bar line');
-      const frameState = (e) => ({ crossfade: __XenDjMixMath.lerp(startX, target.crossfade, e), baseVolumes: volsAt(e) });
+      const frameState = (/** @type {number} */ e) => ({ crossfade: __XenDjMixMath.lerp(startX, target.crossfade, e), baseVolumes: volsAt(e) });
       const m = startClockMorph({
         ctx, t0, t1, primaryId: c.primaryId, params: c.params, update: c.update,
         // from the level heard before the recall to the scene's level: no jump when the routing changes
@@ -569,7 +569,7 @@ const __XenDjStage = (() => {
     } else {
       // nothing audible: frame-driven morph (no audio timing involved)
       const startTime = performance.now();
-      const step = (now) => {
+      /** @param {number} now */ const step = (now) => {
         const t = Math.min(1, (now - startTime) / durationMs);
         const e = __XenDjMixMath.easeInOutSine(t);
         state = { ...state, crossfade: __XenDjMixMath.lerp(startX, target.crossfade, e), baseVolumes: volsAt(e) };
@@ -585,13 +585,13 @@ const __XenDjStage = (() => {
     flashStatus('Scene S' + (slotIdx + 1) + ' active');
   }
 
-  const curveArrayToSvgPath = (arr, width, height, closeArea = false) =>
+  const curveArrayToSvgPath = (arr, /** @type {number} */ width, /** @type {number} */ height, closeArea = false) =>
     _djm.curveArrayToSvgPath(arr, width, height, closeArea);
-  const curveToSvgPath = (cfg, width, height, closeArea = false) =>
+  const curveToSvgPath = (cfg, /** @type {number} */ width, /** @type {number} */ height, closeArea = false) =>
     _djm.curveConfigToSvgPath(cfg, width, height, closeArea);
 
   // Adopt volume changes made outside the desk (see lastWritten). Returns a baseVolumes patch or null.
-  function adoptExternalVolumes(ids, primaryId, params) {
+  function adoptExternalVolumes(/** @type {string[]} */ ids, primaryId, params) {
     let patch = null;
     for (const id of ids) {
       const base = state.baseVolumes[id];
@@ -606,7 +606,7 @@ const __XenDjStage = (() => {
     return patch;
   }
 
-  function setExpanded(next) {
+  function setExpanded(/** @type {boolean} */ next) {
     const val = !!next;
     if (val === state.expanded) return;
     try { localStorage.setItem(OPEN_KEY, val ? '1' : '0'); } catch {}
@@ -633,14 +633,14 @@ const __XenDjStage = (() => {
     setExpanded(!state.expanded);
   }
 
-  function setDeckCap(n) {
+  function setDeckCap(/** @type {number} */ n) {
     const clamped = Math.max(3, Math.min(6, Number(n) || 3));
     try { localStorage.setItem(MAX_VOICE_KEY, String(clamped)); } catch {}
     __XenMaterialLayers.setMaxVoices?.(clamped);
     flashStatus('Max. parallel material tracks: ' + clamped);
   }
 
-  function setEqCanvasHeight(px) {
+  function setEqCanvasHeight(/** @type {number} */ px) {
     const clamped = Math.round(__XenDjMixMath.clamp(Number(px) || 164, 100, 380));
     try { localStorage.setItem(EQ_HEIGHT_KEY, String(clamped)); } catch {}
     setState({ eqCanvasHeight: clamped });
@@ -726,7 +726,7 @@ const __XenDjStage = (() => {
     const trackRef = P.useRef(/** @type {HTMLDivElement | null} */ (null));
     const dragging = P.useRef(false);
 
-    const updateFromClientY = (clientY) => {
+    const updateFromClientY = (/** @type {number} */ clientY) => {
       const rect = trackRef.current?.getBoundingClientRect();
       if (!rect) return;
       const ratio = 1 - __XenDjMixMath.clamp((clientY - rect.top) / Math.max(1, rect.height), 0, 1);
@@ -798,7 +798,7 @@ const __XenDjStage = (() => {
     const plateRef = P.useRef(/** @type {HTMLDivElement | null} */ (null));
     const dragging = P.useRef(false);
 
-    const updateFromClientX = (clientX) => {
+    const updateFromClientX = (/** @type {number} */ clientX) => {
       const rect = plateRef.current?.getBoundingClientRect();
       if (!rect) return;
       const pad = 18;
@@ -906,7 +906,7 @@ const __XenDjStage = (() => {
   const NUDGE_MAX_BEATS = 64;
 
   // What the listener hears right now: while a soft nudge glides, the audio-owned motion lags the target.
-  function nudgeView(id) {
+  function nudgeView(/** @type {string} */ id) {
     const att = __XenMaterialVoiceMix.get(id).att || 0;
     try {
       if (typeof __XenNudgeFeedback === 'undefined') return { att, motion: 'rest' };
@@ -930,10 +930,10 @@ const __XenDjStage = (() => {
     return { snap, grid };
   }
 
-  const setPhase = (id, att, how) => __XenMaterialVoiceMix.set(id, 'att', __XenDjMixMath.clamp(att, -NUDGE_MAX_BEATS, NUDGE_MAX_BEATS), how);
+  const setPhase = (id, /** @type {number} */ att, /** @type {string} */ how) => __XenMaterialVoiceMix.set(id, 'att', __XenDjMixMath.clamp(att, -NUDGE_MAX_BEATS, NUDGE_MAX_BEATS), how);
 
   // targetBar: absolute bar index, or with { relative: true } a step of ±n bars from the current one.
-  function jumpToBar(id, metric, targetBar, { relative = false } = {}) {
+  function jumpToBar(/** @type {string} */ id, metric, /** @type {number} */ targetBar, { relative = false } = {}) {
     const att = nudgeView(id).att;
     const { snap, grid } = liveGrid(id, metric, att);
     const playing = snap.state === 'playing';
@@ -949,7 +949,7 @@ const __XenDjStage = (() => {
     return plan;
   }
 
-  function stepSegment(id, metric, direction) {
+  function stepSegment(id, metric, /** @type {number} */ direction) {
     const att = nudgeView(id).att;
     const { grid } = liveGrid(id, metric, att);
     const plan = __XenDjMixMath.planSegmentStep({ att, direction, loopBeats: grid.L, effectiveBars: grid.eff, segmentsPerBar: grid.segsPerBar });
@@ -957,13 +957,13 @@ const __XenDjStage = (() => {
   }
 
   // Pointer & keyboard handlers shared by the per-strip loop ruler and the "Takt & Phase" rails.
-  function barSeekProps(id, metric, ownerName) {
+  function barSeekProps(/** @type {string} */ id, metric, ownerName) {
     const eff = metric.effectiveBars;
     const ratioOf = (/** @type {Xen.MouseInput} */ e) => {
       const r = e.currentTarget.getBoundingClientRect();
       return r.width > 0 ? (e.clientX - r.left) / r.width : 0;
     };
-    const showGhost = (/** @type {HTMLElement} */ el, k) => {
+    const showGhost = (/** @type {HTMLElement} */ el, /** @type {number | null} */ k) => {
       const g = el.querySelector('.xen-dj-bar-ghost');
       if (!g) return;
       if (k == null) { g.style.opacity = '0'; return; }
@@ -1003,13 +1003,13 @@ const __XenDjStage = (() => {
     return { att, P, grid, playing };
   }
 
-  function cueLabel(beat, grid) {
+  function cueLabel(/** @type {number} */ beat, grid) {
     const seg = Math.round(beat / grid.segBeats);
     const bar = Math.floor(seg / grid.segsPerBar);
     return 'Bar ' + (bar + 1) + (seg - bar * grid.segsPerBar ? ' · segment ' + (seg - bar * grid.segsPerBar + 1) : '');
   }
 
-  function setCue(id, metric, slot) {
+  function setCue(id, metric, /** @type {number} */ slot) {
     const { P, grid } = audiblePosition(id, metric);
     const beat = (((Math.round(P / grid.segBeats) * grid.segBeats) % grid.L) + grid.L) % grid.L;
     const row = [...(state.cues[id] || [null, null, null, null])];
@@ -1018,14 +1018,14 @@ const __XenDjStage = (() => {
     flashStatus('Cue ' + (slot + 1) + ' set: ' + cueLabel(beat, grid));
   }
 
-  function clearCue(id, slot) {
+  function clearCue(id, /** @type {number} */ slot) {
     const row = [...(state.cues[id] || [null, null, null, null])];
     row[slot] = null;
     setState({ cues: { ...state.cues, [id]: row } });
     flashStatus('Cue ' + (slot + 1) + ' cleared');
   }
 
-  function jumpToCue(id, metric, slot) {
+  function jumpToCue(id, metric, /** @type {number} */ slot) {
     const cue = state.cues[id]?.[slot];
     if (!Number.isFinite(cue)) return false;
     const { att, P, grid, playing } = audiblePosition(id, metric);
@@ -1059,7 +1059,7 @@ const __XenDjStage = (() => {
 
   function CueRollRow({ id, metric, fullName, cues }) {
     const { grid } = liveGrid(id, metric, 0);
-    const held = P.useRef(null);
+    const held = P.useRef(/** @type {number | string | null} */ (null));
     P.useEffect(() => () => rollEnd(id), [id]); // a removed strip never leaves a roll running
     const release = (/** @type {Xen.PointerInput} */ e) => {
       if (held.current == null || (e.pointerId != null && held.current !== e.pointerId)) return;
@@ -1233,9 +1233,9 @@ const __XenDjStage = (() => {
   }
 
   /* ── MIX-DESK-02: Passive WebAudio phase reader for RFL, Bass, and Drums (never fakes motion when silent) ── */
-  function readBusPhase(kind, metric, params, bpm, rafMs) {
+  function readBusPhase(/** @type {string} */ kind, metric, params, /** @type {number} */ bpm, /** @type {number} */ rafMs) {
     const vc = typeof globalThis !== 'undefined' ? globalThis.__XenVisualClock : null;
-    const readTime = (ctx) => (vc && typeof vc.smoothTime === 'function')
+    const readTime = (/** @type {BaseAudioContext} */ ctx) => (vc && typeof vc.smoothTime === 'function')
       ? vc.smoothTime(ctx, rafMs, { audible: true })
       : ctx.currentTime;
     if (kind === 'rootFollow') {
@@ -1305,7 +1305,7 @@ const __XenDjStage = (() => {
     const dragRef = P.useRef(null);
     const { grid } = liveGrid(id, metric, 0);
     const FINE_SEGMENTS = 0.5; // a full throw of the jog = ± ½ segment
-    const moveKnob = (/** @type {HTMLDivElement} */ el, v) => {
+    const moveKnob = (/** @type {HTMLDivElement} */ el, /** @type {number} */ v) => {
       const k = el && el.querySelector('b');
       if (k) k.style.left = (50 + v * 50).toFixed(1) + '%';
     };
@@ -1398,8 +1398,8 @@ const __XenDjStage = (() => {
   }
   function LaneNudge({ lane, att, title }) {
     const dragRef = P.useRef(null);
-    const set = v => __XenAttackLanes.set(lane, __XenDjMixMath.clamp(v, -2, 2));
-    const moveKnob = (/** @type {HTMLDivElement} */ el, v) => { const k = el && el.querySelector('b'); if (k) k.style.left = (50 + v * 50).toFixed(1) + '%'; };
+    const set = (/** @type {number} */ v) => __XenAttackLanes.set(lane, __XenDjMixMath.clamp(v, -2, 2));
+    const moveKnob = (/** @type {HTMLDivElement} */ el, /** @type {number} */ v) => { const k = el && el.querySelector('b'); if (k) k.style.left = (50 + v * 50).toFixed(1) + '%'; };
     const finish = (/** @type {Xen.PointerInput} */ e) => {
       const d = dragRef.current;
       if (!d || d.pointerId !== e.pointerId) return;

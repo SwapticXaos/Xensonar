@@ -29,7 +29,7 @@
   /** @typedef {import('../ts/wave/spectralPaint').PaintRenderReport} PaintRenderReport */
   /** @typedef {import('../ts/wave/spectralPaint').CanvasGeometry} CanvasGeometry */
   /** @typedef {import('../ts/wave/spectralPaint').SpaceClickGuard} SpaceClickGuard */
-  const clamp = (x, a, b) => Math.max(a, Math.min(b, x));
+  /** @param {number} a @param {number} b */ const clamp = (x, a, b) => Math.max(a, Math.min(b, x));
   /** Makes an element; `on…` attributes become listeners.
    * @template {keyof HTMLElementTagNameMap} Tag
    * @param {Tag} tag
@@ -60,7 +60,7 @@
     MIN_SEC = 0.25,
     TICK_MS = 30,
     TAU = Math.PI * 2;
-  const svg = (body, w = 20) =>
+  const svg = (/** @type {string} */ body, w = 20) =>
     `<svg aria-hidden="true" focusable="false" viewBox="0 0 20 20" width="${w}" height="${w}" fill="none">${body}</svg>`;
   const ICONS = {
     select:
@@ -278,7 +278,7 @@
       "Morph · M — reshape the spectrum like an image; the sound follows (Phase-Warp) · Double-click here to change cursor style"
     ]
   ];
-  const toolName = (id) => TOOLS.find((t) => t[0] === id)[2].split(/ · | — /)[0];
+  const toolName = (/** @type {string} */ id) => TOOLS.find((t) => t[0] === id)[2].split(/ · | — /)[0];
   /* tools that paint energy (add + grain); with Alt they cut instead */
   const ADD_TOOLS = new Set(["line", "harmonic", "noise", "spray", "stamp", "timbre"]);
   const FIELD_OF = {
@@ -459,7 +459,7 @@
   /** smooth brush profile: 1 inside the hard core, smoothstep to 0 at the rim (d = distance / radius) */
   /* MORPH-STAR-01: drag gestures with a pivot where the stroke starts (not built up by holding) */
   const STAR_MODES = new Set(["radial", "tempo"]);
-  const kern = (d, inner) => {
+  /** @param {number} d @param {number} inner */ const kern = (d, inner) => {
     if (d >= 1) return 0;
     let w = d <= inner ? 1 : (1 - d) / (1 - inner);
     return w * w * (3 - 2 * w);
@@ -500,7 +500,7 @@
     ["custom", "Curve", null, "Your own curve: drag the six points (centre left, rim right)"]
   ];
   const PROFILE_FN = Object.fromEntries(PROFILES.filter((p) => p[2]).map((p) => [p[0], p[2]]));
-  function customTipWeight(t, curve) {
+  function customTipWeight(/** @type {number} */ t, curve) {
     const x = t * (curve.length - 1),
       i = Math.min(curve.length - 2, Math.floor(x)),
       f = x - i;
@@ -561,7 +561,7 @@
     "gradient"
   ]);
   /** true when two immutable Wave Editor document wrappers share the exact same underlying PCM audio (selection/viewport edits create a new wrapper without changing PCM) */
-  function sameAudioDoc(/** @type {Xen.WaveDocument} */ a, b) {
+  function sameAudioDoc(/** @type {Xen.WaveDocument} */ a, /** @type {Xen.WaveDocument} */ b) {
     if (a === b) return true;
     if (!a || !b) return false;
     if (
@@ -602,7 +602,7 @@
     const v = parseInt(String(h || "").replace("#", ""), 16);
     return Number.isFinite(v) ? [(v >> 16) & 255, (v >> 8) & 255, v & 255] : [103, 232, 249];
   };
-  const compRgb = (r, g, b) => {
+  const compRgb = (/** @type {number} */ r, /** @type {number} */ g, /** @type {number} */ b) => {
     const mx = r > g ? (r > b ? r : b) : g > b ? g : b,
       mn = r < g ? (r < b ? r : b) : g < b ? g : b,
       s = mx + mn,
@@ -616,7 +616,7 @@
       clamp(Math.round(cb + dy), 0, 255)
     ];
   };
-  const spectralStopRgb = (profId, t) => {
+  const spectralStopRgb = (profId, /** @type {number} */ t) => {
     const sp = SPEC()?.SPECTRAL_PROFILES,
       p = sp?.[profId] || sp?.turquoise;
     const st = p?.stops;
@@ -675,7 +675,7 @@
   } = __XenTs_spectralPaintWarpAndTimbre;
   const stampToPcm = (stamp, sampleRate = 48000) =>
     __XenTs_spectralPaintWarpAndTimbre.stampToPcm(P(), stamp, sampleRate);
-  const pcmToStamp = (channels, sampleRate = 48000, opts = {}) =>
+  const pcmToStamp = (/** @type {Float32Array[]} */ channels, sampleRate = 48000, opts = {}) =>
     __XenTs_spectralPaintWarpAndTimbre.pcmToStamp(P(), channels, sampleRate, opts);
 
   let _spInstSeq = 0;
@@ -1299,7 +1299,7 @@
       ); /* FORGE-SLEEP-01: the window key listeners live only while the editor listens (not while the Forge is parked) */
       live.add(this);
     }
-    setSpaceOverhangCursor(on) {
+    setSpaceOverhangCursor(/** @type {boolean} */ on) {
       if (typeof document === "undefined" || !document.documentElement) return;
       if (on) {
         if (document.documentElement.dataset.xweSpaceLock !== "true")
@@ -1446,7 +1446,7 @@
       e.preventDefault();
       if (e.repeat) return true;
       const stereo = this.ed.doc.channels.length === 2;
-      let lane = null,
+      let /** @type {number | null} */ lane = null,
         inOverhangOutside = false;
       const geo = this.cachedGeo(),
         r = geo?.rect;
@@ -1482,7 +1482,7 @@
       this.updateCursorImmediate(geo);
       return true;
     }
-    bindScratchCanvas(canvas) {
+    bindScratchCanvas(/** @type {HTMLCanvasElement | null} */ canvas) {
       if (this._boundScratchCanvas === canvas) return;
       if (this._boundScratchCanvas) {
         const old = this._boundScratchCanvas;
@@ -1497,7 +1497,7 @@
         canvas.addEventListener("wheel", this.onWheel, { passive: false });
       }
     }
-    listenKeys(on) {
+    listenKeys(/** @type {boolean} */ on) {
       on = !!on;
       if (this.keysOn === on) return;
       this.keysOn = on;
@@ -1670,7 +1670,7 @@
               );
         const defs = core.FIELD_DEFAULTS,
           fields = {};
-        const neutral = (/** @type {Float32Array[]} */ arr, d) =>
+        const neutral = (/** @type {Float32Array[]} */ arr, /** @type {number} */ d) =>
           arr.every((f) => {
             for (let i = 0; i < f.length; i++) if (f[i] !== d) return false;
             return true;
@@ -1897,7 +1897,7 @@
     /** Smart stereo painting channels:
      - L+R ('all'): synchronous painting on BOTH stereo channels [0, 1].
      - Single-channel ('L' or 'R'): paints on whichever channel lane the pointer gesture actually happens in (never a dead stroke into the wrong lane!). */
-    paintChans(lane) {
+    paintChans(/** @type {number} */ lane) {
       const C = this.session?.C ?? this.ed.doc?.channels?.length ?? 1;
       if (C < 2 || this.ed.channel === "all") return [...Array(Math.max(1, C)).keys()];
       const ch = lane != null ? clamp(lane, 0, C - 1) : this.ed.channel === "R" ? 1 : 0;
@@ -1924,7 +1924,7 @@
     fv() {
       return this.isScratch() ? { lo: 0, hi: 1 } : this.ed.freqView || { lo: 0, hi: 1 };
     }
-    setTool(tool) {
+    /** @param {string} tool */ setTool(tool) {
       if (!TOOLS.some((t) => t[0] === tool)) return;
       this.resetInteractionState({ finishStroke: true, clearHover: false });
       this.tool = tool;

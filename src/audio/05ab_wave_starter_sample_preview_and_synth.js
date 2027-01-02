@@ -1,7 +1,7 @@
 // Split from src/audio/05_live_voice_runtime.js: sample preview owner, granular clock, wave-starter sample buffer, and synth preset runtime.
 const __XenP36SamplePreviewOwner = (() => {
   const active = new WeakMap();
-  function stop(ctx) {
+  function stop(/** @type {AudioContext} */ ctx) {
     const previous = active.get(ctx);
     if (!previous) return false;
     active.delete(ctx);
@@ -19,7 +19,7 @@ const __XenP36SamplePreviewOwner = (() => {
     } catch {}
     return true;
   }
-  function claim(ctx, voice) {
+  function claim(/** @type {AudioContext} */ ctx, voice) {
     stop(ctx);
     active.set(ctx, voice);
     return () => {
@@ -194,7 +194,7 @@ async function dAe(/** @type {import('../ts/live/waveStarterVoice').WaveSampleNo
     return abandon();
   let ticket = null;
   const nodes = [];
-  let source,
+  let /** @type {AudioBufferSourceNode | undefined} */ source,
     liveTone = null,
     grainCancel = null;
   const own = /** @template {AudioNode} Node @param {Node} node */ (node) => (nodes.push(node), node);
@@ -446,8 +446,8 @@ let WW = 0,
   QW = 0,
   YA = 0,
   UW = null,
-  KW = null,
-  Fp = null,
+  /** @type {import('../ts/live/waveStarterVoice').SampleVoiceSpec | null} */ KW = null,
+  /** @type {string | null} */ Fp = null,
   fAe = 0;
 function bAe(e) {
   return encodeURIComponent(e || "unknown-sample").slice(0, 160);
@@ -1042,11 +1042,11 @@ function JW(e) {
   const own = __XenClassicSounds.wave(e);
   return own ? own.count : RAe[e];
 }
-function gL(e, t) {
+function gL(/** @type {string} */ e, t) {
   // CLASSIC-SOUNDS-01: own and changed sounds come first
   return __XenClassicSounds.wave(e)?.voices ?? fL.presets[e] ?? __wave39Empty;
 }
-function CAe(e) {
+function CAe(/** @type {string} */ e) {
   const t = __XenClassicSounds.wave(e)?.strike ?? CH(e);
   return Math.min(4, t.voices.length) + (t.noiseGain > 0 ? 1 : 0);
 }
@@ -1204,7 +1204,7 @@ const __XenHoldCompositeIntegrity = (() => {
     MAX_EVENTS = 96;
   const byPreset = new Map(),
     events = [];
-  function observe(expected, admitted, leadRejected, residentInvalidated, detail) {
+  function observe(expected, /** @type {number} */ admitted, /** @type {boolean} */ leadRejected, /** @type {boolean} */ residentInvalidated, detail) {
     counters.attacks++;
     counters.expectedTones += expected;
     counters.admittedTones += admitted;
@@ -1511,9 +1511,9 @@ const jAe = "__XENSONAR_WAVE_STARTER_SYNTH_FAILOVER_CANDIDATE__",
   GAe = 10;
 let rq = 0,
   aq = 0,
-  JA = null,
-  bL = null;
-function HAe(e) {
+  /** @type {import('../ts/live/waveStarterVoice').SynthCandidate | null} */ JA = null,
+  /** @type {import('../ts/live/waveStarterVoice').SampleVoiceSpec | null} */ bL = null;
+function HAe(/** @type {string} */ e) {
   return e === "sine" || e === "square" || e === "sawtooth" || e === "triangle" ? e : "triangle";
 }
 function D1(/** @type {import('../ts/live/waveStarterVoice').CoreTone} */ e) {
@@ -1693,8 +1693,8 @@ const VAe = "__XENSONAR_WAVE_STARTER_SAMPLE_FAILOVER_CANDIDATE__";
 let cq = 0,
   uq = 0,
   dq = 0,
-  ZA = null,
-  yL = null;
+  /** @type {import('../ts/live/waveStarterVoice').SampleCandidate | null} */ ZA = null,
+  /** @type {import('../ts/live/waveStarterVoice').SampleVoiceSpec | null} */ yL = null;
 function SL(/** @type {{ decision: string; detail: string; pilotReport?: import('../ts/runtime/waveStarterReport').WaveStarterReport | null }} */ e) {
   const t = e.pilotReport;
   return {
@@ -1827,10 +1827,10 @@ const qAe = "__XENSONAR_WAVE_STARTER_FAILOVER_DECISION_GATE__",
     dropWorkletNotReady: 0,
     dropInvalidKind: 0
   };
-function UAe(e) {
+function UAe(/** @type {number | undefined} */ e) {
   return typeof e == "number" && Number.isFinite(e) ? e : null;
 }
-function $Ae(e) {
+function $Ae(/** @type {string} */ e) {
   e === "legacy-admitted"
     ? (Xc.legacyAdmitted += 1)
     : e === "synth-failover"
@@ -2130,7 +2130,7 @@ function AL(/** @type {import('../ts/live/waveStarterVoice').WaveSendDevices} */
   if (mask & 16) e.ensureSchwarmdeuterDevice(e.ctx);
   if (mask & 32) e.ensureMyzelPostFxRouter(e.ctx);
 }
-const is = (e) => (aw(e) ? e : null),
+const is = (/** @type {AudioNode | null} */ e) => (aw(e) ? e : null),
   M8 = /** @type {WeakMap<BaseAudioContext, any>} */ (new WeakMap());
 function ZAe(/** @type {import('../ts/live/waveStarterVoice').WaveSendRequest} */ e, /** @type {import('../ts/live/waveStarterVoice').WaveSendRequest} */ t) {
   return (

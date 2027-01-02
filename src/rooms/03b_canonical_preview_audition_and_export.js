@@ -153,7 +153,7 @@ async function r9e(e) {
       (a.selectionLoopPreviewDurationRef.current = Math.max(0.05, M.durationSec)));
     const __vc = globalThis.__XenVisualClock,
       __vSt = __vc?.create?.(v, a.selectionLoopPreviewStartTimeRef.current);
-    const E = (rafMs) => {
+    const E = (/** @type {number} */ rafMs) => {
       if (
         !__f35633Alive() ||
         !a.selectionLoopPreviewSourceRef.current ||
@@ -269,7 +269,7 @@ async function o9e(e) {
     (a.sourceAuditionDurationRef.current = L));
   const __vc = globalThis.__XenVisualClock,
     __vSt = __vc?.create?.(w, a.sourceAuditionStartTimeRef.current);
-  const O = (rafMs) => {
+  const O = (/** @type {number} */ rafMs) => {
     if (!__f35633Alive() || !a.sourceAuditionSourceRef.current || !a.sourceAuditionCtxRef.current)
       return;
     const T =
@@ -488,7 +488,7 @@ function __mlSetLiveTrackVolume(/** @type {string} */ trackId, /** @type {number
   // Include the current solo state; avoid recalculating any stem buffer.
   return __mlApplyLiveSolo(__mlSoloTrackId);
 }
-function __mlToggleDrums(enabled) {
+function __mlToggleDrums(/** @type {boolean} */ enabled) {
   __mlDrumsAudible = !!enabled;
   const playing = b9e();
   if (!playing?.stemGains) return false;
@@ -499,7 +499,7 @@ function __mlToggleDrums(enabled) {
   );
   return true;
 }
-function __mlSubscribe(e) {
+function __mlSubscribe(/** @type {import('../ts/runtime/react').SetState<string>} */ e) {
   __mlPhaseListeners.add(e);
   e(__mlPhase);
   return () => __mlPhaseListeners.delete(e);
@@ -581,7 +581,7 @@ async function B9e(/** @type {Xen.Props<'materialExport' | 'loopComposer'>} */ e
       referenceBpm: e.referenceBpm
     }),
     r = $M(e.materialExport.adapterId, Ly(n, t.blob, e.canonicalProducer));
-  let a;
+  let /** @type {Xen.MaterialEntry} */ a;
   try {
     // An editable Melodic project is NOT the exported snapshot. The actual WAV blob must be durable
     // before its Root Follow membership (a localStorage reference) can be published.

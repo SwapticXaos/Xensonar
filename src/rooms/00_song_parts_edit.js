@@ -41,10 +41,10 @@ function __xenSongPartsEditFactory(/** @type {Storage | null} */ storage=null){
      below 0), it takes the nearest grid line where it still fits; none fits: unchanged (before, the end was cut and the Taktometer squeezed) */
   if(edge==='move'){
    const len=e-s;let ns=snapTime(s,grid,mode);
-   if(ns<0||ns+len>total+1e-6){let best=null;for(const t of g)if(t>=0&&t+len<=total+1e-6&&(best==null||Math.abs(t-s)<Math.abs(best-s)))best=t;if(best==null)return range;ns=best}
+   if(ns<0||ns+len>total+1e-6){let /** @type {number | null} */ best=null;for(const t of g)if(t>=0&&t+len<=total+1e-6&&(best==null||Math.abs(t-s)<Math.abs(best-s)))best=t;if(best==null)return range;ns=best}
    return {startSec:ns,durationSec:len};
   }
-  const nearestMatching=(/** @type {number} */ target,/** @type {(t: number) => boolean} */ pred)=>{let best=null;for(const t of g)if(pred(t)&&(best==null||Math.abs(t-target)<Math.abs(best-target)))best=t;return best};
+  const nearestMatching=(/** @type {number} */ target,/** @type {(t: number) => boolean} */ pred)=>{let /** @type {number | null} */ best=null;for(const t of g)if(pred(t)&&(best==null||Math.abs(t-target)<Math.abs(best-target)))best=t;return best};
   if(edge==='end'){
    const cand=nearestMatching(e,t=>t>=s+minGap&&t<=total+1e-6);
    if(cand!=null)e=cand;
@@ -52,7 +52,7 @@ function __xenSongPartsEditFactory(/** @type {Storage | null} */ storage=null){
   }else if(edge==='start'){
    const cand=nearestMatching(s,t=>t>=0&&t<=e-minGap);
    if(cand!=null)s=cand;
-   else{let prev=null;for(const t of g)if(t>=0&&t<e-.05)prev=t;if(prev!=null)s=prev}
+   else{let /** @type {number | null} */ prev=null;for(const t of g)if(t>=0&&t<e-.05)prev=t;if(prev!=null)s=prev}
   }else{
    const hasAnchor=anchorTime!=null&&Number.isFinite(Number(anchorTime));
    if(hasAnchor){
@@ -63,7 +63,7 @@ function __xenSongPartsEditFactory(/** @type {Storage | null} */ storage=null){
      e=sa;
      const cand=nearestMatching(s,t=>t>=0&&t<=e-minGap);
      if(cand!=null)s=cand;
-     else{let prev=null;for(const t of g)if(t>=0&&t<e-.05)prev=t;if(prev!=null)s=prev}
+     else{let /** @type {number | null} */ prev=null;for(const t of g)if(t>=0&&t<e-.05)prev=t;if(prev!=null)s=prev}
     }else{
      s=sa;
      const cand=nearestMatching(e,t=>t>=s+minGap&&t<=total+1e-6);
@@ -345,7 +345,7 @@ function __xenSongPartsEditFactory(/** @type {Storage | null} */ storage=null){
  function subdivideEvery(parts,i,nBars,grid,total){
   const out=parts.map(clean),p=out[i];if(!p||!(nBars>0)||!Number.isFinite(nBars))return parts;const eps=.05;
   const bars=(grid?.bars??[]).filter(t=>t>p.startSec+eps&&t<p.endSec-eps),first=(grid?.bars??[]).find(t=>t>=p.startSec-eps)??p.startSec;
-  let cuts;
+  let /** @type {number[]} */ cuts;
   if(Math.abs(nBars-Math.round(nBars))<1e-9)cuts=bars.filter((t,i)=>(grid?.mixed?i+(bars[0]===first?0:1):Math.round((t-first)/Math.max(.05,grid?.barSec||2)))%Math.round(nBars)===0);
   else{/* a fraction of bars (1.5, 2.25 …): counted in segments of the grid when it divides into whole segments, else in time */
    const S=Math.max(1,p.segmentsPerBar||grid?.segmentsPerBar||1),step=nBars*S,segs=(grid?.segments??[]).filter(t=>t>=first-eps&&t<p.endSec-eps);
@@ -414,7 +414,7 @@ function __xenSongPartsEditFactory(/** @type {Storage | null} */ storage=null){
  */
  function unitForRange(parts,a,b){
   if(!Array.isArray(parts)||!(b>a))return null;const eps=Math.max(.06,(b-a)*.02);
-  const lo=u=>Math.min(u.startSec,u.loopStartSec??u.startSec),hi=u=>Math.max(u.endSec,u.loopEndSec??u.endSec),inside=u=>a>=lo(u)-eps&&b<=hi(u)+eps;
+  const lo=(/** @type {import('../ts/wave/songParts').PartSection} */ u)=>Math.min(u.startSec,u.loopStartSec??u.startSec),hi=(/** @type {import('../ts/wave/songParts').PartSection} */ u)=>Math.max(u.endSec,u.loopEndSec??u.endSec),inside=(/** @type {import('../ts/wave/songParts').PartSection} */ u)=>a>=lo(u)-eps&&b<=hi(u)+eps;
   for(const p of parts){if(!inside(p))continue;
    const subs=/** @type {import('../ts/wave/songParts').PartSection[]} */ (p.subParts)?.length>1?/** @type {import('../ts/wave/songParts').PartSection[]} */ (p.subParts):[];const k=subs.findIndex(inside);
    return k>=0?{part:p,sub:subs[k],subIndex:k}:{part:p,sub:null,subIndex:-1}}
@@ -467,7 +467,7 @@ function __xenSongPartsEditFactory(/** @type {Storage | null} */ storage=null){
  * @param {{ startSec: number; endSec: number } | null | undefined} range
  * @returns {import('../ts/wave/songParts').PitchLines | null}
  */
- function tonalFor(asset,range){if(!range)return null;let best=null,bo=0;for(const t of tonalList(asset)){const o=Math.min(t.endSec,range.endSec)-Math.max(t.startSec,range.startSec);
+ function tonalFor(asset,range){if(!range)return null;let /** @type {import('../ts/wave/songParts').PitchLines | null} */ best=null,bo=0;for(const t of tonalList(asset)){const o=Math.min(t.endSec,range.endSec)-Math.max(t.startSec,range.startSec);
    if(o<=0)continue;const f=Math.min(o/Math.max(1e-9,t.endSec-t.startSec),o/Math.max(1e-9,range.endSec-range.startSec));if(f>=.8&&f>bo){bo=f;best=t}}return best}
 /**
  * @param {Xen.SourceAsset | null | undefined} asset
@@ -484,7 +484,7 @@ function __xenSongPartsEditFactory(/** @type {Storage | null} */ storage=null){
  const usesSharedSnap=typeof localStorage!=='undefined'&&storage===localStorage&&typeof globalThis.__XenMaskSnap==='object'&&globalThis.__XenMaskSnap!==null;
  function snapMode(){
   if(usesSharedSnap)return globalThis.__XenMaskSnap.getSnapMode();
-  let v=null;if(storage){try{v=storage.getItem(SNAP_KEY)}catch{}}
+  let /** @type {string | null} */ v=null;if(storage){try{v=storage.getItem(SNAP_KEY)}catch{}}
   if(v==null)v=snapMem;
   return normSnap(v);
  }
@@ -536,7 +536,7 @@ function __xenSongPartsEditFactory(/** @type {Storage | null} */ storage=null){
   const first=sorted[0],last=sorted[sorted.length-1];
   const band=Math.max(.20,Math.min(.42,Number(insertBandRatio)||.30));
   const capPx=Number.isFinite(Number(maxEdgePx))&&Number(maxEdgePx)>0?Number(maxEdgePx):36;
-  let /** @type {import('../ts/wave/songParts').ReorderOperation} */ operation,target;
+  let /** @type {import('../ts/wave/songParts').ReorderOperation} */ operation,/** @type {import('../ts/wave/songParts').PartBlock} */ target;
   if(pointerX<first.left){operation='insert-before';target=first}
   else if(pointerX>last.right){operation='insert-after';target=last}
   else{
@@ -562,7 +562,7 @@ function __xenSongPartsEditFactory(/** @type {Storage | null} */ storage=null){
    }
   }
   const insertX=operation==='insert-before'?target.left:operation==='insert-after'?target.right:(target.left+target.right)/2;
-  let leftNeighborIndex=null,rightNeighborIndex=null;
+  let /** @type {number | null} */ leftNeighborIndex=null,/** @type {number | null} */ rightNeighborIndex=null;
   if(operation==='insert-before'||operation==='insert-after'){
    const withoutDragged=sorted.filter(it=>it.index!==draggedIndex);
    const pos=withoutDragged.findIndex(it=>it.index===target.index);

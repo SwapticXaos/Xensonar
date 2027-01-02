@@ -44,8 +44,8 @@
   scopeSeg.append(...scopeBtns);scopeWrap.append(scopeSeg);
   const unbakedBanner=$('div',{class:'xwe-send-warn','data-xwe-send-unbaked':'true',hidden:true},'Unbaked spectral strokes or FX chain are not included until Apply / Bake.');
   const feedbackEl=$('div',{class:'xwe-send-feedback',role:'status','aria-live':'polite','data-xwe-send-feedback':'true',hidden:true});
-  const setFeedback=(msg,kind='ok')=>{if(!feedbackEl)return;if(!msg){feedbackEl.hidden=true;feedbackEl.textContent='';return}feedbackEl.hidden=false;feedbackEl.dataset.kind=kind;feedbackEl.textContent=msg};
-  const makeRow=(key,label,sub,tone,iconKey,onRun)=>{
+  const setFeedback=(/** @type {string} */ msg,kind='ok')=>{if(!feedbackEl)return;if(!msg){feedbackEl.hidden=true;feedbackEl.textContent='';return}feedbackEl.hidden=false;feedbackEl.dataset.kind=kind;feedbackEl.textContent=msg};
+  const makeRow=(/** @type {string} */ key,/** @type {string} */ label,/** @type {string} */ sub,/** @type {string} */ tone,/** @type {string} */ iconKey,onRun)=>{
    const btn=$('button',{type:'button',class:'xwe-send-row','data-xwe-send-action':key,'data-tone':tone});
    const icon=$('span',{class:'xwe-send-row-icon','aria-hidden':'true','data-xwe-send-icon':iconKey});
    icon.innerHTML=WAVE_UI_ICONS[iconKey]||'';
@@ -122,7 +122,7 @@
 
   const filterBox=$('div',{class:'xwe-send-carrier-filter','data-xwe-send-carrier-filter':'true',hidden:!this.sendFilterOpen});
   const filterGrid=$('div',{class:'xwe-send-filter-grid'});
-  const makeSlider=(key,label,min,max,step,fmtVal)=>{
+  const makeSlider=(/** @type {string} */ key,/** @type {string} */ label,/** @type {number} */ min,/** @type {number} */ max,/** @type {number} */ step,fmtVal)=>{
    const wrap=$('label',{class:'xwe-send-filter-field'});
    const top=$('span',{class:'xwe-send-filter-top'});
    const lbl=$('span',{},label);
@@ -268,7 +268,7 @@
   }
   return this.audioContext;
  }
- async preview(mode,opts){let playTok=0;try{if(mode!=='chain'&&this.controller)this.abort('choice');this.stopAudio({keepContext:true});this.options.stopSourcePreview?.();playTok=++this.playToken;
+ async preview(/** @type {string} */ mode,opts){let playTok=0;try{if(mode!=='chain'&&this.controller)this.abort('choice');this.stopAudio({keepContext:true});this.options.stopSourcePreview?.();playTok=++this.playToken;
    if(mode==='document'&&this.paint?.dirty&&!this.paint?.bypassPreview&&this.paint?.needsRender?.()){
     this._previewPreparing=true;
     this.syncPlayButtonUI();
@@ -574,7 +574,7 @@
    this.syncExportUI();
   }
  }
- download(/** @type {Blob} */ blob,name){const url=URL.createObjectURL(blob),a=$('a',{href:url,download:name});a.click();setTimeout(()=>URL.revokeObjectURL(url),30000)}
+ download(/** @type {Blob} */ blob,/** @type {string} */ name){const url=URL.createObjectURL(blob),a=$('a',{href:url,download:name});a.click();setTimeout(()=>URL.revokeObjectURL(url),30000)}
  /* MTW-03 Pitch / Time for the selection (or the whole file): the SAME offline pitch engine as the Material Track and Room IV (granular, windowed sinc, transient guard), so a
     material sounds the same wherever it is retuned. Pitch as a ratio or in cents (microtonal: any value); length as a factor, pitch kept. Order as in Room IV, so no band is lost:
     longer = lengthen by resampling first, then shift up; shorter = shift down first, then shorten by resampling. Resampling uses the browser's own decoder (the audio is declared
@@ -590,7 +590,7 @@
   const button=this.pitchButton;if(button)button.disabled=true;this.setNotice('Rendering pitch / time …');
   try{
    let data=wtt.buildMirroredPaddingChannels(doc.channels,picked,a,b,PAD,sr);
-   const resample=async chs=>{const want=Math.max(1,Math.round(chs[0].length*s)),fake=Math.round(sr/s),Offline=root.OfflineAudioContext||root.webkitOfflineAudioContext;
+   const resample=async (/** @type {Float32Array[]} */ chs)=>{const want=Math.max(1,Math.round(chs[0].length*s)),fake=Math.round(sr/s),Offline=root.OfflineAudioContext||root.webkitOfflineAudioContext;
     const bytes=core().encodeWav({channels:chs,sampleRate:fake,frames:chs[0].length},{format:'float32'}),buf=await new Offline(chs.length,1,sr).decodeAudioData(bytes);
     return chs.map((_,i)=>{const d=buf.getChannelData(Math.min(i,buf.numberOfChannels-1)),o=new Float32Array(want);o.set(d.subarray(0,Math.min(want,d.length)));return o})};
    let attacks=-1,xsBackend='';
@@ -610,7 +610,7 @@
   catch(error){this.setNotice('Pitch / Time failed, nothing was changed: '+(error?.message||error))}
   finally{if(button)button.disabled=false}}
  /* a short visible line under the Pitch / Time controls (the editor status itself is for screen readers) */
- setNotice(text){this.setStatus(text);if(this.pitchNotice)this.pitchNotice.textContent=text}
+ setNotice(/** @type {string} */ text){this.setStatus(text);if(this.pitchNotice)this.pitchNotice.textContent=text}
  /* MTW-03: move the caret or both ends of the selection to the nearest zero crossing (within 5 ms), so that cuts, mutes and pastes do not click */
  snapZero(){const d=this.doc;if(!d?.frames)return;const win=Math.max(8,Math.round(d.sampleRate*.005)),chs=this.channel==='all'||d.channels.length<2?d.channels:[d.channels[this.channel==='R'?1:0]],sel=d.selection;
   const s=core().zeroCrossing(chs,sel.start,win),e=sel.end>sel.start?Math.max(s,core().zeroCrossing(chs,sel.end,win)):s;
@@ -655,7 +655,7 @@
     input.value=recipe[i+1];input.nextElementSibling.textContent=input.value+'%';
    });
   });
-  const run=mode=>this.runDetailRepair(mode);
+  const run=(/** @type {string} */ mode)=>this.runDetailRepair(mode);
   const actions=$('div',{class:'xwe-edit-grid'});
   const preview=button('Preview',()=>run('play')),diff=button('Difference',()=>run('diff'),{title:'Listen to the repaired audio minus the current audio'});
   const compare=button('Before',()=>{const n=this.detailNode;if(n?.compareGrid){n.compareGrid(!n.originalActive);compare.setAttribute('aria-pressed',String(n.originalActive))}});
@@ -684,7 +684,7 @@
   ui.preview.textContent='Preview';ui.diff.textContent='Difference';
   ui.compare.disabled=true;ui.compare.setAttribute('aria-pressed','false');
  }
- runCoreWorkerJob(body,payload,transferables,/** @type {AbortSignal} */ signal,progress,fallbackFn,workerErrorMsg){
+ runCoreWorkerJob(/** @type {string} */ body,payload,transferables,/** @type {AbortSignal} */ signal,progress,fallbackFn,/** @type {string} */ workerErrorMsg){
   return new Promise((resolve,reject)=>{
    let handle=null;
    try{handle=this.paint?.spawnCoreWorker?.(body)||null}catch{handle=null}
@@ -696,7 +696,7 @@
    }
    const worker=handle.worker;
    const cancel=()=>finish(null,new DOMException('Canceled','AbortError'));
-   const finish=(result,error)=>{
+   const finish=(result,/** @type {DOMException | Error | null} */ error)=>{
     signal.removeEventListener('abort',cancel);handle.dispose();if(error)reject(error);else resolve(result);
    };
    signal.addEventListener('abort',cancel,{once:true});
@@ -725,9 +725,9 @@
    'Repair worker failed.'
   );
  }
- async runDetailRepair(mode){
+ async runDetailRepair(/** @type {string} */ mode){
   const ui=this.detailUI,doc=this.doc;if(!ui||!doc)return;
-  const show=text=>{ui.info.textContent=text;this.setStatus(text)};
+  const show=(/** @type {string} */ text)=>{ui.info.textContent=text;this.setStatus(text)};
   if(this.detailJob||this.detailNode&&this.detailMode===mode&&mode!=='apply'){
    this.stopDetailRepair();show('Stopped.');return;
   }

@@ -104,7 +104,7 @@ async function __xenCreateMasterPCMRecorder(/** @type {AudioContext | null | und
   await __xenPcmModuleReady(ctx);
   const ownsInput = !directTap;
   const input = directTap || ctx.createMediaStreamSource(captureStream);
-  let worklet,silence;
+  let worklet,/** @type {GainNode} */ silence;
   try {worklet = new AudioWorkletNode(ctx, 'xensonar-master-pcm-v2', {
     numberOfInputs:1, numberOfOutputs:1, outputChannelCount:[1],
     channelCount:2, channelCountMode:'explicit'
@@ -112,10 +112,10 @@ async function __xenCreateMasterPCMRecorder(/** @type {AudioContext | null | und
   silence = ctx.createGain();
   } catch(error) {try{worklet?.disconnect();worklet?.port.close()}catch{}if(ownsInput)try{input.disconnect()}catch{}throw error}
   silence.gain.value = 0;  // keep capture alive, never add the take to live sound
-  let cleanupTimer = null, finished = false, aborted = false;
+  let /** @type {number | null} */ cleanupTimer = null, finished = false, aborted = false;
   /** @type {import('../ts/runtime/longRecording').LongTakeWriter | null} */
   let activeSink = longSessionSink || null;
-  let spilloverPromise = null, spilloverStarted = false, spilloverError = null;
+  let /** @type {Promise<import('../ts/runtime/longRecording').LongTakeWriter | null> | null} */ spilloverPromise = null, spilloverStarted = false, spilloverError = null;
   const spillThreshold = spilloverOptions && Number(spilloverOptions.thresholdFrames) > 0 && typeof spilloverOptions.createSink === 'function'
     ? Math.round(Number(spilloverOptions.thresholdFrames))
     : Infinity;
@@ -306,7 +306,7 @@ async function __xenCreateMasterPCMRecorder(/** @type {AudioContext | null | und
     // Discarded takes have no onstop handler; release raw blocks immediately.
     if(recorder.onstop)recorder.onstop();else recorder.release();
   }
-  function fail(error) {
+  function fail(/** @type {Error} */ error) {
     if (finished) return;
     finished = true; recorder.state='inactive'; dispose();captureStatus.state='error';
     recorder.chunks=[];
@@ -344,7 +344,7 @@ async function __xenCreateMasterPCMRecorder(/** @type {AudioContext | null | und
 
 // Shared codec-free recorder export/Forge bridge; serialize cooperatively.
 // Crop is frame-indexed and does not quantize, normalize, resample or remix stereo.
-async function __xenRecorderFloatWav(/** @type {Float32Array} */ left,/** @type {Float32Array} */ right,rate,cancelled=()=>false){
+async function __xenRecorderFloatWav(/** @type {Float32Array} */ left,/** @type {Float32Array} */ right,/** @type {number} */ rate,cancelled=()=>false){
  if(left.length!==right.length||!left.length||left.length*8>0xffffffff-36)throw Error('Invalid Float32 WAV size');
  const header=globalThis.__XenWav.float32StereoHeader(left.length,rate);
  const parts=[header];

@@ -480,7 +480,7 @@ function L7e({
     ]
   });
 }
-function SA(e) {
+function SA(/** @type {number} */ e) {
   return Math.max(0, Math.min(1, e));
 }
 
@@ -507,7 +507,7 @@ function D7e(e) {
       [o]
     ),
     f = P.useCallback(
-      (y, x) => {
+      (/** @type {number} */ y, /** @type {number} */ x) => {
         const A = d.current?.getBoundingClientRect();
         !A ||
           A.width <= 0 ||
@@ -645,7 +645,7 @@ function D7e(e) {
     })
   });
 }
-function N7e(e, t) {
+function N7e(e, /** @type {string} */ t) {
   return t
     ? (e.find((n) => n.id === t) ?? (t.startsWith("carrier-integral-") ? null : tw(e)))
     : tw(e);
@@ -862,7 +862,7 @@ async function H7e(/** @type {Xen.Props<'loopComposer'>} */ e) {
 }
 /* SFML-P8 receiver: distinct queue/verified-chooser/composer-submitted acknowledgements.
    A queued React state update is not a persisted composer commit or audible PCM. */
-function __xenSfmlAckP8(ticket, stage, /** @type {string | null} */ reason = null) {
+function __xenSfmlAckP8(ticket, /** @type {string} */ stage, /** @type {string | null} */ reason = null) {
   if (!ticket?.transferId || !ticket.entryId) return;
   const ack = {
     schemaVersion: 1,
@@ -879,7 +879,7 @@ function __xenSfmlAckP8(ticket, stage, /** @type {string | null} */ reason = nul
     new CustomEvent("xensonar:carrier-integral-melodic-pink-export-ack", { detail: ack })
   );
 }
-function __xenSfmlPendingP8(entryId) {
+function __xenSfmlPendingP8(/** @type {string} */ entryId) {
   try {
     const ticket = JSON.parse(window.sessionStorage.getItem(OR) || "null");
     return ticket?.schemaVersion === 1 &&
@@ -1100,7 +1100,7 @@ function K7e(/** @type {Xen.Props<'onMutateLoopComposer' | 'loopComposer'>} */ e
     [y, x] = P.useState(null),
     [A, M] = P.useState("scattered"),
     v = cB((H) => H.entries),
-    w = P.useCallback((H) => {
+    w = P.useCallback((/** @type {string} */ H) => {
       const q = H.toLowerCase();
       return (
         q.startsWith("carrier-integral-") || q.includes("spectralforge-raw-oscillator-material")
@@ -1118,7 +1118,7 @@ function K7e(/** @type {Xen.Props<'onMutateLoopComposer' | 'loopComposer'>} */ e
     !e.materialEntries.some((H) => H.id === a) && !w(a) && o(tw(e.materialEntries)?.id ?? "");
   }, [e.materialEntries, w, a]);
   const R = P.useCallback(
-      (H) => {
+      (/** @type {string} */ H) => {
         e.onMutateLoopComposer(() => {}, H, { history: !1 });
       },
       [e.onMutateLoopComposer]
@@ -1490,17 +1490,17 @@ function K7e(/** @type {Xen.Props<'onMutateLoopComposer' | 'loopComposer'>} */ e
 function hQe(e) {
   typeof window > "u" || window.dispatchEvent(new CustomEvent(nF, { detail: { tuning: e } }));
 }
-function fQe(e) {
+function fQe(/** @type {number} */ e) {
   return Math.max(0, Math.min(1, e));
 }
-function U$(/** @type {Xen.LoopComposer} */ e, t) {
+function U$(/** @type {Xen.LoopComposer} */ e, /** @type {number} */ t) {
   const n = Xa(e);
   return Math.max(0, Math.min(n, t));
 }
-function Ed(/** @type {Xen.LoopComposer} */ e, t, n) {
+function Ed(/** @type {Xen.LoopComposer} */ e, /** @type {number} */ t, /** @type {number} */ n) {
   return __CP.snapUnitToGuideMarkers(t, Xa(e), Li(e), n, ni({ ...e, segmentCount: e.timeGuideMarkers.length || e.beatsPerBar }));
 }
-function gQe(/** @type {Xen.LoopComposer} */ e, t, n) {
+function gQe(/** @type {Xen.LoopComposer} */ e, /** @type {number} */ t, /** @type {number} */ n) {
   return U$(e, Ed(e, t, n));
 }
 function mD(/** @type {HTMLCanvasElement} */ e, /** @type {Xen.LoopComposer} */ t) {
@@ -1561,8 +1561,8 @@ function wx(e, t, n, r, a = {}) {
     I = y ? XL(r, p, b, r.selectedTrackId, r.selectedNoteId) : [],
     E = i ? I.filter((O) => O.trackId === r.selectedTrackId) : I,
     F = i ? E : I;
-  let L = null,
-    B = null;
+  let /** @type {Xen.ComposerNote | null} */ L = null,
+    /** @type {import('../ts/runtime/melodicLoopDomain').MelodicNoteRect | null} */ B = null;
   if (y) {
     const O = r.notes
       .filter((T) => r.activeTrackIds.includes(T.trackId))

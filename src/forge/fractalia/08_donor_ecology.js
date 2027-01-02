@@ -1,9 +1,9 @@
 /* F4.1 pilot: the donor owns the sound; Fractalia shapes its spectral families.
    No extra oscillators, frequency rounding, synthetic noise or mutation of PCM. */
 function createFractaliaDonorEnvelope(atlas, referenceHz, amount) {
- const p=atlas.recipe.params,clamp=(x,a,b)=>Math.max(a,Math.min(b,x));
+ const p=atlas.recipe.params,/** @param {number} x @param {number} a @param {number} b */ clamp=(x,a,b)=>Math.max(a,Math.min(b,x));
  const rows=atlas.material.rows,base=atlas.relations.base;
- const point=(points,u)=>{const x=u*(points.length-1),a=Math.floor(x),b=Math.min(a+1,points.length-1),f=x-a;
+ const point=(points,/** @type {number} */ u)=>{const x=u*(points.length-1),a=Math.floor(x),b=Math.min(a+1,points.length-1),f=x-a;
   const q={};for(const k of ['center','width','mass','near','branch','bend'])q[k]=points[a][k]*(1-f)+points[b][k]*f;return q;};
  return ({bins,binHz,ageSec})=>{
   const u=p.motion===0?0:clamp(ageSec/atlas.evolutionSec,0,1),gains=new Float64Array(bins);
@@ -34,7 +34,7 @@ function fractaliaDonorSnapshot() {
  const runtime=Vt.getSnapshot(),config=__F341Workbench.getConfig();
  const source=runtime.model?.hybrid?.sourceGrains??runtime.model?.hybrid;
  const ready=!!(runtime.source&&source?.samples?.length)&&runtime.phase!=='analyzing';
- const key=JSON.stringify([runtime.sourceRevision,runtime.modelRevision,ready,__F353SourceIdentity.key(runtime.source),config.regions,config.sourceKey]);
+ const key=JSON.stringify([runtime.sourceRevision,runtime.modelRevision,ready,__F353SourceIdentity.key(/** @type {any} */ (runtime.source)),config.regions,config.sourceKey]);
  return {runtime,source,config,key,ready,name:runtime.source?.fileName||'Donor'};
 }
 async function renderFractaliaDonorPCM({grid,durationSec,previewPitchRatio=1,atlas,sampleRate,check,onProgress}) {
@@ -42,7 +42,7 @@ async function renderFractaliaDonorPCM({grid,durationSec,previewPitchRatio=1,atl
  if(!captured.ready)throw Error('Prepare a donor in the donor tile first. Fractalia uses its active sample.');
  const valid=()=>{check();if(fractaliaDonorSnapshot().key!==captured.key)throw new DOMException('Donor changed during Fractalia rendering','AbortError');};
  valid();
- const preset=__F341PresetCatalog.presets.find(p=>p.id==='material-flow');
+ const preset=/** @type {any} */ (__F341PresetCatalog.presets.find(p=>p.id==='material-flow'));
  const config={version:2,preset:'material-flow',params:{...__F341PresetCatalog.defaults,...preset.values},regions:captured.config.regions.map(r=>({...r})),sourceKey:captured.config.sourceKey};
  const plan=__ForgeF33.buildCarrierSupportPlan(grid,durationSec);
  if(!plan.bands.some(b=>b.gainCurve.some(v=>v>0)))throw Error('The carrier figure is empty.');

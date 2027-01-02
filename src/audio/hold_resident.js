@@ -32,7 +32,7 @@ const __XenHoldResident=(()=>{
   failed.set(s.key,{signature:s.signature,gestureStartAtMs:s.gestureStartAtMs,ctx:s.ctx,until:performance.now()+400,pulse:reason==='incomplete'?s.index:Infinity});
   stop(s);s.unsupported=true;}
  function clear(){__XenNodalSurfaces.stopHoldClocks?.();failed.clear();for(const s of [...sessions.values()])stop(s)}
- function session(key,/** @type {Xen.HoldGesture} */ gesture,/** @type {BaseAudioContext} */ ctx,/** @type {number[]} */ pattern,preset,hz,/** @type {import('../ts/live/holdGesture').HoldPitch | null} */ pitchState,/** @type {Xen.LiveParams} */ gradientState,slotVolumes,slotMicrotiming){
+ function session(/** @type {string} */ key,/** @type {Xen.HoldGesture} */ gesture,/** @type {BaseAudioContext} */ ctx,/** @type {number[]} */ pattern,preset,hz,/** @type {import('../ts/live/holdGesture').HoldPitch | null} */ pitchState,/** @type {Xen.LiveParams} */ gradientState,/** @type {number[]} */ slotVolumes,slotMicrotiming){
   if(typeof __XenSynthRegistry!=='undefined'&&__XenSynthRegistry.isDirectProvider(preset)){stop(sessions.get(key));return null;}
   const vols=__xenHoldVolumeVector(slotVolumes,pattern.length),micros=__xenHoldMicroVector(slotMicrotiming,pattern.length);
   __XenNodalSurfaces.syncHoldClock?.(key.startsWith('klaviatur:')?'keyboard':'wave',gesture,pattern,preset,ctx,hz,pitchState,vols,micros);
@@ -150,7 +150,7 @@ const __XenHoldResident=(()=>{
    reject(session, 'plan-post');
   }
  }
- function modulate(name,x,xNormalized){
+ function modulate(/** @type {string} */ name,/** @type {number} */ x,/** @type {number} */ xNormalized){
   for(const s of sessions.values())if(s.key.startsWith(name+':')&&s.sealed&&s.gradientEnabled&&s.program?.some(p=>p.rebuild)){
    // Lightweight audio-rate target transport. No new preparation or slot clock.
    if(__XenHoldXLivePairExperiment&&Number.isFinite(xNormalized))for(const host of s.hosts)if(s.epochs.get(host)===host.epoch&&host.node?.port)
@@ -159,6 +159,6 @@ const __XenHoldResident=(()=>{
    __XenHoldMod.request(s,records,s.program.map(p=>p.frame-/** @type {number} */ (s.captureFrame)),__XenHoldXLivePairExperiment?xNormalized:null);
   }
  }
- return{modulate,isCurrent:s=>sessions.get(s.key)===s,session,capture,reject,peek:key=>sessions.get(key)||null,stopKey:key=>{failed.delete(key);stop(sessions.get(key))},clear,
+ return{modulate,/** @param {Xen.HoldSession} s */ isCurrent:s=>sessions.get(s.key)===s,session,capture,reject,peek:(/** @type {string} */ key)=>sessions.get(key)||null,stopKey:(/** @type {string} */ key)=>{failed.delete(key);stop(sessions.get(key))},clear,
   diagnostics:()=>({sessions:sessions.size,armed:[...sessions.values()].filter(s=>s.armed).length,pending:[...sessions.values()].filter(s=>s.sealed&&!s.armed).length,totals:{...totals},lastRejects:lastRejects.slice()})};
 })();

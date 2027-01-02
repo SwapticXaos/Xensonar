@@ -60,23 +60,23 @@ function C2(e) {
     )
   );
 }
-const eu = (e) => Math.max(1, Math.min(256, Math.round(Number.isFinite(e) ? e : 24)));
-function Pw(e) {
+/** @param {number} e */ const eu = e => Math.max(1, Math.min(256, Math.round(Number.isFinite(e) ? e : 24)));
+function Pw(/** @type {number} */ e) {
   return Array.from({ length: eu(e) }, () => 1);
 }
-function Oie(e) {
+function Oie(/** @type {number} */ e) {
   return Pw(e).map((t, n) => (n >= 1 && n <= 4 ? 0 : t));
 }
-function _ie(e) {
+function _ie(/** @type {number} */ e) {
   return Array.from({ length: eu(e) }, (_, i) => (i === 0 ? 1 : 0));
 }
-function zie(e) {
+function zie(/** @type {number} */ e) {
   return Pw(e).map((t, n) => {
     const r = n % 6;
     return r === 0 || r === 2 || r === 3 ? 1 : 0;
   });
 }
-function jie(e) {
+function jie(/** @type {number} */ e) {
   return Pw(e).map((t, n) => (n % 2 === 1 ? 1 : 0));
 } /* THUNDER-HPM01: small, non-destructive named-memory controls inside each existing R4 Hold editor. */
 function __xenGetHoldPatternMemory() {
@@ -215,14 +215,14 @@ function __XenHPM01Controls({
         (x.mainStepOffsets?.some((v) => v !== 0) ? " · fine-tuned" : "") +
         (x.mainMutedDegrees?.length ? " · grid mutes saved" : "")
       : "No grid metadata";
-  const select = (id) => {
+  /** @param {string} id */ const select = id => {
     setSelected(id);
     setBaseline(null);
     const row = rows.find((r) => r.id === id) || factory.find((r) => r.id === id);
     setName(row?.name || "");
     setMessage("");
   };
-  const button = (label, action, disabled = false, title = "") =>
+  const button = (/** @type {string} */ label, action, disabled = false, title = "") =>
     u.jsx(
       "button",
       {
@@ -481,10 +481,10 @@ function __XenHPM01Controls({
 /* THUNDER-HPM02-EDITOR01: a large, optional editing surface backed by the canonical
    R4 patterns. Reference pitches are guides, never an enforced tuning or Grid reset.
    For non-octave custom tunings, show only their real degrees within +/-1200 cents. */
-function __xenHoldDetailReferences(mode, origin) {
+function __xenHoldDetailReferences(/** @type {string} */ mode, origin) {
   const out = [],
     seen = new Set();
-  const add = (cents, label, muted = false) => {
+  const add = (/** @type {number} */ cents, /** @type {string} */ label, muted = false) => {
     if (!Number.isFinite(cents) || Math.abs(cents) > 1200.00001) return;
     const n = Math.round(cents * 1000) / 1000;
     const key = n + "|" + label;
@@ -559,10 +559,10 @@ function __xenHPM03PreviewPatternEvents({
 const __xenHPM04WaveCache = new WeakMap();
 function __xenHPM04WarmVoice(
   /** @type {BaseAudioContext} */ ctx,
-  hz,
+  /** @type {number} */ hz,
   at,
-  duration,
-  gain,
+  /** @type {number} */ duration,
+  /** @type {number} */ gain,
   destination,
   { continuous = false } = {}
 ) {
@@ -585,7 +585,7 @@ function __xenHPM04WarmVoice(
   osc.frequency.setValueAtTime(hz, begin);
   lowpass.type = "lowpass";
   lowpass.Q.value = 0.4;
-  const cutoff = (f) => Math.min((ctx.sampleRate || 48000) * 0.44, Math.max(850, f * 3.8));
+  const cutoff = (/** @type {number} */ f) => Math.min((ctx.sampleRate || 48000) * 0.44, Math.max(850, f * 3.8));
   lowpass.frequency.setValueAtTime(cutoff(hz), begin);
   const level = Math.max(0.00001, Math.min(0.125, (Number(gain) || 0) * 0.102));
   amp.gain.setValueAtTime(0.00001, begin);
@@ -712,7 +712,7 @@ function __XenHoldDetailEditor({
     setView("pattern");
     setPreviewMessage("Editing plan step " + label + " · preview root " + hz.toFixed(2) + " Hz");
   };
-  const finishPlanEdit = (store) => {
+  const finishPlanEdit = (/** @type {boolean} */ store) => {
     const e = planEdit;
     if (!e) return;
     try {
@@ -742,8 +742,8 @@ function __XenHoldDetailEditor({
     ...[12, 17, 19, 22, 24, 31, 53].map((edo) => [edo + "edo", edo + " EDO"])
   ];
   const noteHz = rootHz * Math.pow(2, current / 1200),
-    formatC = (v) => (v > 0 ? "+" : "") + Number(v.toFixed(3)) + " ¢";
-  const formattedHz = (v) => (v >= 1000 ? v.toFixed(3) : v.toFixed(4));
+    formatC = (/** @type {number} */ v) => (v > 0 ? "+" : "") + Number(v.toFixed(3)) + " ¢";
+  const formattedHz = (/** @type {number} */ v) => (v >= 1000 ? v.toFixed(3) : v.toFixed(4));
   P.useEffect(() => {
     if (document.activeElement !== hzInput.current) setHzDraft(formattedHz(noteHz));
   }, [noteHz]);
@@ -767,18 +767,18 @@ function __XenHoldDetailEditor({
     } catch {}
     return choices;
   }, [tuningOrigin]);
-  const putPitch = (cents) => {
+  const putPitch = (/** @type {number} */ cents) => {
     if (!Number.isFinite(cents)) return;
     const next = __xenHoldPitchVector(pitches, n);
     next[idx] = Math.max(-1200, Math.min(1200, Math.round(cents * 1000) / 1000));
     onPitch(next);
   };
-  const setVolume = (value) => {
+  const setVolume = (/** @type {number} */ value) => {
     const next = __xenHoldVolumeVector(volumes, n);
     next[idx] = Math.max(0, Math.min(1.5, Math.round(Number(value) * 100) / 100));
     onVolume(next);
   };
-  const setMicro = (value) => {
+  const setMicro = (/** @type {number} */ value) => {
     const next = __xenHoldMicroVector(microtiming, n);
     next[idx] = Math.max(-0.45, Math.min(0.45, Math.round(Number(value) * 100) / 100));
     onMicrotiming(next);
@@ -860,9 +860,9 @@ function __XenHoldDetailEditor({
     if (!out) throw Error("Live Room preview output is unavailable.");
     return out;
   };
-  const scheduleOsc = (ctx, hz, at, duration, gain) =>
+  const scheduleOsc = (ctx, /** @type {number} */ hz, at, /** @type {number} */ duration, /** @type {number} */ gain) =>
     __xenHPM04WarmVoice(ctx, hz, at, duration, gain, outputFor(ctx));
-  const scheduleSample = (/** @type {BaseAudioContext} */ ctx, loaded, hz, at, duration, gain) => {
+  const scheduleSample = (/** @type {BaseAudioContext} */ ctx, loaded, /** @type {number} */ hz, at, /** @type {number} */ duration, /** @type {number} */ gain) => {
     const src = ctx.createBufferSource(),
       g = ctx.createGain();
     src.buffer = loaded.buffer;
@@ -1724,7 +1724,7 @@ function R4({
     ),
     planOn = planExists && __holdPlan.enabled !== false;
   /* the cards stay fully editable whatever they show: click = rest / sound, right-click = fretless pitch slider (±1 octave). For a plan step the change is written into that step of the plan. */
-  const editPlanStep = (planAtNow, patch) => {
+  const editPlanStep = (/** @type {number} */ planAtNow, patch) => {
     const e0 = __holdPlan.entries[planAtNow];
     if (!e0) return;
     const entries = __holdPlan.entries.slice(),
@@ -1763,7 +1763,7 @@ function R4({
     planEntry = planAt >= 0 ? __holdPlan.entries[planAt] : null,
     planPat = planEntry?.pattern || null,
     planSlots = planPat ? eu(planPat.slots) : 0;
-  const planLabel = (k) => (__holdPlan?.labels?.[k] || "").trim() || String(k + 1);
+  const planLabel = (/** @type {number} */ k) => (__holdPlan?.labels?.[k] || "").trim() || String(k + 1);
   /* HOLD-PLAYHEAD: golden border on the slot card that is playing now (the figure shown = the figure that plays); direct class toggle, no React render per pulse */
   const panelRef = P.useRef(/** @type {HTMLDivElement | null} */ (null));
   P.useEffect(() => {
@@ -1771,7 +1771,7 @@ function R4({
     let raf = 0,
       /** @type {HTMLElement | null} */ lit = null,
       cards = null,
-      cardsRoot = null;
+      /** @type {HTMLDivElement | null} */ cardsRoot = null;
     const laneName = t === "Keyboard" ? "klaviatur" : "wellenstart";
     const clearLit = () => {
       if (lit) {
@@ -1835,19 +1835,19 @@ function R4({
   }, [i, t]);
   const qRef = P.useRef(Q);
   qRef.current = Q;
-  const qChange = (B) => {
+  const qChange = (/** @type {number[]} */ B) => {
     qRef.current = B;
     W?.(B);
   };
   const vRef = P.useRef(V);
   vRef.current = V;
-  const vChange = (B) => {
+  const vChange = (/** @type {number[]} */ B) => {
     vRef.current = B;
     WV?.(B);
   };
   const mRef = P.useRef(Y);
   mRef.current = Y;
-  const mChange = (B) => {
+  const mChange = (/** @type {number[]} */ B) => {
     mRef.current = B;
     WY?.(B);
   };
@@ -1867,7 +1867,7 @@ function R4({
       const O = l0(B, f);
       (v(O), p(O));
     },
-    E = (B) => {
+    E = (/** @type {number} */ B) => {
       const O = eu(B);
       b(O);
       const T = l0(M, O);
@@ -1878,11 +1878,11 @@ function R4({
         WV && vChange(__xenHoldVolumeVector(vRef.current, O)),
         WY && mChange(__xenHoldMicroVector(mRef.current, O)));
     },
-    F = (B) => {
+    F = (/** @type {number} */ B) => {
       const O = eu(B);
       (y(O), c(O), E(O));
     },
-    L = (B) => {
+    L = (/** @type {number} */ B) => {
       const O = Math.max(0.125, Math.min(16, Number.isFinite(B) ? B : 1));
       (A(O), d(O));
     },
@@ -2229,10 +2229,10 @@ function R4({
 const __XenHoldPlanRuntime = (() => {
   let tableKey = "",
     table = null,
-    seenId = null,
+    /** @type {string | null} */ seenId = null,
     seenBase = 0,
-    seenMutes = null,
-    seenOffs = null;
+    /** @type {number[] | null} */ seenMutes = null,
+    /** @type {number[] | null} */ seenOffs = null;
   const overrides = new WeakMap();
   const last = { position: -1, serial: 0 };
   function gridTable(/** @type {Xen.LiveParams | null | undefined} */ p) {
@@ -2332,7 +2332,7 @@ const __XenHoldPlanRuntime = (() => {
     return o;
   }
   /* Returns the frozen override for this key frequency, or null = lane working pattern. */
-  function forHz(/** @type {Xen.LiveParams} */ params, hz) {
+  function forHz(/** @type {Xen.LiveParams} */ params, /** @type {number | undefined} */ hz) {
     const plan = params?.keyboardHoldPlan;
     if (!plan || plan.enabled === false || !Array.isArray(plan.entries) || !plan.entries.length)
       return null;

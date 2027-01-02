@@ -109,7 +109,7 @@
           id = e.pointerId;
         let scheduled = 0,
           pending = Math.round(initial);
-        const queueHeight = (y) => {
+        const queueHeight = (/** @type {number} */ y) => {
           pending = Math.round(clamp(initial + (y - top), 124, 900));
           if (scheduled) return;
           scheduled = root.requestAnimationFrame(() => {
@@ -117,7 +117,7 @@
             canvas.style.height = pending + "px";
           });
         };
-        const finish = (y) => {
+        const finish = (/** @type {number} */ y) => {
           if (scheduled) {
             root.cancelAnimationFrame(scheduled);
             scheduled = 0;
@@ -238,7 +238,7 @@
           id = e.pointerId;
         let scheduled = 0,
           pending = Math.round(initial);
-        const queueHeight = (y) => {
+        const queueHeight = (/** @type {number} */ y) => {
           pending = Math.round(clamp(initial + (y - top), minH, maxH));
           if (scheduled) return;
           scheduled = root.requestAnimationFrame(() => {
@@ -246,7 +246,7 @@
             canvas.style.height = pending + "px";
           });
         };
-        const finish = (y) => {
+        const finish = (/** @type {number} */ y) => {
           if (scheduled) {
             root.cancelAnimationFrame(scheduled);
             scheduled = 0;
@@ -362,7 +362,7 @@
         this.options.onViewChange?.();
       }
     }
-    bindMeterCanvas(canvas) {
+    bindMeterCanvas(/** @type {HTMLCanvasElement | undefined | null} */ canvas) {
       if (!this.meterPointerDown) return;
       const next = canvas || null;
       if (this.meterCanvas === next) return;
@@ -424,7 +424,7 @@
         canvas === this.options.detailCanvas &&
         doc === this.doc &&
         typeof this.options.maskHit === "function";
-      let hostMaskHit = null;
+      let /** @type {string | null} */ hostMaskHit = null;
       if (useHostHit && y >= 0 && y <= rect.height) {
         const r = doc.sampleRate,
           vs = { startSec: view.start / r, durationSec: span / r };
@@ -589,7 +589,7 @@
       ctx.restore();
     }
 
-    update(options) {
+    update(/** @type {import('../ts/wave/editorAndPaint').WaveEditorOptions} */ options) {
       this.options = options;
       this.applySavedDetailHeight(false);
       this.bindMeterCanvas(options.meterCanvas);
@@ -890,7 +890,7 @@
       this.listenKeys(false);
     }
     /* FORGE-SLEEP-01: the editor's document listeners exist only while the Forge is the shown room. Parked (another room shown) it owns no key and no pointer: Backspace = octave hold in the Live Room, Delete/Backspace in Nodal/Multitrack belong to those rooms */
-    listenKeys(on) {
+    listenKeys(/** @type {boolean} */ on) {
       on = !!on;
       if (this.keysOn === on) return;
       this.keysOn = on;
@@ -920,7 +920,7 @@
       this.stopAudio();
       releaseWavePreview(this);
     }
-    setStatus(text) {
+    setStatus(/** @type {string} */ text) {
       this.clearP5Warning();
       this.status = text;
       if (this.statusElement) this.statusElement.textContent = text;
@@ -954,7 +954,7 @@
       }
       return true;
     }
-    setEnabled(value) {
+    setEnabled(/** @type {boolean} */ value) {
       this.enabled = value;
       this.options.onViewChange?.();
       this.launch?.setAttribute("aria-pressed", String(value));
@@ -1030,7 +1030,7 @@
       if (controller && !controller.signal.aborted) controller.abort();
       if (job) this.finishComputeFeedback(job.token, reason === "choice" || reason === "manual");
     }
-    beginComputeFeedback(token) {
+    beginComputeFeedback(/** @type {number} */ token) {
       this.clearComputeNotice();
       /** @type {Record<string, any>} */
       const job = { token, startedAt: root.performance.now(), showTimer: null, longTimer: null };
@@ -1058,7 +1058,7 @@
         this.computeNoticeTimer = null;
       }
     }
-    finishComputeFeedback(token, interrupted = false) {
+    finishComputeFeedback(/** @type {number} */ token, interrupted = false) {
       const job = this.computeJob;
       if (!job || job.token !== token) return;
       root.clearTimeout(job.showTimer);
@@ -1090,7 +1090,7 @@
     }
     async publish(
       /** @type {Xen.WaveDocument} */ next,
-      message,
+      /** @type {string} */ message,
       {
         consumeChain = false,
         preserveChain = false,
@@ -1252,7 +1252,7 @@
       if (next === prior) return true;
       const current = this.doc;
       let reference = current,
-        factor;
+        /** @type {number} */ factor;
       if (prior === 0) {
         const zero = this.triangleZeroSource;
         if (
@@ -1314,7 +1314,7 @@
     /* STAB-02: a whole-file range edit (gain, normalize, fades, reverse, …) of a long file runs in slices and gives the page back
     between them, so playback, drawing and input stay alive. While one runs, further edits wait in order behind it; an idle
     editor starts an edit at once, exactly as before. */
-    runEdit(type, extra = {}) {
+    runEdit(/** @type {string} */ type, extra = {}) {
       const run = () => this.runEditNow(type, extra),
         p = this.editBusy ? this.editBusy.then(run, run) : run();
       const tail = p.then(
@@ -1338,7 +1338,7 @@
         }
       }
     }
-    async computeEdit(base, /** @type {import('../ts/wave/waveEditor').WaveEditOperation} */ op, label) {
+    async computeEdit(/** @type {Xen.WaveDocument} */ base, /** @type {import('../ts/wave/waveEditor').WaveEditOperation} */ op, label) {
       const steps = core().editSteps?.(base, op);
       if (!steps || base.frames * base.channels.length < SLICE_MIN_SAMPLES)
         return { next: steps ? drain(steps) : core().edit(base, op) };
@@ -1364,7 +1364,7 @@
             : null;
       return { next, materialized };
     }
-    async runEditNow(type, extra = {}) {
+    async runEditNow(/** @type {string} */ type, extra = {}) {
       try {
         if (!this.doc) return;
         /* SPECTRAL-PAINT-01: open strokes are the newest steps of the one undo chain; other audio edits automatically commit them first */
@@ -1496,7 +1496,7 @@
         this.setStatus(error.message || String(error));
       }
     }
-    operationLabel(type) {
+    operationLabel(/** @type {string} */ type) {
       return (
         {
           copy: "Copy",
@@ -1586,7 +1586,7 @@
       const opener = event.target?.closest?.("button") || this.undoApplyButton;
       const h = this.doc?.history,
         current = undoStepsSetting(),
-        MB = (n) => (n / 1048576).toFixed(n < 10485760 ? 1 : 0) + " MB";
+        MB = (/** @type {number} */ n) => (n / 1048576).toFixed(n < 10485760 ? 1 : 0) + " MB";
       const menu = $("div", {
         class: "xwe-menu",
         role: "menu",
@@ -1603,7 +1603,7 @@
             `Kept now: ${h.past.length} undo · ${h.future.length} redo · ${MB(h.bytes || 0)} (memory limit ${MB(h.maxBytes)})`
           )
         );
-      const pick = (n) => {
+      const pick = (/** @type {number | null} */ n) => {
         try {
           if (n) localStorage.setItem(UNDO_STEPS_KEY, String(n));
           else localStorage.removeItem(UNDO_STEPS_KEY);
@@ -1617,7 +1617,7 @@
             : "Undo steps: Auto (up to 64, limited by memory)."
         );
       };
-      const row = (label, n) =>
+      const row = (/** @type {string} */ label, /** @type {number | null} */ n) =>
         menu.append(
           button((current === n ? "✓ " : "   ") + label, () => pick(n), {
             role: "menuitemradio",
@@ -1657,7 +1657,7 @@
       if (this.menuOutside) document.removeEventListener("pointerdown", this.menuOutside, true);
       if (this.menuKey) document.removeEventListener("keydown", this.menuKey, true);
     }
-    menuPage(page) {
+    menuPage(/** @type {string} */ page) {
       this.closeMenu();
       const menu = $("div", {
         class: "xwe-menu",
@@ -1665,7 +1665,7 @@
         "aria-label": "Wave Editor Context Menu"
       });
       this.menu = menu;
-      const row = (label, action) =>
+      const row = (/** @type {string} */ label, action) =>
         menu.append(
           button(
             label,

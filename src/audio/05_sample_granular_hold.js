@@ -10,7 +10,7 @@ function __xenSampleHoldState(ctx) {
   }
   return state;
 }
-function __xenSetSampleHold(ctx, held) {
+function __xenSetSampleHold(ctx, /** @type {boolean} */ held) {
   if (!ctx) return;
   const state = __xenSampleHoldState(ctx);
   if (state.held === held) return;
@@ -50,8 +50,8 @@ function __xenAttachSampleHold(options) {
   const {ctx,source,dry,master,input,buffer,rate,start,duration,peak,release,cleanup} = options;
   const sourceEndSec=Math.max(.001,Math.min(buffer.duration,Number.isFinite(options.sliceEndSec)?options.sliceEndSec:buffer.duration));
   const state = __xenSampleHoldState(ctx), grains = new Map();
-  let stopped = false, disposed = false, extended = false, sourceEnded = false, plan = null;
-  let nextIndex = 0, holdStart = 0, sourceAnchor = 0, tau = 1.25, previousGrain = null;
+  let stopped = false, disposed = false, extended = false, sourceEnded = false, /** @type {import('../ts/runtime/grainSyncAndDiagnostics').StreamingGrainPlan | null} */ plan = null;
+  let nextIndex = 0, holdStart = 0, sourceAnchor = 0, tau = 1.25, /** @type {import('../ts/runtime/grainSyncAndDiagnostics').StreamingGrainStep | null} */ previousGrain = null;
   const tone = {
     liveLengthOwner:'wave', sampleHold:true, osc:source, gain:master,
     start,duration,peak,release,
@@ -95,11 +95,11 @@ function __xenAttachSampleHold(options) {
       tone.schedule(4);
       if (state.timer === null) state.timer=setTimeout(()=>__xenSampleHoldTick(state),25);
     },
-    sourcePositionAt(time) {
+    sourcePositionAt(/** @type {number} */ time) {
       const age = Math.max(0,time-holdStart);
       return sourceAnchor+(tau>1e-8 ? rate*tau*(-Math.expm1(-age/tau)) : 0);
     },
-    schedule(budget) {
+    schedule(/** @type {number} */ budget) {
       if (!extended || stopped || disposed || !state.held || !plan) return 0;
       const now=ctx.currentTime, hop=plan.scheduleSpacing;
       nextIndex=Math.max(nextIndex,Math.ceil((now+.004-holdStart)/hop));

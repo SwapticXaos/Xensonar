@@ -19,9 +19,9 @@
   // Additional outward arch-fit extension (12px) closing the inner .nd-legacy-card padding gap
   // so the three upper vault tiers hug the outer R=198 cyan column echo arc.
   const ARCH_FIT_PX = 12;
-  const finite = (v,lo=0,hi=1e5) => Number.isFinite(v) ? Math.max(lo,Math.min(hi,v)) : 0;
-  let scheduled=false, frame=0, observer=null, attachedRoom=null, resizeObs=null, lastGeometry=[];
-  function geometry(room) {
+  const finite = (/** @type {number} */ v,lo=0,hi=1e5) => Number.isFinite(v) ? Math.max(lo,Math.min(hi,v)) : 0;
+  let scheduled=false, frame=0, observer=null, /** @type {HTMLElement | null} */ attachedRoom=null, resizeObs=null, lastGeometry=[];
+  function geometry(/** @type {HTMLElement} */ room) {
     // The nine-slice SVG uses viewBox 0 0 198 960 with border-image-slice: 170 0 170 0 fill.
     // Because border-image-width is unitless (0), the top 170 SVG units scale linearly
     // with the full room height: sy = (screenY - room.y) / room.height * 960.
@@ -41,7 +41,7 @@
     };
     return {rect,width,sample,sampleForPanel:sample};
   }
-  function setPx(node,name,value) {
+  function setPx(node,/** @type {string} */ name,/** @type {number} */ value) {
     const val=(Math.round(value*100)/100)+'px';
     if(node.style.getPropertyValue(name)!==val)node.style.setProperty(name,val);
   }
@@ -55,7 +55,7 @@
      without the curved inner vault/fan/groin lines and keystone halos (they fought the straight
      text and reached into labels) and without the corner circuit traces (they crossed text).
      Horizontals stay straight; everything curved follows the side walls only. */
-  function buildVaultSvg(kind,totalW,h,topExt,midExt,botExt) {
+  function buildVaultSvg(/** @type {string} */ kind,/** @type {number} */ totalW,/** @type {number} */ h,/** @type {number} */ topExt,/** @type {number} */ midExt,/** @type {number} */ botExt) {
     const pal=VAULT_PALETTES[kind]||VAULT_PALETTES.ball;
     const W=Math.max(320,Math.round(totalW)),H=Math.max(36,Math.round(h));
     // Left side x-coordinates at y=0, y=H/2, y=H inside [0..W]
@@ -65,8 +65,8 @@
     const cL=Math.max(2,2*xMid-.5*(xT+xB));
     const rT=W-xT,rB=W-xB,cR=W-cL,cx=Math.round(W/2);
     const yT=1.5,yB=H-1.5,yM=H*.5;
-    const n=v=>v.toFixed(1);
-    const wall=(dT,dM,dB,right)=>right
+    /** @param {number} v */ const n=(v)=>v.toFixed(1);
+    const wall=(/** @type {number} */ dT,/** @type {number} */ dM,/** @type {number} */ dB,/** @type {boolean} */ right)=>right
       ? `M ${n(rT-dT)} ${n(yT)} Q ${n(cR-dM)} ${n(yM)} ${n(rB-dB)} ${n(yB)}`
       : `M ${n(xT+dT)} ${n(yT)} Q ${n(cL+dM)} ${n(yM)} ${n(xB+dB)} ${n(yB)}`;
     const outerPath=`M ${n(xT)} ${n(yT)} H ${n(rT)} Q ${n(cR)} ${n(yM)} ${n(rB)} ${n(yB)} H ${n(xB)} Q ${n(cL)} ${n(yM)} ${n(xT)} ${n(yT)} Z`;

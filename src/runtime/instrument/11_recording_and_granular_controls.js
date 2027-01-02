@@ -152,7 +152,7 @@ function Qse({
     [y, x] = P.useState(!1),
     A = Hse(t?.rootFollowGranularProfile),
     M = _se(A),
-    v = (_, G) => {
+    v = (/** @type {string} */ _, G) => {
       __commit(I4({ [_]: _ === "maxGrainsPerWindow" ? Math.round(G) : G }, l));
     },
     w = (_) => {
@@ -723,13 +723,13 @@ const Vy = {
 function ele() {
   return typeof window < "u" && typeof window.dispatchEvent == "function";
 }
-function tle(e, t) {
+function tle(/** @type {string} */ e, t) {
   return new CustomEvent(Vy[e], { detail: t });
 }
-function ri(e, t) {
+function ri(/** @type {string} */ e, t) {
   return ele() ? (window.dispatchEvent(tle(e, t)), !0) : !1;
 }
-function Xd(e, t) {
+function Xd(/** @type {string} */ e, t) {
   if (typeof window > "u") return () => {};
   const n = (r) => {
     const a = r;
@@ -748,7 +748,7 @@ const nle = Vy.spectralForgeAudioCutUpload,
     ROOT_FOLLOW_MANAGER: "root-follow-manager",
     MASTER_RECORDING_RACK: "master-recording-rack"
   };
-const wG = (/** @type {File} */ e, t, n = Date.now()) =>
+const wG = (/** @type {File} */ e, /** @type {string} */ t, n = Date.now()) =>
   __XenTs_granularBridgeMath.createAudioCutUploadPayload(nle, e, t, n);
 function RG(e, t) {
   ri("spectralForgeAudioCutUpload", e.detail);
@@ -772,8 +772,8 @@ async function __xenMaterialArchivedMetadata() {
   return new Promise((resolve, reject) => {
     let records = [],
       settled = false,
-      tx;
-    const fail = (error) => {
+      /** @type {IDBTransaction} */ tx;
+    const fail = (/** @type {Error | DOMException} */ error) => {
       if (settled) return;
       settled = true;
       try {

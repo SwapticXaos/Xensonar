@@ -11,7 +11,7 @@
  *   - 06_canonical_room_controller.js              (State hooks, eKe controller & Forge transfer)
  */
 (()=>{"use strict";
-function __mlSetLiveTrackPan(trackId, value) {
+function __mlSetLiveTrackPan(trackId, /** @type {number} */ value) {
   const playing = b9e(), node = playing?.trackPanners?.get(trackId);
   if (!node) return false;
   __xenSmoothMixParam(node.pan,__mlPan(value),/** @type {Xen.LoopPlayback} */ (playing).ctx);
@@ -25,7 +25,7 @@ function __MelodicTrackMix({track, index, mutate, field}) {
     u.jsx('input', {type:'range', min:pan ? -100 : 0, max:100, step:1, value, 'aria-label':label+' '+name,
       onChange:event=>set(Number(event.currentTarget.value)), ...(pan ? {onDoubleClick:()=>set(0)} : {})}),
     u.jsx('output', {children:pan ? value === 0 ? 'C' : (value < 0 ? 'L' : 'R') + Math.abs(value) : value+'%'})]});
-  function set(raw) {
+  function set(/** @type {number} */ raw) {
     const next = pan ? __mlPan(raw / 100) : Math.max(0, Math.min(1, raw / 100));
     if (pan) __mlSetLiveTrackPan(track.id, next); else __mlSetLiveTrackVolume(track.id, next);
     mutate(composer=>{const own=composer.tracks.find(item=>item.id===track.id);if(own)own[field]=next;},label+': '+name+' '+raw,{history:false});
@@ -44,7 +44,7 @@ const __mlGK=(/** @type {Xen.ComposerNote} */ n)=>n.pendingGroup||n.trackId;
 const __mlNoteClip=(()=>{
  let /** @type {import('../ts/melodic/composerGestures').NoteClipMode} */ mode='off',/** @type {import('../ts/melodic/composerGestures').NoteStamp | null} */ clip=null,/** @type {import('../ts/melodic/composerGestures').StampPlace | null} */ ghost=null,/** @type {import('../ts/melodic/composerGestures').NoteClipHost | null} */ host=null,/** @type {string[]} */ markIds=[],markedCount=0,/** @type {import('../ts/melodic/composerGestures').NoteClipSnapshot} */ snap={mode:'off',count:0,marked:0,ghost:null};const /** @type {Set<() => void>} */ subs=new Set();
  const markedNotes=(/** @type {Xen.LoopComposer} */ comp)=>{const ids=new Set(markIds);return comp.notes.filter(n=>ids.has(n.id))};
- const say=m=>{try{host&&host.setStatus&&host.setStatus(m)}catch{}};
+ const say=(/** @type {string} */ m)=>{try{host&&host.setStatus&&host.setStatus(m)}catch{}};
  const refresh=()=>{snap={mode,count:clip?clip.notes.length:0,marked:markedCount,ghost};for(const f of subs)try{f()}catch{}};
  /* Snapped target position of the figure for a pointer hit (same rule for the blinking preview and for placing). */
  const pos=(/** @type {Xen.LoopComposer} */ comp,/** @type {import('../ts/melodic/composerGestures').GridPointer} */ y)=>{const total=Xa(comp),maxCh=Ra(comp)-1;
@@ -59,7 +59,7 @@ const __mlNoteClip=(()=>{
   else{if(!/** @type {Xen.NoteStamp} */ (clip).maxRel){say('The loaded figure sits on one pitch line.');return {count:0}}
    const cur=/** @type {Xen.NoteStamp} */ (clip).notes.map(c=>c.dChan);
    if(!clipV||clipV.res.length!==cur.length||clipV.res.some((v,i)=>v!==cur[i]))clipV={d:cur.slice(),mid:Math.max(...cur)/2,factor:1,res:cur.slice()};
-   const proj=f=>{const r=/** @type {import('../ts/melodic/composerGestures').StampStretch} */ (clipV).d.map(v=>Math.round(/** @type {import('../ts/melodic/composerGestures').StampStretch} */ (clipV).mid+(v-/** @type {import('../ts/melodic/composerGestures').StampStretch} */ (clipV).mid)*f)),low=Math.min(...r);return r.map(v=>v-low)};
+   const proj=(/** @type {number} */ f)=>{const r=/** @type {import('../ts/melodic/composerGestures').StampStretch} */ (clipV).d.map(v=>Math.round(/** @type {import('../ts/melodic/composerGestures').StampStretch} */ (clipV).mid+(v-/** @type {import('../ts/melodic/composerGestures').StampStretch} */ (clipV).mid)*f)),low=Math.min(...r);return r.map(v=>v-low)};
    let f=clipV.factor,r=cur;
    for(let k=0;k<80&&r.every((v,i)=>v===cur[i]);k++){f=dir>0?f*1.04:f/1.04;if(f<.02){say('Cannot compress any further.');return {count:0}}r=proj(f)}
    if(r.every((v,i)=>v===cur[i]))return {count:0};
@@ -163,9 +163,9 @@ const __mlNoteClip=(()=>{
    if(!same){const ps=picked.map(n=>P[cur[n.id]]),lo=Math.min(...ps),hi=Math.max(...ps);
     if(hi-lo<1e-6){say(dir>0?'All marked notes sit on one pitch: nothing to stretch.':'All marked notes already sit on one pitch.');return {count:0}}
     markV={ids:picked.map(n=>n.id),p:Object.fromEntries(picked.map(n=>[n.id,P[cur[n.id]]])),mid:(lo+hi)/2,factor:1,res:{...cur}}}
-   const near=p=>{let b=0,d=Infinity;for(let i=0;i<P.length;i++){const e=Math.abs(P[i]-p);if(e<d){d=e;b=i}}return b};
+   const near=(/** @type {number} */ p)=>{let b=0,d=Infinity;for(let i=0;i<P.length;i++){const e=Math.abs(P[i]-p);if(e<d){d=e;b=i}}return b};
    const top=Math.max(...P),bot=Math.min(...P),gapT=top-Math.max(...P.filter(v=>v<top),bot),gapB=Math.min(...P.filter(v=>v>bot),top)-bot;
-   const proj=f=>{const r={};for(const id of /** @type {import('../ts/melodic/composerGestures').MarkStretch} */ (markV).ids){const p=/** @type {import('../ts/melodic/composerGestures').MarkStretch} */ (markV).mid+(/** @type {import('../ts/melodic/composerGestures').MarkStretch} */ (markV).p[id]-/** @type {import('../ts/melodic/composerGestures').MarkStretch} */ (markV).mid)*f;if(p>top+gapT/2||p<bot-gapB/2)return null;r[id]=near(p)}return r};
+   const proj=(/** @type {number} */ f)=>{const r={};for(const id of /** @type {import('../ts/melodic/composerGestures').MarkStretch} */ (markV).ids){const p=/** @type {import('../ts/melodic/composerGestures').MarkStretch} */ (markV).mid+(/** @type {import('../ts/melodic/composerGestures').MarkStretch} */ (markV).p[id]-/** @type {import('../ts/melodic/composerGestures').MarkStretch} */ (markV).mid)*f;if(p>top+gapT/2||p<bot-gapB/2)return null;r[id]=near(p)}return r};
    const sameRes=r=>/** @type {import('../ts/melodic/composerGestures').MarkStretch} */ (markV).ids.every(id=>r[id]===cur[id]);
    let f=/** @type {import('../ts/melodic/composerGestures').MarkStretch} */ (markV).factor,/** @type {any} */ r=cur;
    for(let k=0;k<120&&sameRes(r);k++){f=dir>0?f*1.04:f/1.04;if(f<.02){say('Cannot compress any further.');return {count:0}}r=proj(f);if(!r){say('No room: the marked notes would leave the pitch lines.');return {count:0}}}
@@ -229,18 +229,18 @@ const __mlNoteClip=(()=>{
 globalThis.__xenMlNoteClip=__mlNoteClip;
 function __MelodicNoteClipButtons(){
  const s=P.useSyncExternalStore(__mlNoteClip.subscribe,__mlNoteClip.snapshot,__mlNoteClip.snapshot);
- P.useEffect(()=>{if(s.mode==='off')return;const k=ev=>{if(ev.key==='Escape')__mlNoteClip.setMode('off')};window.addEventListener('keydown',k);return()=>window.removeEventListener('keydown',k)},[s.mode]);
+ P.useEffect(()=>{if(s.mode==='off')return;const k=(/** @type {KeyboardEvent} */ ev)=>{if(ev.key==='Escape')__mlNoteClip.setMode('off')};window.addEventListener('keydown',k);return()=>window.removeEventListener('keydown',k)},[s.mode]);
  /* ML-MARK-02: with something marked (or a figure in Paste) the arrow keys stretch/compress, like the Spectral Forge stamp: left/right in time, up/down in pitch. */
  P.useEffect(()=>{if(!(s.marked>0||(s.mode==='paste'&&s.count>0)))return;const k=(/** @type {Xen.KeyInput} */ ev)=>{const t=ev.target,tag=t&&t.tagName;if(ev.altKey||ev.ctrlKey||ev.metaKey||ev.shiftKey||tag==='INPUT'||tag==='TEXTAREA'||tag==='SELECT'||(t&&t.isContentEditable))return;
   const m={ArrowRight:['h',1],ArrowLeft:['h',-1],ArrowUp:['v',1],ArrowDown:['v',-1]}[ev.key];if(!m)return;ev.preventDefault();__mlNoteClip.scale(m[0],m[1])};window.addEventListener('keydown',k);return()=>window.removeEventListener('keydown',k)},[s.marked,s.mode,s.count]);
  const key='rounded border border-neutral-700 bg-neutral-900/55 text-neutral-300 hover:bg-neutral-800';
  const on='rounded border border-emerald-500 bg-emerald-950/60 px-1.5 py-2 text-[11px] font-semibold text-emerald-100',off='rounded border border-neutral-700 bg-neutral-900/55 px-1.5 py-2 text-[11px] text-neutral-300 hover:bg-neutral-800';
  /* Counts are badges that take no layout space: a growing label would push every button to its right (the toolbar wobbled while marking). */
- const badge=(n,c)=>n?u.jsx('span',{'aria-hidden':true,className:'pointer-events-none absolute -right-1 -top-1.5 rounded-full px-1 text-[9px] font-semibold leading-[14px] text-white '+c,children:n}):null;
+ const badge=(/** @type {number} */ n,/** @type {string} */ c)=>n?u.jsx('span',{'aria-hidden':true,className:'pointer-events-none absolute -right-1 -top-1.5 rounded-full px-1 text-[9px] font-semibold leading-[14px] text-white '+c,children:n}):null;
  const m=s.marked>0,stamp=s.mode==='paste'&&s.count>0,flipOn=m||s.count>0,scaleOn=stamp||m;
  /* Mirrors: the stamp while it is loaded in Paste, else the marked notes in place, else a loaded stamp. */
- const flip=axis=>{if(stamp||!m)__mlNoteClip.flip(axis);else __mlNoteClip.flipMarked(axis)};
- const flipTitle=h=>stamp?'Mirror the loaded figure '+h+' (Paste)':m?'Mirror the marked notes '+h+' in place':'Mark notes or load a figure with Copy first';
+ const flip=(/** @type {import('../ts/melodic/composerGestures').StampAxis} */ axis)=>{if(stamp||!m)__mlNoteClip.flip(axis);else __mlNoteClip.flipMarked(axis)};
+ const flipTitle=(/** @type {string} */ h)=>stamp?'Mirror the loaded figure '+h+' (Paste)':m?'Mirror the marked notes '+h+' in place':'Mark notes or load a figure with Copy first';
  /* Two rows in one column: Mark/Copy/Erase/Paste, and under them (same width, so flush under Mark) the six mirror / stretch / compress keys. */
  return u.jsxs('div',{className:'ml-noteclip-tools',children:[
   u.jsx('div',{className:'ml-noteclip-row',children:[
@@ -275,7 +275,7 @@ function __MelodicTransportControls({phase, drums, pattern, onPlay, onStop, onDr
 function __mlNoteFields(note) {
   return [...(note.instrumentFields??[]),...(note.localField?[note.localField]:[])];
 }
-function __mlCaptureCustomInstrument(composer, note, name) {
+function __mlCaptureCustomInstrument(composer, note, /** @type {string} */ name) {
   const track=composer.tracks.find(item=>item.id===note.trackId);
   if (!track) throw Error('Instrument track is missing');
   const id=yW(track,note), previous=__mlCustomFind(id,composer), basePreset=previous?.basePreset??id;
@@ -286,10 +286,10 @@ function __mlCaptureCustomInstrument(composer, note, name) {
   if (isSavedEntrophonSound(basePreset)) definition.entrophonInstrument=previous?.entrophonInstrument??entrophonFindInstrument(basePreset,composer);
   return __mlCustomDefinition(definition);
 }
-function __mlSaveCustomInstrument(composer, note, name, mutate) {
+function __mlSaveCustomInstrument(composer, note, /** @type {string} */ name, mutate) {
   const definition=__mlCaptureCustomInstrument(composer,note,name), entries=__mlCustomList();
   if (entries.length>=48) throw Error('Custom instrument library is full (48 instruments)');
-  let id;
+  let /** @type {string} */ id;
   do { id='custom:'+Date.now().toString(36)+'-'+Math.random().toString(36).slice(2,9)+'@1'; } while(entries.some(entry=>entry.id===id));
   const next=[...entries,{id,instrument:definition}], text=JSON.stringify(next);
   // Persist first; a quota/storage failure must not claim that saving worked.
@@ -444,7 +444,7 @@ function __f52FullDrumSampleInspector({lane}){
  const name=__f52DrumLaneNames[lane]||lane;
  const patch=(delta)=>{const latest=__f52EnsureDrumGrid(__mlSharedDrumMachine.liveEdit?.grid||grid);
   latest.sampleSlots[lane]={...latest.sampleSlots[lane],...delta};__f52CommitSharedDrumGrid(latest)};
- const choose=id=>{const row=rows.find(v=>v.id===id);patch({id,name:row?.name||''});setStatus(row?'Linked '+row.name+'.':'Sample unlinked.')};
+ /** @param {string} id */ const choose=id=>{const row=rows.find(v=>v.id===id);patch({id,name:row?.name||''});setStatus(row?'Linked '+row.name+'.':'Sample unlinked.')};
  const upload=async (/** @type {File} */ file)=>{if(!file)return;const source=__f351DrumSource(__mlSharedDrumMachine.snapshot);setStatus('Importing '+file.name+'…');
   try{const result=await __f52ImportDrumSample(file);setRows(await gs());
    if(source!==__f351DrumSource(__mlSharedDrumMachine.snapshot)){setStatus('Saved to database. Pattern changed — choose sample manually.');return;}
@@ -461,21 +461,21 @@ function __f52FullDrumSampleInspector({lane}){
   u.jsx('p',{className:'text-[11px] text-neutral-500',children:'Sample references, timing markers and hit velocities belong to the same beat in both Drum Machine views.'}),
   status&&u.jsx('div',{role:'status',className:'text-teal-200',children:status})]});
 }
-function Jhe(e,t,n,r){const a=Math.max(1,Math.round(t||1)),o=No(n),s=clampNum(e,0,.999999)*a,l=Math.max(0,Math.min(a-1,Math.floor(s))),c=s-l,d=_T(o,r);let p=o-1;for(let f=0;f<o;f+=1)if(c>=d[f]&&c<d[f+1]){p=f;break}return l*o+p}
+function Jhe(/** @type {number} */ e,/** @type {number} */ t,/** @type {number} */ n,/** @type {number[]} */ r){const a=Math.max(1,Math.round(t||1)),o=No(n),s=clampNum(e,0,.999999)*a,l=Math.max(0,Math.min(a-1,Math.floor(s))),c=s-l,d=_T(o,r);let p=o-1;for(let f=0;f<o;f+=1)if(c>=d[f]&&c<d[f+1]){p=f;break}return l*o+p}
 function pfe(e){ch();const t=e??(n=>n);return P.useSyncExternalStore(XH,()=>t(lc),()=>t(lc))}
 function m0e(e){uh();const t=e??(n=>n);return P.useSyncExternalStore(mV,()=>t(Ei),()=>t(Ei))}
-function uL(e,t=[]){if(typeof e==="string"&&e.startsWith("entrophon:"))return entrophonFindInstrument(e)?.name??"Entrophon Instrument";return bW(e,t)?.label??e??"Sound"}
+function uL(/** @type {string} */ e,t=[]){if(typeof e==="string"&&e.startsWith("entrophon:"))return entrophonFindInstrument(e)?.name??"Entrophon Instrument";return bW(e,t)?.label??e??"Sound"}
 function jye(e,t){return e.includes(`· ${t}`)?e:`${e} · ${t}`}
 function Gye(e=[],/** @type {Xen.LoopComposer | null} */ nodalComposer=null){const t=/** @type {any[]} */ ([...cL,...e.map(gW)]);return _ye.map(n=>({...n,options:t.filter((/** @type {any} */ r)=>r.groupId===n.id).sort((r,a)=>r.label.localeCompare(a.label)).map(r=>({id:r.id,label:jye(r.label,r.originLabel),hint:r.hint,originLabel:r.originLabel,baseHz:r.baseHz}))})).filter(n=>n.options.length>0).concat(/** @type {any[]} */ (nodalInstrumentMenu(nodalComposer)))}
-function c7(e){return typeof e=="string"&&(e===ag.carrierPink||e.startsWith(`${ag.carrierPink}:`))}
-function Tp(e){return l7(e)||c7(e)}
+function c7(/** @type {string} */ e){return typeof e=="string"&&(e===ag.carrierPink||e.startsWith(`${ag.carrierPink}:`))}
+function Tp(/** @type {string} */ e){return l7(e)||c7(e)}
 function d7(/** @type {Xen.ComposerNote | null} */ e){return!!e&&(c7(e.trackId)||e.noteClass==="carrier-field"||e.noteClass==="carrier-fragment"||!!e.carrierIntegralField)}
 function TEe(/** @type {Xen.ComposerNote} */ e){return e?.noteClass==="carrier-fragment"}
 function ps(/** @type {Xen.ComposerNote | null} */ e){return fs(e)||d7(e)}
 function MM(/** @type {Xen.ComposerNote} */ e){return d7(e)?"carrier-field":fs(e)?"material":null}
 function LEe(/** @type {Xen.ComposerNote} */ e){return MM(e)==="carrier-field"?"carrier-fragment":"material-fragment"}
 function uc(/** @type {Xen.ComposerNote} */ e){const t=MM(e);return t==="carrier-field"?TEe(e)?"Carrier-Fragment":"Carrier Field Clip":t==="material"?u7(e)?"Material-Fragment":"Material Base":"Import Body"}
-function BEe(e,t,n){if(!e||e.schemaVersion!=="carrier-integral-field-v1"||!Array.isArray(e.voices))return null;const r=Math.max(0,Math.min(1,Number.isFinite(t)?t:0)),a=Math.max(r+1e-4,Math.min(1,Number.isFinite(n)?n:1)),o=Math.max(1e-4,a-r),i=[];for(const s of e.voices){const l=Math.max(0,Math.min(1,s.startRatio)),c=Math.max(l,Math.min(1,s.startRatio+Math.max(1e-4,s.durationRatio))),d=Math.max(l,r),p=Math.min(c,a);p<=d+1e-4||i.push({...s,id:`${s.id||s.voiceId||"voice"}:slice:${r.toFixed(4)}-${a.toFixed(4)}`,startRatio:Math.max(0,Math.min(1,(d-r)/o)),durationRatio:Math.max(.001,Math.min(1,(p-d)/o))})}return{...e,label:`${e.label||"Carrier"} · Fragment`,voices:i,totalBeats:Math.max(1e-4,(e.totalBeats||1)*o)}}
+function BEe(e,/** @type {number} */ t,/** @type {number} */ n){if(!e||e.schemaVersion!=="carrier-integral-field-v1"||!Array.isArray(e.voices))return null;const r=Math.max(0,Math.min(1,Number.isFinite(t)?t:0)),a=Math.max(r+1e-4,Math.min(1,Number.isFinite(n)?n:1)),o=Math.max(1e-4,a-r),i=[];for(const s of e.voices){const l=Math.max(0,Math.min(1,s.startRatio)),c=Math.max(l,Math.min(1,s.startRatio+Math.max(1e-4,s.durationRatio))),d=Math.max(l,r),p=Math.min(c,a);p<=d+1e-4||i.push({...s,id:`${s.id||s.voiceId||"voice"}:slice:${r.toFixed(4)}-${a.toFixed(4)}`,startRatio:Math.max(0,Math.min(1,(d-r)/o)),durationRatio:Math.max(.001,Math.min(1,(p-d)/o))})}return{...e,label:`${e.label||"Carrier"} · Fragment`,voices:i,totalBeats:Math.max(1e-4,(e.totalBeats||1)*o)}}
 function melodicInstrumentTracks(/** @type {Xen.LoopComposer} */ composer){return composer.tracks.filter(track=>!Tp(track.id))}
 function removeLastMelodicInstrument(/** @type {Xen.LoopComposer} */ composer){
  const slots=melodicInstrumentTracks(composer);
@@ -496,12 +496,12 @@ function addMelodicInstrument(/** @type {Xen.LoopComposer} */ composer){
  const track={...template};composer.tracks.push(track);composer.activeTrackIds=[...new Set([...composer.activeTrackIds,track.id])];composer.selectedTrackId=track.id;composer.selectedNoteId=null;
  return track;
 }
-function AO(e,t,n,r){const a=gE(e,t);return uQ(a,e.width,e.height,n,r)}
+function AO(/** @type {import('../ts/melodic/melodicRoom').AnalysisBundle} */ e,/** @type {string} */ t,/** @type {number} */ n,/** @type {number} */ r){const a=gE(e,t);return uQ(a,e.width,e.height,n,r)}
 function LM(e){return e?e.slice():null}
 function Ek(/** @type {Xen.SpectralGrid} */ e,t=null,n=null){return{spectral:e.cloneData(),warpTime:LM(t),warpPitch:LM(n)}}
 function MO(/** @type {Xen.SpectralGrid} */ e,t,n){e.restoreData(t.spectral),n?.(LM(t.warpTime),LM(t.warpPitch))}
-function gQ(e,t,n,r=.05){const a=Math.max(r,Math.min(t,n));return{startSec:Math.max(0,Math.min(n-a,e)),durationSec:a}}
-function tLe(e,t,n,r=2.2){const a=Math.max(.15,Math.min(n,t*r)),o=e+t*.5;return gQ(o-a*.5,a,n,.15)}
+function gQ(/** @type {number} */ e,/** @type {number} */ t,/** @type {number} */ n,r=.05){const a=Math.max(r,Math.min(t,n));return{startSec:Math.max(0,Math.min(n-a,e)),durationSec:a}}
+function tLe(e,t,/** @type {number} */ n,r=2.2){const a=Math.max(.15,Math.min(n,t*r)),o=e+t*.5;return gQ(o-a*.5,a,n,.15)}
 async function FLe(){if(typeof indexedDB>"u")return;const e=await em(BM,"Failed to load SyntheticForge workspace projects");CQ(e.map(RQ))}
 function TLe(){RO||(RO=!0,FLe().catch(e=>{console.warn("[xensonar][synthetic-forge-workspace-library][hydrate]",e)}))}
 function LLe(e){TLe();const t=e??(n=>n);return P.useSyncExternalStore(n=>(ME.add(n),()=>ME.delete(n)),()=>t(xE),()=>t(xE))}

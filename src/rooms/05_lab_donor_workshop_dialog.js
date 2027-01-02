@@ -247,7 +247,7 @@ function __F341WorkbenchDialog({ onClose, initialMode = null }) {
     if (!range || !source || !selection) return;
     const id = workbenchActivity.begin("reanalyse");
     if (null === id) return;
-    let ticket = null, committed = false;
+    let /** @type {number | null} */ ticket = null, committed = false;
     try {
       Vt.stop(), xt.stop();
       const start = range[0] * selection.duration, dur = (range[1] - range[0]) * selection.duration;
@@ -405,7 +405,7 @@ function __F341WorkbenchDialog({ onClose, initialMode = null }) {
 // 2. Synth Lab Donor Workshop Launcher Card
 // ============================================================================
 function __F341WorkbenchEntry() {
-  const state = cU(), [openMode, setOpenMode] = P.useState(null), wb = P.useSyncExternalStore(__F341Workbench.subscribe, __F341Workbench.getSnapshot, __F341Workbench.getSnapshot), mode = __useForgeListeningMode(), spectralRecipe = P.useSyncExternalStore(__ForgePassageImplant.subscribe, __ForgePassageImplant.snapshot, __ForgePassageImplant.snapshot), session = P.useSyncExternalStore(__F352Session.subscribe, __F352Session.getSnapshot, __F352Session.getSnapshot);
+  const state = cU(), [openMode, setOpenMode] = P.useState(/** @type {string | null} */ (null)), wb = P.useSyncExternalStore(__F341Workbench.subscribe, __F341Workbench.getSnapshot, __F341Workbench.getSnapshot), mode = __useForgeListeningMode(), spectralRecipe = P.useSyncExternalStore(__ForgePassageImplant.subscribe, __ForgePassageImplant.snapshot, __ForgePassageImplant.snapshot), session = P.useSyncExternalStore(__F352Session.subscribe, __F352Session.getSnapshot, __F352Session.getSnapshot);
   pe((s) => s.renderVersion);
   const isSpectral = mode.value === "rich-transfer";
   const isPhrase = !isSpectral && __forgeRichActive(wb.config.params);
@@ -414,7 +414,7 @@ function __F341WorkbenchEntry() {
   const spectralPresetName = __ForgePassageImplant.presets.find((p) => p.id === spectralRecipe.preset)?.name ?? "Custom";
   const activeMethodLabel = isSpectral ? "Rich Transfer \xB7 Spectral" : isPhrase ? "Rich Transfer \xB7 Phrase" : session.recipe.enabled && wb.config.params.materialPilot ? "Donor + Cecilia" : "Timbre & Material";
   const activeDetail = isSpectral ? spectralPresetName : isPhrase ? { flow: "Flow", lock: "Lock", reply: "Reply" }[wb.config.params.phrasePath] || "Lock" : item?.name ?? "Custom";
-  const openAt = (target) => {
+  const openAt = (/** @type {string} */ target) => {
     const resolved = target || activeMethodId;
     if (resolved !== "spectral" && mode.value !== "donor" && mode.value !== "rich-transfer") {
       __ForgeListeningMode.choose("donor", { prepare: false });

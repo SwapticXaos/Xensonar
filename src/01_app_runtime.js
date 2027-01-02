@@ -3,13 +3,13 @@
  */
 const __F35614AudioRef = (() => {
   const SAMPLE = 'melodic-sample:';
-  const isLinked = id => typeof id === 'string' && id.startsWith(SAMPLE) && id.length > SAMPLE.length;
+  const isLinked = (/** @type {string} */ id) => typeof id === 'string' && id.startsWith(SAMPLE) && id.length > SAMPLE.length;
   return Object.freeze({
     samplePrefix: SAMPLE,
-    sampleId: id => SAMPLE + id,
+    /** @param {string} id */ sampleId: id => SAMPLE + id,
     isLinkedSample: isLinked,
-    sampleIdFromAsset: id => isLinked(id) ? id.slice(SAMPLE.length) : null,
-    marker: id => ({ __materialIntakeAssetRef: id }),
+    /** @param {string} id */ sampleIdFromAsset: id => isLinked(id) ? id.slice(SAMPLE.length) : null,
+    /** @param {string} id */ marker: id => ({ __materialIntakeAssetRef: id }),
     fromSource: source => source?.sourceAsset?.__materialIntakeAssetRef ?? null,
   });
 })();
@@ -24,7 +24,7 @@ const __F35613Archive = Object.freeze({
     }
     return ids;
   },
-  assertMode(mode, reject) {
+  assertMode(/** @type {import('./ts/runtime/packageStation').ImportMode} */ mode, reject) {
     if (!['merge', 'replace', 'differential'].includes(mode)) reject();
   },
   packRows(rows, pack) {
@@ -94,7 +94,7 @@ function __f35612SparsePcmHash(samples) {
  */
 const __XenCompactPcmV1 = (() => {
   const isF32 = v => v instanceof Float32Array && v.length > 0;
-  const sameF32 = (x, y) => x === y || (Number.isNaN(x) && Number.isNaN(y));
+  const sameF32 = (x, /** @type {number} */ y) => x === y || (Number.isNaN(x) && Number.isNaN(y));
   /* STAB-02: the checks are generators that yield every 64 Ki samples: compactForStorage() runs them at once (as before),
      compactForStorageAsync() gives the page back between slices. A positive verdict is remembered per array identity
      (samples are read-only by contract), and the Wave core registers the channels it derives itself, so repeated saves of
@@ -276,7 +276,7 @@ const __XenCompactPcmV1 = (() => {
     if (!primary) return null;
     return { stereo: false, sampleRate: Math.round(sr), mono: primary, frames: primary.length };
   }
-  function donorSliceBounds(asset, fineLoopRange) {
+  function donorSliceBounds(/** @type {import('./ts/runtime/recordStore').StoredAsset} */ asset, fineLoopRange) {
     const ch = canonicalChannels(asset);
     if (!ch || !fineLoopRange || typeof fineLoopRange !== 'object') return null;
     const startSec = Math.max(0, Number(fineLoopRange.startSec) || 0);
@@ -322,7 +322,7 @@ const __XenCompactPcmV1 = (() => {
     }
     return { waveformPreview, stereoWidthPreview };
   }
-  function trimDonorAssetForSelection(asset, fineLoopRange) {
+  function trimDonorAssetForSelection(/** @type {import('./ts/runtime/recordStore').StoredAsset} */ asset, fineLoopRange) {
     const bounds = donorSliceBounds(asset, fineLoopRange);
     if (!bounds) return null;
     const { ch, startFrame, endFrame, frames, startSec, durationSec } = bounds;
@@ -410,7 +410,7 @@ const __XenCompactPcmV1 = (() => {
 })();
 // Material Intake and Donor Library already share this exact ID format.
 // Experiment autosave retains its different fingerprint field order.
-function __f35612MaterialFingerprint(asset) {
+function __f35612MaterialFingerprint(/** @type {import('./ts/runtime/recordStore').StoredAsset} */ asset) {
   const frames = Number.isSafeInteger(asset?.__xenPcmFrames) ? asset.__xenPcmFrames : 0;
   const monoLen = asset?.monoSamples?.length ?? (asset?.__xenCompactPcm === 'stereo-lr-v1' ? (asset.leftSamples?.length ?? frames) : 0);
   const leftLen = asset?.leftSamples?.length ?? (asset?.__xenCompactPcm === 'mono-v1' ? (asset.monoSamples?.length ?? frames) : 0);
@@ -435,13 +435,13 @@ function __f35612PutWorkerGet(){
     "q.onupgradeneeded=()=>{const db=q.result;if(!db.objectStoreNames.contains('records'))db.createObjectStore('records',{keyPath:'id'})};q.onerror=()=>fail(q.error);q.onblocked=()=>{};"+
     "q.onsuccess=()=>{const db=q.result;db.onversionchange=()=>{try{db.close()}catch(_){}};let tx;try{tx=db.transaction('records','readwrite');tx.objectStore('records').put(row)}catch(x){db.close();fail(x);return}"+
     "tx.oncomplete=()=>{db.close();self.postMessage({seq,ok:true})};tx.onabort=()=>{db.close();fail(tx.error||new Error('put aborted'))}}};";
-  let url=null,spawned=null;
+  let /** @type {string | null} */ url=null,spawned=null;
   try{
     if(typeof globalThis.__XenWorker?.spawn==='function'){spawned=globalThis.__XenWorker.spawn(src,{name:'xensonar-record-put'});__f35612PutWorker=spawned.worker}
     else{url=URL.createObjectURL(new Blob([src],{type:'text/javascript'}));__f35612PutWorker=new Worker(url,{name:'xensonar-record-put'})}
   }
   catch(_){__f35612PutWorker=null;return null}finally{if(spawned)spawned.revoke();else if(url)URL.revokeObjectURL(url)}
-  const broken=reason=>{const w=__f35612PutWorker;__f35612PutWorker=null;try{w?.terminate()}catch(_){}for(const [,wait] of __f35612PutWaits)wait({infra:reason});__f35612PutWaits.clear()};
+  const broken=(/** @type {string} */ reason)=>{const w=__f35612PutWorker;__f35612PutWorker=null;try{w?.terminate()}catch(_){}for(const [,wait] of __f35612PutWaits)wait({infra:reason});__f35612PutWaits.clear()};
   __f35612PutWorker.onerror=e=>{e?.preventDefault?.();broken(e?.message||'worker error')};
   __f35612PutWorker.onmessageerror=()=>broken('message error');
   __f35612PutWorker.onmessage=e=>{const d=e.data||{},wait=__f35612PutWaits.get(d.seq);if(!wait)return;__f35612PutWaits.delete(d.seq);wait(d);
@@ -453,20 +453,20 @@ function __f35612PutWorkerGet(){
 // structured clone); everything else is left for postMessage to clone. Returns null when the row carries < 8 MB of PCM.
 async function __f35612DetachedCopy(row){
   const arrays=new Map();let bytes=0;
-  const scan=(v,d)=>{if(!v||typeof v!=='object'||d>8)return;if(ArrayBuffer.isView(v)){if(!(v instanceof DataView)&&!arrays.has(v)){arrays.set(v,null);bytes+=v.byteLength}return}
+  const scan=(v,/** @type {number} */ d)=>{if(!v||typeof v!=='object'||d>8)return;if(ArrayBuffer.isView(v)){if(!(v instanceof DataView)&&!arrays.has(v)){arrays.set(v,null);bytes+=v.byteLength}return}
     if(v instanceof ArrayBuffer||(typeof Blob!=='undefined'&&v instanceof Blob))return;if(Array.isArray(v)){for(const x of v)scan(x,d+1);return}for(const k of Object.keys(v))scan(v[k],d+1)};
   scan(row,0);if(bytes<512*1024)return null;
   const STEP=1<<21;// 2 Mi elements per slice (8 MB Float32): a few ms each
   for(const src of arrays.keys()){const copy=new src.constructor(src.length);for(let a=0;a<src.length;a+=STEP){copy.set(src.subarray(a,Math.min(src.length,a+STEP)),a);if(src.length>STEP)await yieldTask()}arrays.set(src,copy)}
   const seen=new Map();
-  const mirror=(v,d)=>{if(!v||typeof v!=='object'||d>8)return v;if(ArrayBuffer.isView(v))return arrays.get(v)||v;if(v instanceof ArrayBuffer||(typeof Blob!=='undefined'&&v instanceof Blob))return v;if(seen.has(v))return seen.get(v);
+  const mirror=(v,/** @type {number} */ d)=>{if(!v||typeof v!=='object'||d>8)return v;if(ArrayBuffer.isView(v))return arrays.get(v)||v;if(v instanceof ArrayBuffer||(typeof Blob!=='undefined'&&v instanceof Blob))return v;if(seen.has(v))return seen.get(v);
     if(Array.isArray(v)){const out=[];seen.set(v,out);for(const x of v)out.push(mirror(x,d+1));return out}
     if(Object.getPrototypeOf(v)!==Object.prototype&&Object.getPrototypeOf(v)!==null)return v;const out={};seen.set(v,out);for(const k of Object.keys(v))out[k]=mirror(v[k],d+1);return out};
   return {row:mirror(row,0),transfer:[...new Set([...arrays.values()].map(a=>a.buffer))]};
 }
-function __f35612RecordStore(dbName, errors = {}) {
+function __f35612RecordStore(/** @type {string} */ dbName, errors = {}) {
   const storeName = 'records';
-  const failure = (error, key) => error ?? (errors[key] ? new Error(errors[key]) : error);
+  const failure = (/** @type {DOMException | Error | null} */ error, /** @type {string} */ key) => error ?? (errors[key] ? new Error(errors[key]) : error);
   function open() {
     return globalThis.__XenIDB.open(dbName, 1, {
       idb: typeof indexedDB !== 'undefined' ? indexedDB : null,
@@ -477,19 +477,19 @@ function __f35612RecordStore(dbName, errors = {}) {
       openErrorMessage: errors.open || 'Failed to open IndexedDB.'
     });
   }
-  async function operate(mode, run) {
+  async function operate(/** @type {undefined | 'readonly' | 'readwrite' | 'versionchange'} */ mode, run) {
     const db = await open();
     try {
       return await new Promise((resolve, reject) => {
-        let tx;
+        let /** @type {IDBTransaction} */ tx;
         try { tx = db.transaction(storeName, mode); }
         catch (error) { reject(error); return; } // No transaction exists to await.
         let pending = null, synchronousError, hasSynchronousError = false, settled = false;
         const deferResolve = value => { if (!settled && !pending) pending = { ok: true, value }; };
-        const deferReject = error => {
+        const deferReject = (/** @type {Error | DOMException | null} */ error) => {
           if (!settled && (!pending || pending.ok)) pending = { ok: false, value: error };
         };
-        const finish = terminal => {
+        const finish = (/** @type {string} */ terminal) => {
           if (settled) return;
           settled = true;
           if (hasSynchronousError) { reject(synchronousError); return; }
@@ -531,7 +531,7 @@ function __f35612RecordStore(dbName, errors = {}) {
       });
     } finally { db.close(); }
   }
-  function read(id, keyOnly) {
+  function read(/** @type {string} */ id, /** @type {boolean} */ keyOnly) {
     return operate('readonly', (store, tx, resolve, reject) => {
       let result, received = false;
       tx.oncomplete = () => received ? resolve(result) : reject(new Error('Read completed without request result'));
@@ -542,7 +542,7 @@ function __f35612RecordStore(dbName, errors = {}) {
       req.onerror = () => reject(failure(req.error, keyOnly ? 'has' : 'get'));
     });
   }
-  function listPrefix(prefix) {
+  /** @param {string} prefix */ function listPrefix(prefix) {
     return operate('readonly', (store, tx, resolve, reject) => {
       const rows = []; let cursorFinished = false;
       tx.oncomplete = () => cursorFinished ? resolve(rows) : reject(new Error('Cursor completed without final result'));
@@ -556,7 +556,7 @@ function __f35612RecordStore(dbName, errors = {}) {
       req.onerror = () => reject(failure(req.error, 'list'));
     });
   }
-  function listKeysPrefix(prefix) {
+  /** @param {string} prefix */ function listKeysPrefix(prefix) {
     return operate('readonly', (store, tx, resolve, reject) => {
       const keys = []; let cursorFinished = false;
       tx.oncomplete = () => cursorFinished ? resolve(keys) : reject(new Error('Key cursor completed without final result'));
@@ -643,7 +643,7 @@ function __f35612RecordStore(dbName, errors = {}) {
     });
   }
   return {
-    get: id => read(id, false), has: id => read(id, true), listPrefix, listKeysPrefix,
+    /** @param {string} id */ get: id => read(id, false), has: (/** @type {string} */ id) => read(id, true), listPrefix, listKeysPrefix,
     put: row => write([row], []), delete: id => write([], [id], true),
     // PERSIST-OFFTHREAD-01: same record, written by the put worker; old main-thread put when the worker cannot run.
     putLarge: async row => {
@@ -676,7 +676,7 @@ function __wave39Bank(/** @type {BaseAudioContext} */ ctx) {
     const workerSource = ire.replace('self.postMessage({type:"prepared",session:s.session,bank:e},[e.buffer])',
       'let lut=new Float64Array(65537);for(let i=0;i<lut.length;i++)lut[i]=Math.tanh(i*8/65536);self.postMessage({type:"prepared",session:s.session,bank:e,tanh:lut},[e.buffer,lut.buffer])');
     let worker, disposeWorker=null, settled=false;
-    const finish=(error,data)=>{if(settled)return;settled=true;clearTimeout(timer);if(disposeWorker)disposeWorker();else worker?.terminate();error?reject(error):resolve(data)};
+    const finish=(/** @type {Error | null} */ error,data)=>{if(settled)return;settled=true;clearTimeout(timer);if(disposeWorker)disposeWorker();else worker?.terminate();error?reject(error):resolve(data)};
     const timer=setTimeout(()=>finish(new Error('Wave bank preparation timed out')),10000);
     try {
       const spawned=globalThis.__XenWorker.spawn(workerSource,{type:'classic',name:'xensonar-wave-bank'});
@@ -697,13 +697,13 @@ function __wave39Owned(/** @type {BaseAudioContext} */ ctx) {
   const route=rg.get(ctx);
   return !!(route?.owned && route.waveEnabled!==false && route.host?.waveReady);
 }
-function __wave39Lease(input, profile, gain, options) {
+function __wave39Lease(/** @type {Xen.WaveAttack} */ input, profile, gain, options) {
   return {...options,acquireVoice:()=>{
     const plan=input.beginTransientEvent('wave',1,gain);
     return plan?NF(input.transientRuntime,plan,.64,[]):null;
   }};
 }
-function __wave39CompoundLease(runtime,count,intensity) {
+function __wave39CompoundLease(/** @type {import('./ts/runtime/voiceAdmission').VoiceAdmissionController} */ runtime,count,intensity) {
   const n=Math.max(1,Math.floor(Number(count)||1));
   const plan=runtime.beginEvent('wave',n,intensity);
   const limit=Math.max(1,Math.min(n,plan.maxVoices||n));
@@ -721,7 +721,7 @@ function __wave39CompoundLease(runtime,count,intensity) {
   return {release,cancel,admitted:tickets.length};
 }
 /** null = the core is not there, false = no place. @returns {import('./ts/live/soundCore').CoreReservation | false | null} */
-function __wave39Reserve(/** @type {AudioContext} */ ctx, start, units, /** @type {Xen.HoldSession | null | undefined} */ holdSession) {
+function __wave39Reserve(/** @type {AudioContext} */ ctx, /** @type {number} */ start, /** @type {number} */ units, /** @type {Xen.HoldSession | null | undefined} */ holdSession) {
   const route=/** @type {Xen.CoreRoute & { host: Xen.CoreHost }} */ (__XenAvalanche.hostState(ctx,holdSession));if(!__wave39Owned(ctx))return null;
   if(!route.ready || !route.host.canSubmit)return false;
   const host=route.host,token=route.token++>>>0||(route.token=1),frame=Math.max(host.currentContextFrame(),Math.round(start*ctx.sampleRate));
@@ -732,15 +732,15 @@ function __wave39Reserve(/** @type {AudioContext} */ ctx, start, units, /** @typ
 class __wave39Encoder {
   u32=new Uint32Array(64);
   f32=new Float32Array(this.u32.buffer);
-  begin(/** @type {Pick<import('./ts/live/soundCore').CoreReservation, 'token' | 'epoch' | 'frame'>} */ reservation, model, waveform, held, stopFrames, mask=0, immediate=false) {
+  begin(/** @type {Pick<import('./ts/live/soundCore').CoreReservation, 'token' | 'epoch' | 'frame'>} */ reservation, /** @type {number} */ model, waveform, held, /** @type {number} */ stopFrames, mask=0, immediate=false) {
     this.u32.fill(0);this.u32[0]=259|(immediate?65536:0);this.u32[1]=reservation.token;this.u32[2]=reservation.epoch;
     this.u32[3]=reservation.frame>>>0;this.u32[4]=Math.floor(reservation.frame/4294967296);
     this.u32[5]=model;this.u32[7]=waveform|(held?65536:0);this.u32[26]=stopFrames;this.u32[44]=mask;
     this.f32[45]=1e-4;this.f32[47]=1;this.f32[48]=1;this.f32[55]=1;return this;
   }
-  set(slot,value){if(!Number.isFinite(value))throw new RangeError('Wave field '+slot);this.f32[slot]=value;return this;}
+  set(/** @type {number} */ slot,/** @type {number | import('./ts/core/units').FrequencyHz} */ value){if(!Number.isFinite(value))throw new RangeError('Wave field '+slot);this.f32[slot]=value;return this;}
 }
-function __wave39Submit(/** @type {import('./ts/live/soundCore').CoreReservation} */ reservation, /** @type {() => void} */ onEnded, held, /** @type {AudioContext} */ ctx, /** @type {any} */ activeScheduledTonesRef, ticket, /** @type {Xen.HoldSession | null | undefined} */ holdSession, /** @type {((x: number) => Uint32Array) | null | undefined} */ rebuild) {
+function __wave39Submit(/** @type {import('./ts/live/soundCore').CoreReservation} */ reservation, /** @type {() => void} */ onEnded, /** @type {boolean} */ held, /** @type {AudioContext} */ ctx, /** @type {any} */ activeScheduledTonesRef, /** @type {import('./ts/runtime/voiceAdmission').VoiceAdmissionHandle | null} */ ticket, /** @type {Xen.HoldSession | null | undefined} */ holdSession, /** @type {((x: number) => Uint32Array) | null | undefined} */ rebuild) {
   const {route,host,token,epoch}=reservation;
   let cleanup=null,/** @type {any} */ handle=null,finished=false;
   const end=()=>{if(finished)return;finished=true;handle?.end();if(cleanup)cleanup();else onEnded()};
@@ -751,7 +751,7 @@ function __wave39Submit(/** @type {import('./ts/live/soundCore').CoreReservation
     if(activeScheduledTonesRef)cleanup=Xx({activeScheduledTonesRef,transientRuntime:{releaseVoice:onEnded},activeTone:handle,disconnect:()=>handle.end()});}
   return true;
 }
-function __wave39FillTone(encoder,reservation,e,/** @type {import('./ts/runtime/waveStarterGradientShape').WaveStarterGradientToneShape} */ shape,start,intended,gainScale,softening,activeCount){
+function __wave39FillTone(/** @type {__wave39Encoder} */ encoder,reservation,/** @type {Xen.Props<"transientRuntime">} */ e,/** @type {import('./ts/runtime/waveStarterGradientShape').WaveStarterGradientToneShape} */ shape,/** @type {number} */ start,/** @type {number} */ intended,/** @type {number} */ gainScale,/** @type {number} */ softening,activeCount){
  const ctx=e.ctx,sr=ctx.sampleRate,gradient=typeof __XenClassicSynth!=='undefined'?__XenClassicSynth.shouldUseGradientModel(shape,e.partialIndex,e.prominence):(!shape.useScheduledTonePath&&(e.partialIndex===undefined||e.partialIndex<=0||e.prominence>=0.75)),type={sine:0,triangle:1,sawtooth:2,square:3}[e.waveform],mask=reservation.mask,immediate=reservation.immediate===true;
     if(gradient){
       const g=e.waveGradient,p=lAe({waveGradient:g,toneFreq:e.toneFreq,now:start,gradientDuration:shape.gradientDuration,shapedVolume:shape.shapedVolume,activeCount,heldLong:e.heldLong,gainScale,overloadSoftening:softening,attackSoftening:e.attackSoftening??1});
@@ -793,7 +793,7 @@ function __wave39PlayTone(/** @type {Xen.Props<'transientRuntime'>} */ e, shape,
   const cost=typeof __XenClassicSynth!=='undefined'?(gradient?__XenClassicSynth.COSTS.GRADIENT:__XenClassicSynth.COSTS.CLEAN):(gradient?4:2);
   const reservation=__wave39Reserve(ctx,start,cost,e.holdSession);
   if(!reservation)return false;
-  let ticket,released=false;
+  let /** @type {import('./ts/runtime/voiceAdmission').VoiceAdmissionHandle | undefined | null} */ ticket,released=false;
   const release=()=>{if(!released){released=true;e.transientRuntime.releaseVoice(ticket)}};
   const cancel=()=>{if(!released){released=true;(e.transientRuntime.cancelVoice||e.transientRuntime.releaseVoice)(ticket)}};
   try {
@@ -828,7 +828,7 @@ function __wave39Scheduled(/** @type {Xen.ToneRuntime} */ e,/** @type {Xen.ToneR
     {useScheduledTonePath:true,gradientDuration:t.dur,shapedVolume:t.volume,shapedCutoff:t.cutoff??2400,shapedResonance:t.q??1},
     t.options?.intendedStartTimeSec??e.ctx.currentTime+t.offset);
 }
-function __wave39Body(e, profile, frequency, gain, options) {
+function __wave39Body(/** @type {Xen.Props<"audioCtx">} */ e, /** @type {import('./ts/live/particleVoice').BodyProfile} */ profile, frequency, gain, options) {
   if(!__wave39Owned(e.audioCtx))return null;
   const ctx=e.audioCtx,route=/** @type {Xen.CoreRoute & { host: Xen.CoreHost }} */ (__XenAvalanche.hostState(ctx,options?.holdSession)),sr=ctx.sampleRate;
   e={...e,destination:__XenAvalanche.route(ctx,__XenAvalanche.lane(options),e.destination)};
@@ -841,7 +841,7 @@ function __wave39Body(e, profile, frequency, gain, options) {
     route.host.node.connect(e.destination,7,0);route.host.waveBodyDestination=e.destination;
   }
   const bodyCost=typeof __XenClassicSynth!=='undefined'?__XenClassicSynth.COSTS.BODY:2;
-  const emit=(waveform,freq,level,delay,tail,filterFreq=freq)=>{
+  const emit=(/** @type {number} */ waveform,/** @type {number} */ freq,/** @type {number} */ level,/** @type {number} */ delay,/** @type {number} */ tail,filterFreq=freq)=>{
     if(waveform===4&&!route.host.waveNoiseReady)return false;
     const immediate=delay===0,start=ctx.currentTime+(immediate?0.002:Math.max(delay,0.008));
     const reservation=__wave39Reserve(ctx,start,bodyCost,options?.holdSession);if(!reservation)return false;
@@ -866,7 +866,7 @@ function __wave39Body(e, profile, frequency, gain, options) {
   if(profile.noiseGain>0&&e.noiseBuffer)emit(4,modal*1.4,scaled*coupling*profile.bodyGain*profile.noiseGain,0,.04);
   return true; // Owned, including rejection. Never rebuild a legacy graph.
 }
-function __wave39WarmNoise(ctx,/** @type {AudioBuffer} */ buffer) {
+function __wave39WarmNoise(/** @type {AudioContext} */ ctx,/** @type {AudioBuffer} */ buffer) {
   const route=rg.get(ctx),host=route?.host;
   if(!buffer||!host?.waveReady||host.waveNoiseBuffer===buffer||buffer.length>192000)return;
   const data=buffer.getChannelData(0).slice();host.waveNoiseBuffer=buffer;
@@ -899,9 +899,9 @@ function __ent29Gradient(/** @type {import('./ts/live/scheduledTone').EntrophonS
   return spec;
 }
 
-function __ent29HeldHandle(/** @type {AudioContext} */ ctx, token, epoch, /** @type {Xen.CoreHost | null | undefined} */ owningHost) {
+function __ent29HeldHandle(/** @type {AudioContext} */ ctx, token, /** @type {number | undefined} */ epoch, /** @type {Xen.CoreHost | null | undefined} */ owningHost) {
   let released=false, ended=false,cut=false;
-  const send=(op,changes={})=>{
+  const send=(/** @type {number} */ op,changes={})=>{
     const route=rg.get(ctx),host=owningHost??route?.host;
     if(ended || !route?.ready || !route.owned || !host?.canSubmit ||
       host.epoch!==epoch || host.reservations.find(token)<0 || !host.node?.port) return false;
@@ -933,26 +933,26 @@ const __entResults = Object.freeze({
   pressure: Object.freeze({handled:true, admitted:false, reason:"voice-budget"}),
   failed: Object.freeze({handled:true, admitted:false, reason:"owned-rejected"})
 });
-function __entResult(/** @type {Xen.ToneRequest} */ t, key, legacyHandled = false) {
+function __entResult(/** @type {Xen.ToneRequest} */ t, /** @type {string} */ key, legacyHandled = false) {
   const result = __entResults[key];
   return t.options?.admissionResult === true ? result : result.admitted || legacyHandled;
 }
 function __entWasAdmitted(result) {
   return result === true || result?.admitted === true;
 }
-function __entLeadFrames(ctx) {
+/** @param {BaseAudioContext} ctx */ function __entLeadFrames(ctx) {
   // Browser keeps 5.333 ms (256/48000); native audio host and Desktop Chromium COI+SAB lock-free rings use 192/48000 (4.0 ms).
   const tight = !!(ctx?.__xenNative || (globalThis.__XenDesktop?.isDesktop && globalThis.crossOriginIsolated === true && typeof SharedArrayBuffer === 'function'));
   return Math.max(1, Math.round(ctx.sampleRate * ((tight ? 192 : 256) / 48000)));
 }
-function __entTargetFrame(/** @type {BaseAudioContext} */ ctx, intendedStart) {
+function __entTargetFrame(/** @type {BaseAudioContext} */ ctx, /** @type {number | import('./ts/core/units').AudioSeconds} */ intendedStart) {
   return Math.round(intendedStart * ctx.sampleRate) + __entLeadFrames(ctx);
 }
-function __entTargetIsCurrent(/** @type {BaseAudioContext} */ ctx, intendedStart) {
+function __entTargetIsCurrent(/** @type {BaseAudioContext} */ ctx, /** @type {number | import('./ts/core/units').AudioSeconds} */ intendedStart) {
   const target = __entTargetFrame(ctx, intendedStart);
   return Number.isSafeInteger(target) && target >= Math.round(ctx.currentTime * ctx.sampleRate);
 }
-function __entCanPrepare(/** @type {AudioContext} */ ctx, held, explicitEntrophon = false) {
+function __entCanPrepare(/** @type {AudioContext} */ ctx, /** @type {boolean} */ held, explicitEntrophon = false) {
   if (!explicitEntrophon) return true;
   const route = rg.get(ctx);
   if (!route?.owned) return true;
@@ -985,10 +985,10 @@ function __entPreparedConfig(config,surface='wave') {
 
 // F3_41 visual donor workbench. Analysis is immutable; manual annotations are independent.
 // F3-47: selection edges are not evidence of an attack.
-/** @param {Float32Array} samples */
-function __F347OnsetEvidence(samples,sampleRate,start,length){
+/** @param {Float32Array} samples
+ * @param {number} sampleRate @param {number} start @param {number} length */ function __F347OnsetEvidence(samples,sampleRate,start,length){
  const block=Math.max(32,Math.round(sampleRate*.005)),end=Math.min(samples.length,start+length),levels=[];
- const rms=(a,b)=>{let sum=0;for(let i=Math.max(0,a);i<Math.min(samples.length,b);i++){const x=samples[i];if(Number.isFinite(x))sum+=x*x;}return Math.sqrt(sum/Math.max(1,Math.min(samples.length,b)-Math.max(0,a)));};
+ const rms=(/** @type {number} */ a,/** @type {number} */ b)=>{let sum=0;for(let i=Math.max(0,a);i<Math.min(samples.length,b);i++){const x=samples[i];if(Number.isFinite(x))sum+=x*x;}return Math.sqrt(sum/Math.max(1,Math.min(samples.length,b)-Math.max(0,a)));};
  for(let a=start;a<end;a+=block)levels.push(rms(a,Math.min(end,a+block)));
  const sorted=[...levels].sort((a,b)=>a-b),reference=sorted[Math.min(sorted.length-1,Math.floor(sorted.length*.8))]??0;
  if(!(reference>1e-7))return {version:'onset-evidence-f347',kind:'uncertain',confidence:0,startSec:0,endSec:0,reason:"Level too low to estimate an onset."};
@@ -1012,7 +1012,7 @@ function __F347OnsetEvidence(samples,sampleRate,start,length){
 
 
 // Planner and renderer share this exact rule; the limits are PCM containment, not timbre labels.
-function __F347FilmSize(model,runs,sampleRate,params){
+function __F347FilmSize(model,runs,/** @type {number} */ sampleRate,/** @type {import('./ts/forge/dualDonor').WorkshopParams} */ params){
  const base=__ForgeF33.spectralFilmSize(model,runs,sampleRate);
  const factor=2**Math.round(Math.log2(params.detail??1));
  if((params.windowStrategy??'capacity')==='capacity')return Math.max(32,base*factor);
@@ -1053,12 +1053,12 @@ function __F347FilmSize(model,runs,sampleRate,params){
 // The carrier controls timing, gain and voiced pitch; it never masks the source spectrum.
 var __F350Donor=(()=>{
  const VERSION='donor-state-analysis-f3.55';
- const clamp=(x,a,b)=>Math.max(a,Math.min(b,Number.isFinite(x)?x:a));
+ /** @param {number} x @param {number} a @param {number} b */ const clamp=(x,a,b)=>Math.max(a,Math.min(b,Number.isFinite(x)?x:a));
  const yieldTask=()=>new Promise(r=>setTimeout(r,0));
  const check=o=>{if(o?.isCancelled?.())throw new DOMException('Donor calculation cancelled.','AbortError');};
  const cache=new WeakMap();
  const fft=(/** @type {Float64Array} */ re,/** @type {Float64Array} */ im,inverse=false)=>globalThis.__XenFFT.fft(re,im,inverse);
- function pitch(/** @type {Float32Array} */ samples,sr,center,hiRes=false){
+ function pitch(/** @type {Float32Array} */ samples,/** @type {number} */ sr,/** @type {number} */ center,hiRes=false){
   // A low-pass decimated autocorrelation, with the first strong local maximum
   // preferred over its octave/subharmonic. A noisy source can stay unpitched.
   const stride=Math.max(1,Math.floor(sr/(hiRes?20000:10000))),rate=sr/stride,n=Math.round(rate*.055),a=new Float64Array(n);
@@ -1074,7 +1074,7 @@ var __F350Donor=(()=>{
   const delta=clamp(.5*(corr[best-1]-corr[best+1])/(corr[best-1]-2*corr[best]+corr[best+1]||1),-.5,.5);
   return {hz:rate/(best+delta),confidence:clamp(corr[best],0,1)};
  }
- async function prepare(/** @type {Float32Array} */ samples,sr,options={}){
+ async function prepare(/** @type {Float32Array} */ samples,/** @type {number} */ sr,options={}){
   check(options);
   const hiRes=!!(typeof globalThis!=='undefined'&&globalThis.__XenDesktop?.isDesktop);
   const maxDur=hiRes?30.01:8.01;
@@ -1143,7 +1143,7 @@ var __F350Donor=(()=>{
 
 var __F354SustainScout=(()=>{
  'use strict';
- const clamp=(x,a,b)=>Math.max(a,Math.min(b,Number.isFinite(Number(x))?Number(x):a));
+ /** @param {number} a @param {number} b */ const clamp=(x,a,b)=>Math.max(a,Math.min(b,Number.isFinite(Number(x))?Number(x):a));
  const defaults=Object.freeze({mode:'auto',minMs:8,maxMs:170,targetMs:35,hopRatio:.5,preRollMs:0,microDensity:1,jitter:0,maxSourceMs:1400});
  const normalize=(v={})=>{
   /** @type {Record<string, any>} */
@@ -1160,7 +1160,7 @@ var __F354SustainScout=(()=>{
 /* Carrier-owned articulation for the existing original-PCM Gestalt renderer.
  * Pure preparation: no timers, audio graph, source mutation or stochastic selection. */
 function __f35636ArticulationFactory() {
-  const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+  const clamp = (/** @type {number} */ v, /** @type {number} */ a, /** @type {number} */ b) => Math.max(a, Math.min(b, v));
   const median = a => { const s=a.slice().sort((x,y)=>x-y); return s[Math.floor(s.length/2)]??0; };
   function apply(carrier, model, sr, duration, cfg, material) {
     const amount=clamp(cfg.params.articulationAmount??1,0,1), sourceRate=model.sampleRate;
@@ -1197,9 +1197,9 @@ function __f35636ArticulationFactory() {
       const releaseEnd=release?run.sourceEnd:Math.min(run.sourceEnd,sustainEnd+sourceRate*.025);
       const old=run.gestalt.sourceCurve, curve=new Float64Array(old.length);
       const bridge=Math.min(.035/Math.max(.001,seconds),.12), bodyEnd=1-releaseFraction;
-      const lerp=(a,b,t)=>{t=clamp(t,0,1);return a+(b-a)*t*t*(3-2*t);};
+      const lerp=(/** @type {number} */ a,/** @type {number} */ b,/** @type {number} */ t)=>{t=clamp(t,0,1);return a+(b-a)*t*t*(3-2*t);};
       for(let i=0;i<curve.length;i++) {
-        const t=i/Math.max(1,curve.length-1); let at;
+        const t=i/Math.max(1,curve.length-1); let /** @type {number} */ at;
         if(t<onsetFraction) at=lerp(from,attackEnd,t/onsetFraction);
         else if(t<onsetFraction+bridge) at=lerp(attackEnd,sustainStart,(t-onsetFraction)/bridge);
         else if(t<bodyEnd-bridge) at=lerp(sustainStart,sustainEnd,(t-onsetFraction-bridge)/Math.max(.001,bodyEnd-onsetFraction-2*bridge));

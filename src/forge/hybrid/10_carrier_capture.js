@@ -8,7 +8,7 @@ function __createForgeCarrierCapture({signature, Grid, buildPlan, freeze}) {
     if (token === undefined) { token = ++nextIdentity; identities.set(value, token); }
     return token;
   }
-  function capture(state, durationSec, sampleRate, eligible) {
+  function capture(state, /** @type {number} */ durationSec, /** @type {number} */ sampleRate, /** @type {boolean} */ eligible) {
     const input = eligible ? {
       owner: identity(state), grid: identity(state.spectralData),
       // renderVersion is a publication counter, not a grid mutation revision.

@@ -89,12 +89,14 @@ const isImported = (/** @type {Map<string, string>} */ library, /** @type {impor
 const starterScales = starterRows().map((r) => describeScale(r, 'starter'));
 /** Kept while the page is open: opening the tab again costs nothing. @type {import('../ts/live/scaleArchive').ArchiveScale[] | null} */
 let archiveScales = null;
+/** Where the list was when the window closed: "Use now" closes it, and the next scale is often a neighbour. */
+const left = { filter: /** @type {import('../ts/live/scaleArchive').ScaleFilter} */ ({ text: '', source: '', period: '', just: false, from: '', to: '', sort: 'name' }), selected: '', form: /** @type {'' | 'folded' | 'written'} */ (''), top: 0 };
 
-function ScaleArchivePanel(/** @type {import('../ts/live/scaleArchive').ScaleArchivePanelProps} */ { onImported, onUse, live }) {
+function ScaleArchivePanel(/** @type {import('../ts/live/scaleArchive').ScaleArchivePanelProps} */ { onImported, onUse, onClose, live }) {
   const [archive, setArchive] = P.useState(archiveScales), [message, setMessage] = P.useState(''), [busy, setBusy] = P.useState(false), [over, setOver] = P.useState(false);
-  const [filter, setFilter] = P.useState(/** @type {import('../ts/live/scaleArchive').ScaleFilter} */ ({ text: '', source: '', period: '', just: false, from: '', to: '', sort: 'name' }));
-  const [selected, setSelected] = P.useState(''), [top, setTop] = P.useState(0), [view, setView] = P.useState(500), [active, setActive] = P.useState(-1), [hold, setHold] = P.useState(true);
-  const [form, setForm] = P.useState(/** @type {'' | 'folded' | 'written'} */ ('')), [library, setLibrary] = P.useState(importedScales);
+  const [filter, setFilter] = P.useState(left.filter);
+  const [selected, setSelected] = P.useState(left.selected), [top, setTop] = P.useState(left.top), [view, setView] = P.useState(500), [active, setActive] = P.useState(-1), [hold, setHold] = P.useState(true);
+  const [form, setForm] = P.useState(left.form), [library, setLibrary] = P.useState(importedScales);
   const listRef = P.useRef(/** @type {HTMLDivElement | null} */ (null)), fileRef = P.useRef(/** @type {HTMLInputElement | null} */ (null));
   const fail = (/** @type {unknown} */ error) => setMessage(error instanceof Error ? error.message : String(error));
   const keep = (/** @type {import('../ts/live/scaleArchive').ArchiveRow[]} */ rows) => { archiveScales = rows.map((r) => describeScale(r, 'archive')); setArchive(archiveScales); };
@@ -125,7 +127,7 @@ function ScaleArchivePanel(/** @type {import('../ts/live/scaleArchive').ScaleArc
   };
   const fetchAll = async () => {
     setBusy(true); setMessage('Loading the archive…');
-    let file = null;
+    let /** @type {File | null} */ file = null;
     try { file = await fetchArchive(); } catch (error) { fail(error); }
     setBusy(false);
     if (file) await load([file]);
@@ -134,12 +136,22 @@ function ScaleArchivePanel(/** @type {import('../ts/live/scaleArchive').ScaleArc
     if (!window.confirm('Remove the loaded archive from this browser? Grids you have imported stay in your library.')) return;
     try { await clearArchive(); keep([]); setMessage('Archive removed.'); } catch (error) { fail(error); }
   };
+  P.useEffect(() => { if (archive) Object.assign(left, { filter, selected, form, top }); }, [archive, filter, selected, form, top]);
+  // the list has its full height only when the archive is there
+  P.useEffect(() => { if (archive && listRef.current) listRef.current.scrollTop = left.top; }, [!archive]);
   const importScale = (/** @type {import('../ts/live/scaleArchive').ArchiveRow} */ s) => {
     try {
       const { id } = __xenScalaImport(scaleFile(s), s.name);
       onImported(id); setLibrary(importedScales()); setMessage(s.name + ' is in your Tuning Library now.');
       return id;
     } catch (error) { fail(error); return null; }
+  };
+  const useScale = (/** @type {import('../ts/live/scaleArchive').ArchiveRow} */ row) => {
+    const id = library.get(importedKey(row)) ?? importScale(row);
+    if (!id) return; // the reason is in the message line
+    onUse(id);
+    if (live) __NodalBallGrid.changeMode('chromatic');
+    onClose();
   };
   const listen = (/** @type {number[]} */ cents, /** @type {number} */ each, /** @type {boolean} */ root, /** @type {(i: number) => number} */ mark) =>
     scalePlayer.play(cents, each, root, (i) => setActive(i < 0 ? -1 : mark(i))).catch(fail);
@@ -254,9 +266,8 @@ function ScaleArchivePanel(/** @type {import('../ts/live/scaleArchive').ScaleArc
               : u.jsx('button', { type: 'button', onClick: () => listen(tones, each, hold, (i) => i), children: '▶ Listen' }),
             u.jsx('button', { type: 'button', 'aria-pressed': hold, className: hold ? 'xsa-main' : '', title: 'The root sounds below every tone', onClick: () => setHold(!hold), children: 'With root' }),
             u.jsx('span', { style: { flex: 1 } }),
-            owned
-              ? u.jsx('button', { type: 'button', className: 'xsa-main', title: 'Make it the grid of the Live Room', onClick: () => { onUse(owned); if (live) __NodalBallGrid.changeMode('chromatic'); setMessage(row.name + ' is the grid now' + (live ? ', with all its tones (mode Chromatic).' : '.')); }, children: 'Use now' })
-              : u.jsx('button', { type: 'button', className: 'xsa-main', title: 'Save it as a grid in your Tuning Library', onClick: () => importScale(row), children: 'Import' })
+            u.jsx('button', { type: 'button', disabled: !!owned, title: owned ? 'Already in your Tuning Library' : 'Only save it in your Tuning Library; the grid stays as it is', onClick: () => importScale(row), children: owned ? '✓ Imported' : 'Import' }),
+            u.jsx('button', { type: 'button', className: 'xsa-main', title: 'Import it, make it the grid and close this window', onClick: () => useScale(row), children: 'Use now' })
           ]
         }),
         u.jsx('div', {

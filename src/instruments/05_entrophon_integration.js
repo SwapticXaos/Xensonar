@@ -7,11 +7,11 @@ function entrophonDraft(/** @type {string} */ preset, /** @type {any} */ instrum
   if (instrument) __EntrophonDrafts.set(preset, normalizeEntrophonInstrument(instrument)); else __EntrophonDrafts.delete(preset);
 }
 
-function isSavedEntrophonSound(preset) {
+function isSavedEntrophonSound(/** @type {string} */ preset) {
   return typeof preset === 'string' && preset.startsWith('entrophon:');
 }
 
-function entrophonLiveDefinition(preset) {
+function entrophonLiveDefinition(/** @type {string} */ preset) {
   if (!isSavedEntrophonSound(preset)) return null;
   const cached = __EntrophonDrafts.get(preset) ?? __EntrophonLiveDefinitions.get(preset);
   if (cached) return cached;
@@ -46,7 +46,7 @@ function hasEntrophonMelodicNotes(request) {
   });
 }
 
-let __entrophonMelodicPrepAbort = null;
+let /** @type {AbortController | null} */ __entrophonMelodicPrepAbort = null;
 function cancelEntrophonMelodicPreparation() {
   if (__entrophonMelodicPrepAbort) {
     const prev = __entrophonMelodicPrepAbort;
@@ -60,7 +60,7 @@ function beginEntrophonMelodicPreparation() {
   return __entrophonMelodicPrepAbort.signal;
 }
 
-function entrophonScheduleMelodic(/** @type {AudioContext} */ ctx, /** @type {GainNode} */ destination, composer, note, track, start, stepSec, source, register) {
+function entrophonScheduleMelodic(/** @type {AudioContext} */ ctx, /** @type {GainNode} */ destination, /** @type {Xen.LoopComposer} */ composer, /** @type {Xen.ComposerNote} */ note, /** @type {Xen.ComposerTrack} */ track, /** @type {number} */ start, /** @type {number} */ stepSec, source, /** @type {import('../ts/melodic/melodicRender').RegisterNode | null} */ register) {
   const prepared = source?.noteBuffers?.get(note.id);
   if (!prepared?.buffer) throw new Error('Entrophon note not prepared: ' + note.id);
   const player = ctx.createBufferSource();
@@ -87,7 +87,7 @@ const __XenSongInstrumentDefinitions=(()=>{
   const nodalPattern = /^nodal:(.+)@([1-9][0-9]*)$/;
   const entrophonPattern = /^entrophon:(.+)@([1-9][0-9]*)$/;
 
-  function findNodal(id) {
+  function findNodal(/** @type {string} */ id) {
     if (active.nodal.has(id)) return active.nodal.get(id);
     const match = nodalPattern.exec(id);
     if (!match) return null;
@@ -97,7 +97,7 @@ const __XenSongInstrumentDefinitions=(()=>{
     } catch { return null; }
   }
 
-  function findEntrophon(id) {
+  function findEntrophon(/** @type {string} */ id) {
     if (active.entrophon.has(id)) return active.entrophon.get(id);
     return entrophonFindInstrument(id, null);
   }
@@ -161,14 +161,14 @@ const __XenSongInstrumentDefinitions=(()=>{
     return true;
   }
 
-  function find(id) {
+  /** @param {string} id */ function find(id) {
     if (typeof id !== 'string') return null;
     if (active.nodal.has(id)) return active.nodal.get(id);
     if (active.entrophon.has(id)) return active.entrophon.get(id);
     return null;
   }
 
-  function options(kind) {
+  function options(/** @type {string} */ kind) {
     if (kind === 'nodal') {
       return [...active.nodal.entries()].map(([value, instrument]) => ({
         value,

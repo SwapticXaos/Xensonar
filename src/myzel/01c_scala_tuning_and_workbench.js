@@ -1,4 +1,4 @@
-function __xenScalaCents(token) {
+function __xenScalaCents(/** @type {string} */ token) {
   const t = String(token || "").trim();
   if (!t) throw Error("empty pitch");
   if (t.includes(".")) {
@@ -13,7 +13,7 @@ function __xenScalaCents(token) {
   if (!(a > 0 && b > 0)) throw Error('bad ratio "' + t + '"');
   return 1200 * Math.log2(a / b);
 }
-function __xenScalaParse(text, fileName) {
+function __xenScalaParse(/** @type {string} */ text, /** @type {string} */ fileName) {
   const lines = String(text || "")
     .replace(/^﻿/, "")
     .split(/\r?\n/)
@@ -48,7 +48,7 @@ function __xenScalaParse(text, fileName) {
     if (!(c > 0 && c < period)) return;
     let a = Number(m[1]),
       b = Number(m[2] || 1);
-    const g = (x, y) => (y ? g(y, x % y) : x),
+    const g = (/** @type {number} */ x, /** @type {number} */ y) => (y ? g(y, x % y) : x),
       d = g(a, b);
     a /= d;
     b /= d;
@@ -63,7 +63,7 @@ function __xenScalaParse(text, fileName) {
     ignored: count - 1 - (steps.length - 1)
   };
 }
-function __xenScalaImport(text, fileName) {
+function __xenScalaImport(/** @type {string} */ text, /** @type {string} */ fileName) {
   const q = __xenScalaParse(text, fileName),
     tritave = Math.abs(q.periodCents - 1200 * Math.log2(3)) < 0.5;
   const allRatio =
@@ -96,7 +96,7 @@ function __xenScalaWrite(id) {
     .map(Number)
     .filter((c) => Number.isFinite(c) && c > eps && c < period - eps)
     .sort((a, b) => a - b);
-  const ratio = (c) => {
+  const ratio = (/** @type {number} */ c) => {
     if (id !== "ji")
       return def.stepRatios ? def.stepRatios[(Math.round(c * 10) / 10).toFixed(1)] || null : null;
     const r = fc.find((x) => Math.abs(x.cents - c) < 0.05);
@@ -171,7 +171,7 @@ async function Zoe(e) {
 function Cw(e = {}) {
   const t = P.useRef(new Map()),
     n = P.useRef(null),
-    r = P.useCallback((p, f) => {
+    r = P.useCallback((/** @type {string} */ p, f) => {
       f ? t.current.set(p, f) : t.current.delete(p);
     }, []),
     a = P.useCallback((p) => {
@@ -201,7 +201,7 @@ function Cw(e = {}) {
       [e]
     ),
     l = P.useCallback(
-      (p) => {
+      (/** @type {Xen.ClientPoint | Xen.MouseInput} */ p) => {
         const g = (n.current?.originVisibleIds ?? Array.from(t.current.keys()))
           .map((y) => {
             const /** @type {HTMLElement} */ x = t.current.get(y);
@@ -215,7 +215,7 @@ function Cw(e = {}) {
       [s]
     ),
     c = P.useCallback(
-      (p) => {
+      (/** @type {Xen.MouseInput | Xen.ClientPoint} */ p) => {
         const f = n.current;
         if (!f) return null;
         const b = l(p);
@@ -280,7 +280,7 @@ function eie(e) {
     T = (Q) => {
       i(Q.filter((ne) => !!ne));
     },
-    _ = (Q, ne, ee = b) => {
+    _ = (/** @type {number} */ Q, ne, ee = b) => {
       if (!ee) return;
       const ie = [...L],
         de = ie.findIndex((oe) => oe === ee.tuning);
@@ -330,7 +330,7 @@ function eie(e) {
     N = () => {
       (E.clearDrag(), g(null), x(""), M(null));
     },
-    W = (/** @type {Xen.DragInput} */ Q, ne, ee) => {
+    W = (/** @type {Xen.DragInput} */ Q, ne, /** @type {number} */ ee) => {
       Q0(Q.dataTransfer);
       const ie = { source: "rack", tuning: ne, fromIndex: ee };
       (E.beginDrag({
@@ -340,7 +340,7 @@ function eie(e) {
       }),
         g(ie));
     },
-    V = (/** @type {Xen.DragInput} */ Q, ne) => {
+    V = (/** @type {Xen.DragInput} */ Q, /** @type {string} */ ne) => {
       Q0(Q.dataTransfer);
       const ee = { source: "library", tuning: ne };
       (E.beginDrag({
@@ -350,7 +350,7 @@ function eie(e) {
       }),
         g(ee));
     },
-    U = (Q) => {
+    U = (/** @type {number} */ Q) => {
       const ne = L[Q];
       if (!ne) return;
       const ee = [...L];
@@ -359,7 +359,7 @@ function eie(e) {
         T(ee),
         l(`${ti(F, ne)} removed from the active rack. It remains available in the library.`));
     },
-    H = (Q, ne) => {
+    H = (/** @type {number} */ Q, /** @type {number} */ ne) => {
       const ee = Q + ne;
       if (ee < 0 || ee >= wA) return;
       const ie = [...L],
@@ -369,7 +369,7 @@ function eie(e) {
     q = (Q) => {
       (w((v) => v + 1), f(Q), c(Q), s(Q));
     },
-    K = (Q) => {
+    K = (/** @type {string} */ Q) => {
       (w((v) => v + 1), f(Q), c(Q));
     },
     Y = () => {
@@ -401,7 +401,7 @@ function eie(e) {
           `${ne} saved. The grid is now in the library and is added to the active rack only via drag and drop.`
         ));
     },
-    J = async (Q) => {
+    J = async (/** @type {string} */ Q) => {
       if (!oT(Q)) return;
       try {
         if (!(await __xenDeleteLibraryEntry({ kind: "grid", id: Q, name: ti(F, Q) }, () => BJ(Q))))
@@ -416,10 +416,10 @@ function eie(e) {
       const ie = n === Q ? ee : (r[0] ?? n);
       (f(ie), c(ie), n === Q && s(ie), l("Custom grid deleted from the library."));
     },
-    Z = (Q) => {
+    Z = (/** @type {string} */ Q) => {
       ((I.current = Q), k.current?.click());
     },
-    te = async (Q) => {
+    te = async (/** @type {import('../ts/runtime/react').UiFieldEvent<HTMLInputElement>} */ Q) => {
       const ne = Q.target.files?.[0];
       if (((Q.target.value = ""), !!ne))
         try {
@@ -785,7 +785,7 @@ function U6({
           __wbTab === "modes"
             ? u.jsx(XenModeWorkbench, { currentTuning: t })
             : __wbTab === "archive"
-            ? u.jsx(__xenLoadChunk("scale-archive").Panel, { onImported: ue, onUse: oe, live: !s })
+            ? u.jsx(__xenLoadChunk("scale-archive").Panel, { onImported: ue, onUse: oe, onClose: r, live: !s })
             : u.jsxs("div", {
                 className:
                   "mt-4 grid min-h-0 flex-1 gap-4 overflow-hidden lg:grid-cols-[minmax(17rem,0.9fr)_minmax(18rem,1fr)_minmax(23rem,1.05fr)]",

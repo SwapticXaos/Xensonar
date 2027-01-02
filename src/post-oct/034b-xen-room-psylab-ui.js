@@ -108,7 +108,7 @@ function useStyle(){P.useEffect(()=>{if(document.getElementById('xen-psylab-styl
 /* One slider = one tiny component. Moving it writes to the engine and to the patch object, never to room state. */
 function PsySlider({p,patchRef,engine,onTouched,onEditParam}){
  const[index, ,label]=p;const[value,setValue]=P.useState(()=>patchRef.current.params[index]);
- const apply=v=>{v=clamp(v,p[3],p[4]);patchRef.current.params[index]=v;engine.setParam(index,v);setValue(v);onTouched()};
+ const apply=(/** @type {number} */ v)=>{v=clamp(v,p[3],p[4]);patchRef.current.params[index]=v;engine.setParam(index,v);setValue(v);onTouched()};
  const id='xpl-p-'+p[1];
  return u.jsxs('div',{className:'xpl-row',children:[u.jsx('label',{htmlFor:id,children:label}),
   u.jsx('button',{type:'button',className:'xpl-val',title:'Click to type an exact value. Double-click the slider to reset.',onClick:()=>onEditParam(p,value,apply),children:fmt(p,value)}),
@@ -130,7 +130,7 @@ const MANDALA_LEVELS=_pm.MANDALA_QUALITY_LEVELS;
 const BANDS=3;
 let fadeFrames=0;/* frames of fading after the last sound: about 70 frames leave nothing visible */
 function faded(/** @type {CanvasRenderingContext2D} */ sg){if(++fadeFrames<70)return false;fadeFrames=0;sg.setTransform(1,0,0,1,0,0);sg.globalCompositeOperation='source-over';sg.clearRect(0,0,sg.canvas.width,sg.canvas.height);return true}
-function paintMandala(/** @type {CanvasRenderingContext2D} */ sg,st,bufL,bufR,spec,peak,pitchHue){
+function paintMandala(/** @type {CanvasRenderingContext2D} */ sg,st,bufL,bufR,spec,/** @type {number} */ peak,/** @type {number} */ pitchHue){
  const W=sg.canvas.width,H=sg.canvas.height,lv=MANDALA_LEVELS[st.level];
  st.tick=(st.tick+1)%lv.every;if(st.tick!==0)return peak>.001; // skipped frame: keep what is on the canvas
  sg.setTransform(1,0,0,1,0,0);sg.globalCompositeOperation='destination-out';sg.fillStyle='rgba(0,0,0,'+((peak>.001?.2:.09)*lv.every)+')';sg.fillRect(0,0,W,H);
@@ -156,7 +156,7 @@ function paintMandala(/** @type {CanvasRenderingContext2D} */ sg,st,bufL,bufR,sp
  }
  return true}
 /* frame-rate watcher: called once per drawn frame while the mandala is active */
-function watchMandala(st,dtMs,now){if(_pm.stepMandalaQuality(st,dtMs,now)&&st.el)st.el.dataset.quality=st.level}
+function watchMandala(st,/** @type {number} */ dtMs,/** @type {number} */ now){if(_pm.stepMandalaQuality(st,dtMs,now)&&st.el)st.el.dataset.quality=st.level}
 
 /* ---------- the pad: the Main Room's own pitch space ---------- */
 /* Same canvas size (1100 x 580), same frequency range (gj) and the same grid layer as the Live Room. 'live': pitch runs up the page, the blue
@@ -167,16 +167,16 @@ const PAD_W=1100,PAD_H=580,SCOPE_W=1100,SCOPE_H=580;
    The view and the direction only change the picture and the pointer: the keys never depend on them. */
 /** Pad geometry of the last canvas size. @type {{ key: string; geo: any }} */
 const __xenPsyPadGeoCache={key:'',geo:null};
-function padGeometry(orient,flip,log){const{min,max}=gj(),key=orient+'|'+(flip?1:0)+'|'+(log?1:0)+'|'+min+'|'+max;
+function padGeometry(/** @type {string} */ orient,/** @type {boolean} */ flip,/** @type {boolean} */ log){const{min,max}=gj(),key=orient+'|'+(flip?1:0)+'|'+(log?1:0)+'|'+min+'|'+max;
  if(__xenPsyPadGeoCache.key===key&&__xenPsyPadGeoCache.geo)return __xenPsyPadGeoCache.geo;
  const geo=_pm.createPadGeometry(orient,!!flip,!!log,min,max,PAD_W,PAD_H);
  __xenPsyPadGeoCache.key=key;__xenPsyPadGeoCache.geo=geo;return geo}
 /* pointer (client) to the layer's own coordinates */
-function padLocal(/** @type {HTMLElement} */ canvas,/** @type {Xen.ClientPoint} */ e,geo,rect){return _pm.clientPointToPadLocal(e.clientX,e.clientY,rect||canvas.getBoundingClientRect(),geo.piano,PAD_W,PAD_H)}
+function padLocal(/** @type {HTMLElement} */ canvas,/** @type {Xen.ClientPoint} */ e,geo,/** @type {DOMRect} */ rect){return _pm.clientPointToPadLocal(e.clientX,e.clientY,rect||canvas.getBoundingClientRect(),geo.piano,PAD_W,PAD_H)}
 /* ball target: the nearest un-muted grid line when "Snap" (lockCursorToGrid) is on, else the free pitch */
-function padTarget(p,geo,rows,y){return _pm.resolvePadTarget(!!(p&&p.lockCursorToGrid),p?.cursorSnapAll===true,rows,y,geo)}
+function padTarget(p,geo,rows,/** @type {number} */ y){return _pm.resolvePadTarget(!!(p&&p.lockCursorToGrid),p?.cursorSnapAll===true,rows,y,geo)}
 /* intensity from the free axis: 'live' left to right, 'piano' bottom to top */
-const padIntensity=(geo,x)=>_pm.computePadIntensity(geo.piano,geo.len,x);
+const padIntensity=(geo,/** @type {number} */ x)=>_pm.computePadIntensity(geo.piano,geo.len,x);
 
 /* this room has no loops or slots on the letter keys: all three rows are pitch keys (32 positions), so the highlighted key window of the grid layer is the 32-key one */
 const keyWindowViews=new WeakMap();
@@ -186,13 +186,13 @@ function keyWindowView(p){let v=keyWindowViews.get(p);if(!v){v=Object.create(p,{
 function stepGridHz(p,hz,dir){return Qa(uZ(Zs(hz),dir,p.gridBase,p.gridTuning,__xenSnapMutedSteps(p),p.manualGridStepOffsets))}
 /* Which key plays which grid line, written at the right end of the line (the Live Room's key window: 20 or, with the third row, 32 keys). Cached until the grid, the window or the view changes. */
 const KEYCAPS_FIRST=['1','2','3','4','5','6','7','8','9','0','Q','W','E','R','T','Z','U','I','O','P'];
-function keyLabelLines(p,geo,windowOffset,mirror){
+function keyLabelLines(p,geo,/** @type {number} */ windowOffset,/** @type {boolean} */ mirror){
  const caps=KEYCAPS_FIRST.concat(__XenKeyboardLayout.keycaps()),n=caps.length,out=[];
  for(let k=0;k<n;k++){const idx=mirror?n-1-k:k,hz=wF(p.gridBase,p.gridTuning,windowOffset,idx,p.manualGridMutedSteps,p.manualGridStepOffsets);if(hz===null||!Number.isFinite(hz)||hz<=0)continue;out.push({y:geo.yOf(hz),hz,cap:caps[k]})}
  return _pm.declutterKeyLabelLines(out,9.5)}
 const __xenPsyKeyStripCache=new WeakMap();
-/** @param {CanvasRenderingContext2D} g */
-function paintKeyLabels(g,geo,lines,sig,scale){
+/** @param {CanvasRenderingContext2D} g
+ * @param {string} sig @param {number} scale */ function paintKeyLabels(g,geo,lines,sig,scale){
  if(!lines.length)return;
  if(typeof document!=='undefined'&&typeof document.createElement==='function'&&sig){
   const stripW=44,stripH=geo.ext,sc=Math.max(1,scale||1);
@@ -219,7 +219,7 @@ function XenPsyLabRoom(){
  useStyle();
  const gridParams=useGrid(),keyboardLayout=P.useSyncExternalStore(__XenKeyboardLayout.subscribe,__XenKeyboardLayout.getSnapshot,__XenKeyboardLayout.getSnapshot);
  const initial=P.useMemo(()=>loadStore()||{working:{...sanitizePatch(FACTORY[0]),id:'working'},user:[],hold:false,snap:true,bounceSec:8,orient:'live',flip:false,mirror:false,large:false,log:false,edges:true,oct:0,metro:{...METRO_DEFAULT},collapsed:{}},[]);
- const patchRef=P.useRef(initial.working),engineRef=P.useRef(null),metroRef=P.useRef(null);if(!engineRef.current)engineRef.current=new PsyEngine();if(!metroRef.current)metroRef.current=new Metronome();
+ const patchRef=P.useRef(initial.working),engineRef=P.useRef(/** @type {PsyEngine | null} */ (null)),metroRef=P.useRef(/** @type {Metronome | null} */ (null));if(!engineRef.current)engineRef.current=new PsyEngine();if(!metroRef.current)metroRef.current=new Metronome();
  const engine=engineRef.current,metro=metroRef.current;
  const[user,setUser]=P.useState(initial.user),[selected,setSelected]=P.useState(''),[epoch,setEpoch]=P.useState(0);
  const[hold,setHold]=P.useState(initial.hold),[bounceSec,setBounceSec]=P.useState(initial.bounceSec),[orient,setOrient]=P.useState(initial.orient),[oct,setOct]=P.useState(initial.oct),[flip,setFlip]=P.useState(initial.flip),[mirror,setMirror]=P.useState(initial.mirror),[large,setLarge]=P.useState(initial.large),[logAxis,setLogAxis]=P.useState(initial.log),[edges,setEdges]=P.useState(initial.edges);
@@ -235,12 +235,12 @@ function XenPsyLabRoom(){
   if(dialog.kind==='save'||dialog.kind==='param'){const el=modalInputRef.current;if(el){el.focus();el.select()}}
   const onKey=(/** @type {Xen.KeyInput} */ e)=>{if(e.key==='Escape'){e.preventDefault();e.stopPropagation();setDialog(null)}};
   window.addEventListener('keydown',onKey,true);return()=>window.removeEventListener('keydown',onKey,true)},[dialog?.kind,dialog?.openedAt]);
- const undoRef=P.useRef([]),[undoCount,setUndoCount]=P.useState(0),morphSnapshotRef=P.useRef(null);
+ const undoRef=P.useRef([]),[undoCount,setUndoCount]=P.useState(0),morphSnapshotRef=P.useRef(/** @type {number[] | null} */ (null));
  const live=P.useRef({hold,user,bounceSec,orient,flip,mirror,large,log:logAxis,edges,oct,metro:metroCfg,collapsed});live.current={hold,user,bounceSec,orient,flip,mirror,large,log:logAxis,edges,oct,metro:metroCfg,collapsed};
  const padRef=P.useRef(/** @type {HTMLDivElement | null} */ (null)),canvasRef=P.useRef(/** @type {HTMLCanvasElement | null} */ (null)),scopeRef=P.useRef(/** @type {HTMLCanvasElement | null} */ (null)),readoutRef=P.useRef(/** @type {HTMLDivElement | null} */ (null)),rootRef=P.useRef(/** @type {HTMLDivElement | null} */ (null)),beatRef=P.useRef(/** @type {HTMLSpanElement | null} */ (null));
  const held=P.useRef(new Map()),latched=P.useRef(new Map()),notesHz=P.useRef(new Map()),arrow=P.useRef({up:false,down:false,left:false,right:false,id:null}),intensity=P.useRef(.5),keyLines=P.useRef(/** @type {{ sig: string; lines: { y: number; hz: number; cap: string }[] }} */ ({sig:'',lines:[]})),saveTimer=P.useRef(0),noteSeq=P.useRef(100),tapTimes=P.useRef([]);
  const focus=P.useRef({x:PAD_W*.5,y:PAD_H*.5,inside:false}),ball=P.useRef({cursorX:PAD_W*.5,cursorY:PAD_H*.5,freq:0});
- const gridRef=P.useRef(null);gridRef.current=gridParams;
+ const gridRef=P.useRef(/** @type {Xen.LiveParams | null} */ (null));gridRef.current=gridParams;
 
  const snapshot=()=>{const l=live.current;return{working:{...patchRef.current,id:'working'},user:l.user,hold:l.hold,snap:true,bounceSec:l.bounceSec,orient:l.orient,flip:l.flip,mirror:l.mirror,large:l.large,log:l.log,edges:l.edges,oct:l.oct,metro:l.metro,collapsed:l.collapsed}};
  const persist=P.useCallback(()=>{clearTimeout(saveTimer.current);saveTimer.current=setTimeout(()=>saveStore(snapshot()),600)},[]);
@@ -262,38 +262,38 @@ function XenPsyLabRoom(){
  const release=P.useCallback(id=>{notesHz.current.delete(id);engine.noteOff(id)},[engine]);
  const panic=P.useCallback(()=>{held.current.clear();latched.current.clear();notesHz.current.clear();arrow.current.up=arrow.current.down=arrow.current.left=arrow.current.right=false;engine.allOff();setStatus('All notes off.')},[engine]);
  /* A note started by key or pad. With Hold on it keeps sounding until it is played again or Hold is switched off. */
- const start=P.useCallback((source,hz,vel)=>{const l=live.current;
+ const start=P.useCallback((/** @type {string} */ source,/** @type {number} */ hz,/** @type {number} */ vel)=>{const l=live.current;
   if(l.hold){const key=Math.round(1200*Math.log2(hz));const old=latched.current.get(key);if(old!==undefined){latched.current.delete(key);release(old);return null}
    const id=++noteSeq.current;latched.current.set(key,id);notesHz.current.set(id,hz/Math.pow(2,l.oct));engine.noteOn(id,hz,vel);return null}
   /* KEY-ORPHAN-01: a source that is still held means its release (keyup / pointerup) never arrived. The old note ends here; overwriting the entry left it
      sounding with no handle left (only leaving the room freed it). The same key pressed again is therefore always a way to silence it. */
   const prev=held.current.get(source);if(prev!==undefined){held.current.delete(source);release(prev)}
   const id=++noteSeq.current;held.current.set(source,id);notesHz.current.set(id,hz/Math.pow(2,l.oct));engine.noteOn(id,hz,vel);return id},[engine,release]);
- const stop=P.useCallback(source=>{const id=held.current.get(source);if(id===undefined)return;held.current.delete(source);release(id)},[release]);
+ const stop=P.useCallback(/** @type {string} */ (/** @type {string} */ source)=>{const id=held.current.get(source);if(id===undefined)return;held.current.delete(source);release(id)},[release]);
  P.useEffect(()=>{if(!hold&&latched.current.size){for(const id of latched.current.values())release(id);latched.current.clear()}},[hold,release]);
 
  /* pad: pointer. The blue triangles work exactly like in the Live Room (click = mute/unmute, drag = fine tune, right click = new base). */
- const fmtReadout=(hz,extra='')=>{const p=gridRef.current;return _pm.formatPsyLabPitchReadout(hz,p?.gridBase||440,p?vF(p.gridTuning):null,p?.gridTuning,fc,p?hc(p.gridTuning)?.stepRatios:null,extra)};
- const handle=P.useRef(null),setMacro=P.useCallback(v=>{patchRef.current.params[37]=0;engine.setParam(37,v)},[engine]);
+ const fmtReadout=(/** @type {number} */ hz,extra='')=>{const p=gridRef.current;return _pm.formatPsyLabPitchReadout(hz,p?.gridBase||440,p?vF(p.gridTuning):null,p?.gridTuning,fc,p?hc(p.gridTuning)?.stepRatios:null,extra)};
+ const handle=P.useRef(null),setMacro=P.useCallback(/** @type {number} */ (/** @type {number} */ v)=>{patchRef.current.params[37]=0;engine.setParam(37,v)},[engine]);
  P.useEffect(()=>{const canvas=canvasRef.current;if(!canvas)return;
-  let cachedRect=null;const clearRect=()=>{cachedRect=null};const getRect=()=>cachedRect||(cachedRect=canvas.getBoundingClientRect());
+  /** @type {DOMRect | null} */ let cachedRect=null;const clearRect=()=>{cachedRect=null};const getRect=()=>cachedRect||(cachedRect=canvas.getBoundingClientRect());
   const ro=typeof ResizeObserver==='function'?new ResizeObserver(clearRect):null;if(canvas instanceof Element)ro?.observe(canvas);
   window.addEventListener('resize',clearRect);window.addEventListener('scroll',clearRect,{capture:true,passive:true});
-  const show=(hz,label)=>{if(readoutRef.current)readoutRef.current.textContent=fmtReadout(hz,label||'')};
+  const show=(/** @type {number} */ hz,label)=>{if(readoutRef.current)readoutRef.current.textContent=fmtReadout(hz,label||'')};
   const down=(/** @type {Xen.PointerInput} */ e)=>{if(e.button!==0)return;e.preventDefault();/** @type {HTMLElement | null} */ (document.activeElement)?.blur?.();try{canvas.setPointerCapture(e.pointerId)}catch{};const p=liveGridParams();if(!p)return;
    cachedRect=canvas.getBoundingClientRect();
    const geo=padGeometry(live.current.orient,live.current.flip,live.current.log),pt=padLocal(canvas,e,geo,cachedRect),rows=__NodalBallGrid.rows(),hit=__XenGridHandles.hit(rows,geo.yOf,pt.x,pt.y);
    if(hit){handle.current={step:hit.stepIndex,startY:pt.y,base:p.manualGridStepOffsets?.[hit.stepIndex]??0,moved:false,pointer:e.pointerId};__XenGridHandles.beginDrag(hit);return}
    focus.current={x:pt.x,y:pt.y,inside:true};
    const tg=padTarget(p,geo,rows,pt.y),hz=tg.freq*Math.pow(2,live.current.oct);intensity.current=padIntensity(geo,pt.x);setMacro(intensity.current);start('pad:'+e.pointerId,hz,.9);show(hz)};
-  const move=e=>{const p=liveGridParams(),geo=padGeometry(live.current.orient,live.current.flip,live.current.log),pt=padLocal(canvas,e,geo,getRect()),rows=__NodalBallGrid.rows();
+  const move=(/** @type {PointerEvent} */ e)=>{const p=liveGridParams(),geo=padGeometry(live.current.orient,live.current.flip,live.current.log),pt=padLocal(canvas,e,geo,getRect()),rows=__NodalBallGrid.rows();
    const h=handle.current;
    if(h&&h.pointer===e.pointerId){if(!h.moved&&Math.abs(pt.y-h.startY)<2)return;h.moved=true;__NodalBallGrid.setOffset(h.step,__XenGridHandles.dragOffset(h.base,h.startY,pt.y));return}
    focus.current={x:pt.x,y:pt.y,inside:true};
    canvas.style.cursor=__XenGridHandles.near(rows,geo.yOf,pt.x,pt.y)?(geo.piano?'ew-resize':'ns-resize'):'crosshair';
    const id=held.current.get('pad:'+e.pointerId);if(id===undefined||!p)return;
    const tg=padTarget(p,geo,rows,pt.y),hz=tg.freq*Math.pow(2,live.current.oct);engine.bend(id,hz);notesHz.current.set(id,tg.freq);intensity.current=padIntensity(geo,pt.x);setMacro(intensity.current);show(hz)};
-  const up=e=>{const h=handle.current;if(h&&h.pointer===e.pointerId){handle.current=null;__XenGridHandles.endDrag();if(!h.moved)__NodalBallGrid.toggleMute(h.step)}stop('pad:'+e.pointerId)};
+  const up=(/** @type {PointerEvent} */ e)=>{const h=handle.current;if(h&&h.pointer===e.pointerId){handle.current=null;__XenGridHandles.endDrag();if(!h.moved)__NodalBallGrid.toggleMute(h.step)}stop('pad:'+e.pointerId)};
   const leave=()=>{focus.current.inside=false};
   const menu=(/** @type {Xen.MouseInput} */ e)=>{e.preventDefault();const geo=padGeometry(live.current.orient,live.current.flip,live.current.log),pt=padLocal(canvas,e,geo,getRect()),hit=__XenGridHandles.hit(__NodalBallGrid.rows(),geo.yOf,pt.x,pt.y);
    if(hit){const ref=__xenMainRootFromGridLine(hit),p=liveGridParams();if(ref!==null&&p&&Math.abs(ref-p.gridBase)>1e-7){__NodalBallGrid.update({gridBase:ref});setStatus('Grid base set to '+ref.toFixed(2)+' Hz.')}}};
@@ -306,7 +306,7 @@ function XenPsyLabRoom(){
  P.useEffect(()=>{
   const inside=t=>t===document.body||!!rootRef.current?.contains(t);
   const announceGrid=()=>setTimeout(()=>{const q=__NodalBallGrid.params();if(q)setStatus('Grid: '+ti(j0,q.gridTuning)+' · '+ti(Ka(q.gridTuning),q.gridMode))},120);
-  const goTo=(p,geo,newHz,code)=>{ // move the cursor to a pitch; a held pad note follows, else the arrow key sounds the new pitch while it is held
+  const goTo=(p,geo,/** @type {number} */ newHz,/** @type {string} */ code)=>{ // move the cursor to a pitch; a held pad note follows, else the arrow key sounds the new pitch while it is held
    const f=focus.current;f.y=geo.yOf(newHz);let bent=false;
    for(const[source,id]of held.current)if(source.startsWith('pad:')){engine.bend(id,newHz*Math.pow(2,live.current.oct));notesHz.current.set(id,newHz);bent=true}
    if(!bent)start('key:'+code,newHz*Math.pow(2,live.current.oct),.8);
@@ -344,16 +344,16 @@ function XenPsyLabRoom(){
  P.useEffect(()=>{const canvas=canvasRef.current;if(!canvas)return;const g=/** @type {CanvasRenderingContext2D} */ (canvas.getContext('2d'));let raf=0,bufL=null,bufR=null,spec=null,last=performance.now(),sg=scopeRef.current?scopeRef.current.getContext('2d'):null,scopeBlank=true,scale=1,cachedW=canvas.clientWidth||PAD_W,lastReadout='';const ro=typeof ResizeObserver==='function'?new ResizeObserver(()=>{const cw=canvas.clientWidth;if(cw>0)cachedW=cw}):null;if(canvas instanceof Element)ro?.observe(canvas);const mandala={el:scopeRef.current,petal:new Float32Array(128),loud:.3,hue:0,level:MANDALA_LEVELS.length-2,tick:0,dt:16.7,changed:0,upAt:0,holdUp:0};
   const trk={s:{current:null},l:{current:0},c:{current:null},d:{current:0}},winRef={current:0},layer={ctx:g,state:ball.current,params:null,t:0,focusCursorRef:focus,getVisibleGridLines:()=>__NodalBallGrid.rows(),
    activeGridLineFreqRef:trk.s,activeGridLineSinceRef:trk.l,previousGridLineFreqRef:trk.c,previousGridLineAtRef:trk.d,keyboardWindowOffsetRef:winRef};
-  const draw=now=>{raf=requestAnimationFrame(draw);if(document.hidden)return;const dt=Math.min(.1,Math.max(0,(now-last)/1000));last=now;
+  const draw=(/** @type {number} */ now)=>{raf=requestAnimationFrame(draw);if(document.hidden)return;const dt=Math.min(.1,Math.max(0,(now-last)/1000));last=now;
    const p=liveGridParams(),geo=padGeometry(live.current.orient,live.current.flip,live.current.log);
    // backing store: 1, 1.25 or 1.5 times the pad's own 1100 x 580 units, following the displayed size and the screen density (large view, high-density screens stay crisp)
    const want=_pm.computePadBackingScale(cachedW,window.devicePixelRatio||1,PAD_W),bw=Math.round(PAD_W*want),bh=Math.round(PAD_H*want);
    if(canvas.width!==bw||canvas.height!==bh){canvas.width=bw;canvas.height=bh;if(scopeRef.current){scopeRef.current.width=bw;scopeRef.current.height=bh;scopeBlank=true}scale=want}
    g.setTransform(1,0,0,1,0,0);g.globalCompositeOperation='source-over';g.clearRect(0,0,bw,bh);
    // mandala: its own canvas BEHIND the pad, full resolution, redrawn every frame while something sounds (fading trails), then left alone
-   const /** @type {AnalyserNode} */ an=engine.anL;
+   const an=engine.anL;
    if(sg&&an){if(!bufL||bufL.length!==an.fftSize){bufL=new Float32Array(an.fftSize);bufR=new Float32Array(an.fftSize);spec=new Uint8Array(an.frequencyBinCount)}
-    an.getFloatTimeDomainData(bufL);engine.anR.getFloatTimeDomainData(bufR);let peak=0;for(let i=0;i<bufL.length;i+=8){const a=Math.abs(bufL[i]),b=Math.abs(bufR[i]),m=a>b?a:b;if(m>peak)peak=m}
+    an.getFloatTimeDomainData(bufL);/** @type {AnalyserNode} */ (engine.anR).getFloatTimeDomainData(bufR);let peak=0;for(let i=0;i<bufL.length;i+=8){const a=Math.abs(bufL[i]),b=Math.abs(bufR[i]),m=a>b?a:b;if(m>peak)peak=m}
     // the colour follows the pitch of the ball: one turn per octave
     if(peak>.001||!scopeBlank){an.getByteFrequencyData(spec);const pitchHue=(Math.log2(Math.max(20,ball.current.freq||220))%1)*360;scopeBlank=!paintMandala(sg,mandala,bufL,bufR,spec,peak,pitchHue)&&faded(sg);if(peak>.001)watchMandala(mandala,dt*1000,now)}else mandala.dt=16.7}
    if(!p)return;
@@ -376,11 +376,11 @@ function XenPsyLabRoom(){
   raf=requestAnimationFrame(draw);return()=>{cancelAnimationFrame(raf);ro?.disconnect()}},[engine]);
 
  const touched=P.useCallback(()=>{persist()},[persist]);
- const pushUndo=P.useCallback(params=>{undoRef.current.push(params.slice());if(undoRef.current.length>24)undoRef.current.shift();setUndoCount(undoRef.current.length)},[]);
- const loadPatch=P.useCallback((p,note,recordUndo=true)=>{if(recordUndo)pushUndo(patchRef.current.params);const clean=sanitizePatch(p);patchRef.current={...clean,id:'working'};engine.setAll(clean.params);setEpoch(e=>e+1);setStatus(note||('Loaded “'+clean.name+'”.'));persist()},[engine,persist,pushUndo]);
+ const pushUndo=P.useCallback(/** @type {number[]} */ (/** @type {number[]} */ params)=>{undoRef.current.push(params.slice());if(undoRef.current.length>24)undoRef.current.shift();setUndoCount(undoRef.current.length)},[]);
+ const loadPatch=P.useCallback((p,/** @type {string=} */ note,recordUndo=true)=>{if(recordUndo)pushUndo(patchRef.current.params);const clean=sanitizePatch(p);patchRef.current={...clean,id:'working'};engine.setAll(clean.params);setEpoch(e=>e+1);setStatus(note||('Loaded “'+clean.name+'”.'));persist()},[engine,persist,pushUndo]);
  const doUndo=()=>{const prev=undoRef.current.pop();if(!prev)return;morphSnapshotRef.current=null;setUndoCount(undoRef.current.length);loadPatch({...patchRef.current,params:prev},'Undid last patch change.',false)};
  const all=P.useMemo(()=>[...FACTORY,...user],[user]);
- const onSelect=id=>{setSelected(id);const p=all.find(x=>x.id===id);if(p){loadPatch(p);setMorphA(p.id);setMorphAmt(0);morphSnapshotRef.current=null}};
+ const onSelect=(/** @type {string} */ id)=>{setSelected(id);const p=all.find(x=>x.id===id);if(p){loadPatch(p);setMorphA(p.id);setMorphAmt(0);morphSnapshotRef.current=null}};
  const selectedPatch=all.find(x=>x.id===selected),suggestion=selectedPatch?.grid,suggestionLabel=suggestion?ti(j0,suggestion):'';
  const openSaveDialog=()=>{const current=all.find(x=>x.id===selected);
   const initialName=current&&!current.id.startsWith('factory:')?current.name:(patchRef.current.name&&!FACTORY.some(f=>f.name===patchRef.current.name)?patchRef.current.name:'My Sound');
@@ -404,7 +404,7 @@ function XenPsyLabRoom(){
   if(!r.moved){setStatus('All mutable sections are locked — unlock a module to mutate.');return}
   morphSnapshotRef.current=null;
   loadPatch({...patchRef.current,params:r.params},'Mutated by '+Math.round(mutate*100)+' %. Use Undo to revert or Lock modules to protect them.')};
- const applyMorph=(amt,aId=morphA,bId=morphB)=>{
+ const applyMorph=(/** @type {number} */ amt,aId=morphA,bId=morphB)=>{
   const pA=all.find(x=>x.id===aId)||FACTORY[0],pB=all.find(x=>x.id===bId)||FACTORY[1];
   if(!morphSnapshotRef.current){morphSnapshotRef.current=patchRef.current.params.slice();pushUndo(morphSnapshotRef.current)}
   const t=clamp(amt,0,1),out=_pm.computeMorphedPatchParams(patchRef.current.params,pA.params,pB.params,defaultParams(),PARAMS,locked,t);
@@ -412,7 +412,7 @@ function XenPsyLabRoom(){
   setStatus(`Morph ${Math.round((1-t)*100)}% ${pA.name} / ${Math.round(t*100)}% ${pB.name}`);
  };
  const notesForBounce=()=>{const p=liveGridParams();return _pm.computePsyLabBounceNotes(latched.current.keys(),p?p.gridBase:220,live.current.oct)};
- const doBounce=async target=>{if(busy)return;setBusy(true);setStatus('Rendering '+bounceSec+' s offline …');
+ const doBounce=async (/** @type {string} */ target)=>{if(busy)return;setBusy(true);setStatus('Rendering '+bounceSec+' s offline …');
   try{const rate=engine.ctx?.sampleRate||48000,r=await bounce({params:patchRef.current.params.map((v,i)=>i===37?0:v),res:gridResonators(liveGridParams(),live.current.oct),notes:notesForBounce(),seconds:bounceSec,sampleRate:rate});
    if(!(r.peak>1e-4))throw Error('The render is silent (level, envelope or cutoff?).');
    const name='PsyLab · '+(all.find(x=>x.id===selected)?.name||'patch')+' · '+new Date().toISOString().slice(11,19).replace(/:/g,'');

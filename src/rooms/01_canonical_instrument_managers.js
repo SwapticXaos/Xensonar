@@ -8,7 +8,7 @@ function NodalInstrumentEditButton({composer}) {
       instrument, target: {noteId: note.id, trackId: track.id, sourcePreset: yW(track, note)}
     }}))}, 'Edit Nodal Instrument ↗') : null;
 }
-function nodalEditLibraryEntry(entry, eventTarget = window) {
+function nodalEditLibraryEntry(/** @type {import('../ts/nodal/library').LibraryEntry<Xen.NodalInstrument>} */ entry, eventTarget = window) {
   // The library identity belongs to the editor; it is NOT a selected-note edit.
   const detail = {instrument: __XenNodalModel.normalize(entry.instrument),
     libraryEntry: {id: entry.id, revision: entry.revision}};
@@ -22,8 +22,8 @@ function NodalLibraryManager(/** @type {Xen.Props<'onMutateLoopComposer'>} */ {c
   P.useEffect(() => { try { __xenSeedBuiltinSounds(); } catch {} }, []); /* BUILTIN-SEED-01 */
   const [drafts, setDrafts] = P.useState({});
   const [message, setMessage] = P.useState('');
-  const [previewId, setPreviewId] = P.useState(null);
-  const previewSeq = P.useRef(0), activePreview = P.useRef(null), previewTimer = P.useRef(/** @type {number | null} */ (null));
+  const [previewId, setPreviewId] = P.useState(/** @type {string | null} */ (null));
+  const previewSeq = P.useRef(0), activePreview = P.useRef(/** @type {string | null} */ (null)), previewTimer = P.useRef(/** @type {number | null} */ (null));
   // Both Import Sounds managers form a single exclusive disclosure group.
   P.useEffect(() => {
     const onOtherOpen = event => {
@@ -48,7 +48,7 @@ function NodalLibraryManager(/** @type {Xen.Props<'onMutateLoopComposer'>} */ {c
     if (previewTimer.current !== null) clearTimeout(previewTimer.current);
     if (activePreview.current) __XenNodalInstallation.current?.stopPreview?.();
   }, []);
-  async function previewEntry(entry) {
+  async function previewEntry(/** @type {import('../ts/nodal/library').LibraryEntry<Xen.NodalInstrument>} */ entry) {
     if (activePreview.current === entry.id) { stopLibraryPreview(); setMessage('Preview stopped.'); return; }
     stopLibraryPreview();
     const seq = previewSeq.current;
@@ -68,7 +68,7 @@ function NodalLibraryManager(/** @type {Xen.Props<'onMutateLoopComposer'>} */ {c
       if (seq === previewSeq.current) { activePreview.current = null; setPreviewId(null); setMessage('Preview: ' + error.message); }
     }
   }
-  function editEntry(entry) {
+  function editEntry(/** @type {import('../ts/nodal/library').LibraryEntry<Xen.NodalInstrument>} */ entry) {
     stopLibraryPreview();
     nodalEditLibraryEntry(entry);
   }
@@ -82,7 +82,7 @@ function NodalLibraryManager(/** @type {Xen.Props<'onMutateLoopComposer'>} */ {c
     window.addEventListener('xensonar:nodal-library-changed', changed);
     return () => window.removeEventListener('xensonar:nodal-library-changed', changed);
   }, []);
-  function renameEntry(entry) {
+  function renameEntry(/** @type {import('../ts/nodal/library').LibraryEntry<Xen.NodalInstrument>} */ entry) {
     try {
       const oldName = entry.instrument.name;
       const next = __XenNodalLibrary.rename(entry.id, entry.revision, drafts[entry.id]);
@@ -96,7 +96,7 @@ function NodalLibraryManager(/** @type {Xen.Props<'onMutateLoopComposer'>} */ {c
       setMessage('Renamed: ' + next.instrument.name + ' · sound and notes unchanged.');
     } catch (error) { setMessage('Rename: ' + error.message); }
   }
-  function removeEntry(entry) {
+  function removeEntry(/** @type {import('../ts/nodal/library').LibraryEntry<Xen.NodalInstrument>} */ entry) {
     if (!window.confirm('Remove “' + entry.instrument.name + '” from Nodal Library? Notes and instrument copies in existing projects will remain available.')) return;
     try {
       __XenNodalLibrary.remove(entry.id, entry.revision);
@@ -132,7 +132,7 @@ function NodalLibraryManager(/** @type {Xen.Props<'onMutateLoopComposer'>} */ {c
       message ? h('div', {className: 'nd-library-manager-message', role: 'status'}, message) : null
     ) : null);
 }
-async function Aee(e){const t=[];for(const n of e)t.push(await Ij(n,{name:n.name,sizeBytes:n.size}));return t}
+async function Aee(/** @type {File[]} */ e){const t=[];for(const n of e)t.push(await Ij(n,{name:n.name,sizeBytes:n.size}));return t}
 function Vte(e){if(!x0.length)return;const t=x0.splice(0,x0.length);for(const n of t)n(e)}
 function qte(e){const t=HP;t&&(HP=null,window.setTimeout(()=>{V0()===e&&e.importWorkspacePackageFile(t.file,t.mode)},40))}
 function Qte(e){const t=Bd.indexOf(e);return t>=0&&Bd.splice(t,1),Bd.push(e),Vte(e),qte(e),()=>{const n=Bd.indexOf(e);n>=0&&Bd.splice(n,1)}}

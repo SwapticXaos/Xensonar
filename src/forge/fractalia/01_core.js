@@ -6,9 +6,9 @@
 function createFractaliaCore({resolution='standard'}={}){
  const legacy=typeof createFractaliaLegacyCore==='function'?createFractaliaLegacyCore():require('./00_legacy_f2.js')();
  const ENGINE='fractalia-spectral-instrument-f3',SIZE=2048,STATES=resolution==='fine'?17:9,COLUMNS=resolution==='fine'?48:24,ROWS=resolution==='fine'?256:128,LEVELS=[1,2,4,8,16,32,64,128,256,512],TAU=Math.PI*2;
- const clamp=(v,a=0,b=1)=>Math.max(a,Math.min(b,Number.isFinite(v)?v:a)),wrap=v=>v-Math.floor(v),fft=legacy.fft;
+ const clamp=(/** @type {number} */ v,a=0,b=1)=>Math.max(a,Math.min(b,Number.isFinite(v)?v:a)),wrap=(/** @type {number} */ v)=>v-Math.floor(v),fft=legacy.fft;
  const freeze=v=>{if(v&&typeof v==='object'&&!Object.isFrozen(v)){for(const x of Object.values(v))freeze(x);Object.freeze(v)}return v};
- const lerp=(a,b,t)=>a+(b-a)*t;
+ const lerp=(/** @type {number} */ a,/** @type {number} */ b,/** @type {number} */ t)=>a+(b-a)*t;
  function material(input){
   if(input?.version===2)return legacy.material(input);
   if(input?.schema!=='xensonar.fractalia-material'||input.version!==3)throw Error('Unsupported Fractalia material');
@@ -20,7 +20,7 @@ function createFractaliaCore({resolution='standard'}={}){
   if(input.material?.version===2||input.version===1||input.version===2)return freeze({...legacy.settings(input),instrumentId:typeof input.instrumentId==='string'?input.instrumentId:null});
   if(input.schema&&input.schema!=='xensonar.fractalia')throw Error('Invalid Fractalia recipe');
   if(input.version!=null&&input.version!==3)throw Error('Unsupported Fractalia recipe version');
-  const p=input.params||input,n=(k,d,a=0,b=1)=>Number.isFinite(p[k])?clamp(p[k],a,b):d;
+  const p=input.params||input,n=(/** @type {string} */ k,/** @type {number} */ d,a=0,b=1)=>Number.isFinite(p[k])?clamp(p[k],a,b):d;
   return freeze({schema:'xensonar.fractalia',version:3,engine:ENGINE,name:String(input.name||'Spectral Instrument').slice(0,120),instrumentId:typeof input.instrumentId==='string'?input.instrumentId:null,params:{body:['prism','reed','hollow'].includes(p.body)?p.body:'prism',depth:Math.round(n('depth',2,0,4)),fold:n('fold',.7,0,1.5),motion:n('motion',.5),brightness:n('brightness',.65),geometry:n('geometry',.8)},material:input.material?material(input.material):null});
  }
  function describe(m){
@@ -32,7 +32,7 @@ function createFractaliaCore({resolution='standard'}={}){
   // the pitch reference. Its width remains part of the instrument.
   const threshold=Math.max(...profile)*1e-4;let firstBand=0;while(firstBand<ROWS-1&&profile[firstBand]<=threshold)firstBand++;
   let baseMass=0,baseMoment=0;for(let y=firstBand;y<ROWS&&profile[y]>threshold;y++){baseMass+=profile[y];baseMoment+=profile[y]*y}const base=baseMass?baseMoment/baseMass:firstBand;
-  let roughness=0,pairs=0,previous=null;for(let x=first;x<=last;x++){if(Number.isFinite(centers[x])){if(previous!==null){roughness+=Math.abs(centers[x]-previous)/ROWS;pairs++}previous=centers[x]}}
+  let roughness=0,pairs=0,/** @type {number | null} */ previous=null;for(let x=first;x<=last;x++){if(Number.isFinite(centers[x])){if(previous!==null){roughness+=Math.abs(centers[x]-previous)/ROWS;pairs++}previous=centers[x]}}
   let mean=0;for(let y=0;y<ROWS;y++)mean+=y*profile[y];mean/=Math.max(total,1e-20);let variance=0;for(let y=0;y<ROWS;y++)variance+=(y-mean)**2*profile[y];
   const maxLevel=Math.max(1e-20,...levels);return {profile,levels:levels.map(v=>v/maxLevel),centers,first:Math.min(first,COLUMNS-1),last,base,total,roughness:clamp(roughness/Math.max(1,pairs)*10),width:Math.sqrt(variance/Math.max(total,1e-20))/ROWS};
  }
@@ -56,7 +56,7 @@ function createFractaliaCore({resolution='standard'}={}){
  function example(kind){
   const specs={glass:{name:'Glass Branches',body:'prism',geometry:1,fold:.65,depth:2,brightness:.8,motion:.65},reed:{name:'Reed Weave',body:'reed',geometry:.25,fold:1.1,depth:3,brightness:.72,motion:.55},hollow:{name:'Hollow Bloom',body:'hollow',geometry:.85,fold:.5,depth:1,brightness:.55,motion:.3}},spec=specs[kind];if(!spec)throw Error('Unknown example instrument');
   const field=[];for(let x=0;x<COLUMNS;x++){const u=x/(COLUMNS-1);for(let y=0;y<ROWS;y++){
-   let bands;if(kind==='glass')bands=[[22,.7,1],[39+Math.sin(u*TAU)*2,.8,.8],[66+u*5,1.2,.6],[94,1,.35*(1-u)]];
+   let /** @type {number[][]} */ bands;if(kind==='glass')bands=[[22,.7,1],[39+Math.sin(u*TAU)*2,.8,.8],[66+u*5,1.2,.6],[94,1,.35*(1-u)]];
    else if(kind==='reed')bands=[1,3,5,7].map((h,i)=>[18+Math.log2(h)/6*ROWS+Math.sin(u*TAU*2)*.7,1.2+u*2,1/(1+i*.55)]);
    else bands=[[20+u*4,2+u*2,.65],[50+Math.sin(u*Math.PI)*9,3+u*4,1],[86-u*12,2+u*3,.65]];
    let v=0;for(const [center,width,gain]of bands)v+=gain*Math.exp(-.5*((y-center)/width)**2);field.push(clamp(v*v));
@@ -73,7 +73,7 @@ function createFractaliaCore({resolution='standard'}={}){
   if(input?.schema==='xensonar.fractalia-atlas'&&input.version===1)return legacy.importInstrument(input);
   throw Error('Choose a complete Fractalia instrument file, not a settings recipe');
  }
- function sample(table,phase){const pos=wrap(phase)*table.length,i=Math.floor(pos),f=pos-i;return lerp(table[i],table[(i+1)%table.length],f)}
+ function sample(/** @type {Float64Array | Float32Array} */ table,/** @type {number} */ phase){const pos=wrap(phase)*table.length,i=Math.floor(pos),f=pos-i;return lerp(table[i],table[(i+1)%table.length],f)}
  const sine=Float32Array.from({length:4096},(_,i)=>Math.sin(TAU*i/4096));
  function groupsFor(profile){
   const groups=[];let current=null,pMax=-Infinity;for(let y=0;y<profile.length;y++)if(profile[y]>pMax)pMax=profile[y];const threshold=pMax*1e-4;
@@ -90,7 +90,7 @@ function createFractaliaCore({resolution='standard'}={}){
   const recipe=settings(instrument);if(recipe.version===2)return legacy.compile({grid,tracks,durationSec,instrument:recipe,onProgress,check});
   if(recipe.material&&recipe.material.rows!==ROWS)return createFractaliaCore({resolution:recipe.material.rows===256?'fine':'standard'}).compile({grid,tracks,durationSec,instrument:recipe,onProgress,check});
   const m=recipe.material||capture({grid,tracks,durationSec}),d=describe(m),p=recipe.params,states=[],stateProfiles=[],levels=[],groups=groupsFor(d.profile);let peak=0;
-  const ratio=y=>2**((y-d.base)/ROWS*6);
+  /** @param {number} y */ const ratio=(y)=>2**((y-d.base)/ROWS*6);
   for(let s=0;s<STATES;s++){check();const at=d.first+(d.last-d.first)*s/(STATES-1),profile=new Float64Array(ROWS);let weight=0;
    for(let x=Math.max(d.first,Math.floor(at)-1);x<=Math.min(d.last,Math.ceil(at)+1);x++){const w=Math.max(0,1-Math.abs(at-x)/1.5);weight+=w;for(let y=0;y<ROWS;y++)profile[y]+=m.field[x*ROWS+y]*w}
    if(weight)for(let y=0;y<ROWS;y++)profile[y]/=weight;stateProfiles.push(profile);
@@ -144,7 +144,7 @@ function createFractaliaCore({resolution='standard'}={}){
   atlas??=await compile({grid,tracks,durationSec,instrument,check});const p=atlas.recipe.params;const left=new Float32Array(frames),block=64;let lastYield=Date.now();
   for(let ti=0;ti<tracks.length;ti++){
    const track=tracks[ti],phases=new Float64Array(atlas.modes.length),increments=new Float64Array(phases.length),gains=new Float64Array(phases.length);let phase=0,age=0,lastHz=220,lastGain=0,releaseAge=0,active=false;
-   const gainAt=typeof track.gainAt==='function'?t=>clamp(track.gainAt(t)):t=>clamp(track.at(t)?.gain);
+   const gainAt=typeof track.gainAt==='function'?(/** @type {number} */ t)=>clamp(track.gainAt(t)):t=>clamp(track.at(t)?.gain);
    for(let start=0;start<frames;start+=block){
     if((start&4095)===0){check();if(Date.now()-lastYield>16){onProgress?.((ti+start/frames)/Math.max(1,tracks.length));await new Promise(r=>setTimeout(r,0));lastYield=Date.now()}}
     const count=Math.min(block,frames-start);let a=track.at((start+.5)/sampleRate);const b=track.at((start+count-.5)/sampleRate),positive=a?.gain>1e-8||b?.gain>1e-8;

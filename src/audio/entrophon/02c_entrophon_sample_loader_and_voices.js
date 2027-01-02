@@ -2,7 +2,7 @@
  * Entrophon sample loader, node routing, and voice playback builders.
  * Sequential slice of js-010-main-bundle split from 02b_particle_fx_and_async_samples.js.
  */
-const jb = (/** @type {GainNode | null} */ e, t) => {
+const jb = (/** @type {GainNode | null} */ e, /** @type {GainNode} */ t) => {
   if (!(!e || !t)) {
     try {
       e.disconnect();
@@ -411,7 +411,7 @@ function lRe(e, t) {
 function cRe(e, t, n, r) {
   return __XenTs_room3TopologyEngine.computeNodeSpatialConfig(e, t, n, r);
 }
-function p0(e) {
+function p0(/** @type {import('../../ts/runtime/room3TopologyEngine').EffectPresetId} */ e) {
   return __XenTs_room3TopologyEngine.getPresetHue(e);
 }
 function vM(e) {
@@ -803,7 +803,7 @@ function DRe(e) {
           l.current.cursor.x || l.current.cursor.y
             ? l.current.cursor
             : { x: mu / 2, y: tc / 2, vx: 0, vy: 0 }));
-      const v = (I) => {
+      const v = (/** @type {string} */ I) => {
         f.current !== I && ((f.current = I), g(I));
       };
       let w = 0,
@@ -869,7 +869,7 @@ function DRe(e) {
 // These models also serve other layers, so an OFF Body does not freeze them.
 const __xenRoom3SnapshotKeys = __XenTs_room3TopologyEngine.ROOM3_SNAPSHOT_CACHE_KEYS;
 const __xenRoom3ControlKeys = __XenTs_room3TopologyEngine.ROOM3_CONTROL_CACHE_KEYS;
-function __xenPrepareRoom3Body(cache, snapshot, gate, controls, root, preset) {
+function __xenPrepareRoom3Body(cache, snapshot, gate, controls, /** @type {number} */ root, /** @type {string} */ preset) {
   return __XenTs_room3TopologyEngine.prepareRoom3BodyMemoized(
     cache,
     snapshot,
@@ -991,7 +991,7 @@ function NRe(
       }
       let w = 0,
         lastModel = null,
-        lastGate = null;
+        /** @type {boolean | null} */ lastGate = null;
       const prepared = { values: [] };
       const R = () => {
         const k = v.currentTime,

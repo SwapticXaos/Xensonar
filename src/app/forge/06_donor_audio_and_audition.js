@@ -5,12 +5,12 @@
  * triggers donor timbre analysis, and drives isolated donor audition playback.
  */
 
-function bU(e, t) {
+function bU(/** @type {number} */ e, /** @type {number} */ t) {
   const n = Float64Array.from(
       { length: t + 1 },
       (o, i) => 1 - Math.exp((-2 * Math.PI * Math.min(e * 0.48, 40 * (e / 80) ** (i / t))) / e)
     ),
-    r = (o, i) => (n[o] * n[i]) / (3 * (n[o] + n[i] - n[o] * n[i]));
+    r = (/** @type {number} */ o, /** @type {number} */ i) => (n[o] * n[i]) / (3 * (n[o] + n[i] - n[o] * n[i]));
   return {
     poles: n,
     coefficientsFor: (o) => {
@@ -31,7 +31,7 @@ function bU(e, t) {
     }
   };
 }
-function yU(e, t) {
+function yU(/** @type {number} */ e, t) {
   const n = Math.min(4096, Math.max(512, 2 ** Math.ceil(Math.log2(e * 0.04)))),
     r = n / 2;
   let a = (119225033 ^ Math.imul(t + 1, 2654435769)) >>> 0;
@@ -43,7 +43,7 @@ function yU(e, t) {
   function s(p, f, b) {
     const g = new Float64Array(n),
       y = new Float64Array(n),
-      x = (v, w) => {
+      x = (v, /** @type {number} */ w) => {
         const R = Math.max(0, Math.min(v.length - 1, w * v.length - 0.5)),
           k = Math.floor(R),
           I = R - k;
@@ -67,7 +67,7 @@ function yU(e, t) {
     return Float32Array.from(g, (v) => v / M);
   }
   let l = null,
-    c = null,
+    /** @type {Float32Array | null} */ c = null,
     d = 0;
   return {
     reset() {
@@ -96,8 +96,8 @@ function BNe(maxH = 128) {
     };
   return LNe;
 }
-const Jl = (e, t, n) => Math.max(t, Math.min(n, Number.isFinite(e) ? e : 0)),
-  DNe = (e, t) => {
+const Jl = (/** @type {number} */ e, /** @type {number} */ t, /** @type {number} */ n) => Math.max(t, Math.min(n, Number.isFinite(e) ? e : 0)),
+  DNe = (e, /** @type {number} */ t) => {
     const n = t * Math.max(0, e.length - 1),
       r = Math.floor(n),
       a = e[r] ?? 0,
@@ -110,7 +110,7 @@ const Jl = (e, t, n) => Math.max(t, Math.min(n, Number.isFinite(e) ? e : 0)),
       a = n - r;
     return e[r] + (e[r + 1] - e[r]) * a;
   };
-function NO(e, t, n) {
+function NO(e, t, /** @type {number} */ n) {
   const r = e.formantEnvelope;
   if (!r?.length || !(t.formantMaxHz > t.formantMinHz)) return 1;
   const a = Jl(
@@ -127,7 +127,7 @@ function NO(e, t, n) {
     l = r[Math.min(r.length - 1, o + 1)] ?? s;
   return Math.max(0.008, s + (l - s) * i);
 }
-function ONe(e, t, n, r) {
+function ONe(e, t, /** @type {number} */ n, /** @type {number} */ r) {
   const a = new Float32Array(Js + 1),
     o = e.f0Hz > 0 ? e.f0Hz : t.referenceHz,
     i =
@@ -157,7 +157,7 @@ function ONe(e, t, n, r) {
   for (let d = 0; d < Js; d++) a[d] /= c;
   return ((a[Js] = a[0]), a);
 }
-function _Ne(e, t, n) {
+function _Ne(e, /** @type {number} */ t, /** @type {boolean} */ n) {
   let r = t;
   if (!n && r > e.attackEndSec) {
     const o = Math.max(e.frameHopSec, e.sustainEndSec - e.sustainStartSec),
@@ -170,7 +170,7 @@ function _Ne(e, t, n) {
 function zNe(e) {
   return !!e && e.frames.length > 0 && e.referenceHz >= 35 && e.voicedFrameRatio >= 0.3;
 }
-async function SU(e, t, n, r, a = {}) {
+async function SU(e, t, /** @type {number} */ n, r, a = {}) {
   const o = Math.max(1, Math.round(n * r)),
     i = new Float32Array(o),
     s = e.bands.map((R, k) => (k * 0.173) % 1),
@@ -183,7 +183,7 @@ async function SU(e, t, n, r, a = {}) {
     b = e.bands.map((R, k) => yU(n, k)),
     g = t.analysisRevision === "donor-f2-spectrum-residual-1",
     y = new Map(),
-    x = (R, k) => {
+    x = (/** @type {number} */ R, /** @type {number} */ k) => {
       const I = `${R}:${k}`;
       let E = y.get(I);
       if (!E) {
@@ -316,7 +316,7 @@ function vU(e, t = 1) {
     ]
   };
 }
-async function jNe(e, t, n = 1, r = () => !1, a) {
+async function jNe(e, /** @type {number} */ t, n = 1, r = () => !1, a) {
   const o = await SU(vU(e, n), e, t, e.eventDurationSec, {
     sourceTimeline: !0,
     isCancelled: r,
@@ -371,7 +371,7 @@ function GNe(/** @type {Float32Array} */ e, t) {
     comparedFrames: s
   };
 }
-function HNe(e, t) {
+function HNe(e, /** @type {number} */ t) {
   const n = e.marks;
   if (n.length < 4) return e.referenceHz;
   let r = 0,
@@ -393,12 +393,12 @@ async function AU(...args) {
   return pcm;
 }
 const zO = 64,
-  Y1 = (e) => (Number.isFinite(e) ? e : 0),
+  Y1 = (/** @type {number} */ e) => (Number.isFinite(e) ? e : 0),
   _k = (e) => {
     const t = Math.sqrt(e.reduce((n, r) => n + r * r, 0)) || 1;
     return e.map((n) => n / t);
   };
-async function KNe(/** @type {Float32Array[]} */ e, t, n = 0, r = e[0]?.length ?? 0, isCancelled = () => false) {
+async function KNe(/** @type {Float32Array[]} */ e, /** @type {number} */ t, n = 0, r = e[0]?.length ?? 0, isCancelled = () => false) {
   if (isCancelled()) throw new DOMException("Donor analysis cancelled.", "AbortError");
   if (!Number.isFinite(t) || t < 8e3 || t > 192e3 || !e.length)
     throw new Error("Invalid donor audio.");
@@ -559,7 +559,7 @@ async function KNe(/** @type {Float32Array[]} */ e, t, n = 0, r = e[0]?.length ?
     g = b[0].offset,
     y = a.onsetEvidence?.kind === "transient" ? b.filter((L) => L.offset <= g + a.attackEndSec) : b,
     x = b.filter((L) => L.offset > g + (a.attackEndSec ?? 0)),
-    A = (L, B) => {
+    A = (L, /** @type {string} */ B) => {
       const O = new Array(L[0][B].length).fill(0);
       let T = 0;
       for (const _ of L) {
@@ -570,7 +570,7 @@ async function KNe(/** @type {Float32Array[]} */ e, t, n = 0, r = e[0]?.length ?
       return O.map((_) => Math.sqrt(_ / Math.max(1e-12, T)));
     },
     M = x.length ? x : b,
-    v = (L, B) =>
+    v = (L, /** @type {string} */ B) =>
       L.reduce((O, T) => O + T[B] * Math.sqrt(T.power), 0) /
       L.reduce((O, T) => O + Math.sqrt(T.power), 0),
     w = b.filter((L) => L.hz > 0),
@@ -615,8 +615,8 @@ async function KNe(/** @type {Float32Array[]} */ e, t, n = 0, r = e[0]?.length ?
 }
 const xU = 64,
   Qd = 2048,
-  ig = (e) => (Number.isFinite(e) ? e : 0),
-  Pd = (e) => Math.max(0, Math.min(1, ig(e)));
+  ig = (/** @type {number} */ e) => (Number.isFinite(e) ? e : 0),
+  Pd = (/** @type {number} */ e) => Math.max(0, Math.min(1, ig(e)));
 function wB(/** @type {import('../../ts/forge/forgeState').ForgeFigure} */ e) {
   const t = e.bodyV3,
     n =
@@ -692,7 +692,7 @@ function __f353PrepareDonorBase(/** @type {Xen.SourceAsset} */ e, /** @type {(()
     l
   );
 }
-async function wU(e, t, n = 1, r = () => !1, a) {
+async function wU(e, /** @type {number} */ t, n = 1, r = () => !1, a) {
   const o = e.bodyV3;
   if (!o) throw new Error("Donor sound body missing. Please extract the timbre again.");
   if (MU(e)) {
@@ -742,7 +742,7 @@ async function wU(e, t, n = 1, r = () => !1, a) {
   for (let p = 0; p < s.length; p++) s[p] *= d;
   return s;
 }
-function GO(e, t) {
+function GO(e, /** @type {number} */ t) {
   const nb = Math.max(1, e.spectralEnvelope?.length || 24),
     n = Math.max(
       0,
@@ -760,7 +760,7 @@ function GO(e, t) {
 const RU = Array.from({ length: 128 }, (e, t) =>
   Float32Array.from({ length: Qd }, (n, r) => Math.sin((2 * Math.PI * (t + 1) * r) / Qd))
 );
-function HO(e, t, n) {
+function HO(e, /** @type {number} */ t, /** @type {number} */ n) {
   const pLim = Math.min(128, e.partials?.length || xU),
     r = (n * 0.46) / (t * 1.0594630943592953),
     a = e.partials.slice(0, pLim).map((s, l) => {
@@ -782,13 +782,13 @@ function qb(/** @type {Float32Array} */ e, t) {
     r = Math.floor(n);
   return e[r] + (e[r + 1] - e[r]) * (n - r);
 }
-function VO(e, t) {
+function VO(e, /** @type {number} */ t) {
   const n = t * Math.max(0, e.length - 1),
     r = Math.floor(n),
     a = ig(e[r] ?? 0);
   return a + (ig(e[Math.min(r + 1, e.length - 1)] ?? a) - a) * (n - r);
 }
-async function CU(e, t, n, r, a = () => !1, o, workbench) {
+async function CU(e, t, /** @type {number} */ n, r, a = () => !1, o, workbench) {
   if (!Number.isFinite(r) || r <= 0 || r > 180 || !Number.isFinite(n) || n < 8e3 || n > 192e3)
     throw new Error("Donor projection: invalid or excessive render duration (max. 180 s).");
   const i = () => {
@@ -947,7 +947,7 @@ class YNe {
   getContext() {
     return this.getAudioContext();
   }
-  hash01(t) {
+  hash01(/** @type {number} */ t) {
     const n = Math.sin(t * 12.9898 + 78.233) * 43758.5453123;
     return n - Math.floor(n);
   }
@@ -969,7 +969,7 @@ class YNe {
       ),
       v = a.monoSamples.subarray(A, A + M),
       w = i.detail,
-      R = (E) => 0.5 - 0.5 * Math.cos(Math.PI * 2 * Math.max(0, Math.min(1, E))),
+      R = (/** @type {number} */ E) => 0.5 - 0.5 * Math.cos(Math.PI * 2 * Math.max(0, Math.min(1, E))),
       k = (E) => {
         switch (E) {
           case "low":
@@ -981,7 +981,7 @@ class YNe {
             return 520;
         }
       },
-      I = (E) => {
+      I = (/** @type {number} */ E) => {
         if (M <= 1) return 0;
         const F = Math.max(0, Math.min(M - 1, E)),
           L = Math.floor(F),
@@ -1192,7 +1192,7 @@ class YNe {
       R = t.materialCharacter.airBias,
       k = t.materialCharacter.impactBias,
       I = t.materialCharacter.traceBias,
-      E = (F) => 0.5 - 0.5 * Math.cos(Math.PI * 2 * Math.max(0, Math.min(1, F)));
+      E = (/** @type {number} */ F) => 0.5 - 0.5 * Math.cos(Math.PI * 2 * Math.max(0, Math.min(1, F)));
     for (let F = 0; F < c; F++) {
       let L = 0,
         B = 0,
@@ -1291,8 +1291,8 @@ class YNe {
       k = r ? r.monoSamples.subarray(w, w + R) : null,
       I = k?.length ?? 0,
       E = r?.sampleRate ?? o,
-      F = (B) => 0.5 - 0.5 * Math.cos(Math.PI * 2 * Math.max(0, Math.min(1, B))),
-      L = (B) => {
+      F = (/** @type {number} */ B) => 0.5 - 0.5 * Math.cos(Math.PI * 2 * Math.max(0, Math.min(1, B))),
+      L = (/** @type {number} */ B) => {
         if (!k || I <= 1) return 0;
         const O = Math.max(0, Math.min(I - 1, B)),
           T = Math.floor(O),
@@ -1409,7 +1409,7 @@ class YNe {
     }
     return e0(s);
   }
-  blendBodyBuffers(/** @type {AudioBuffer} */ t, /** @type {AudioBuffer} */ n, r) {
+  blendBodyBuffers(/** @type {AudioBuffer} */ t, /** @type {AudioBuffer} */ n, /** @type {number} */ r) {
     const a = Math.max(0, Math.min(1, r)),
       /** @type {AudioContext} */ o = this.getContext(),
       i = t.sampleRate,
@@ -1474,7 +1474,7 @@ class YNe {
         )
       ),
       w = Math.max(4, Math.min(7, Math.round(4 + A.zoneCoupling * 2 + A.resonanceLoad * 2))),
-      R = (j) => (Number.isFinite(j) ? Math.max(0, Math.min(1, j)) : 0),
+      R = (/** @type {number} */ j) => (Number.isFinite(j) ? Math.max(0, Math.min(1, j)) : 0),
       k = (j) => {
         const N = j.reduce((W, V) => W + Math.max(0, V), 0);
         return N <= 1e-9 ? j.map(() => 0) : j.map((W) => Math.max(0, W) / N);
@@ -1509,8 +1509,8 @@ class YNe {
         { label: "15/8", ratio: 15 / 8, numerator: 15, denominator: 8, complexity: 0.36 },
         { label: "2/1", ratio: 2, numerator: 2, denominator: 1, complexity: 0.1 }
       ],
-      F = (j, N) => 1200 * Math.log2(Math.max(1e-9, j) / Math.max(1e-9, N)),
-      L = (j, N) => {
+      F = (/** @type {number} */ j, /** @type {number} */ N) => 1200 * Math.log2(Math.max(1e-9, j) / Math.max(1e-9, N)),
+      L = (/** @type {number} */ j, N) => {
         if (!Number.isFinite(j) || !Number.isFinite(N) || j <= 0 || N <= 0) return null;
         const W = Math.min(j, N),
           V = Math.max(j, N);
@@ -1531,7 +1531,7 @@ class YNe {
         }
         return K && K.score > 0.08 ? K : null;
       },
-      B = (j, N, W) => {
+      B = (/** @type {number} */ j, N, /** @type {number} */ W) => {
         const V = [],
           U =
             N.regime === "tonal"
@@ -1634,7 +1634,7 @@ class YNe {
             j.sequenceRecoverability * A.orderednessPenalty * 0.12;
         return R(Math.max(N ?? 0, V * 0.85, W * 0.92));
       },
-      _ = (j, N, W, V) => {
+      _ = (j, /** @type {number} */ N, /** @type {number} */ W, V) => {
         const U = I(j.orderedModel?.meanPartialWeights ?? null),
           H = U.length ? U : I(j.meanRelativeSpectralEnvelope),
           q = j.orderedModel?.meanOddEvenBalance ?? 0,
@@ -1656,7 +1656,7 @@ class YNe {
         }
         return (Z.sort((te, X) => X.gain - te.gain), Z.slice(0, v));
       },
-      G = (j, N, W, V) => {
+      G = (j, /** @type {number} */ N, /** @type {number} */ W, V) => {
         const U = j.resonanceModel?.meanPeakCenters ?? null,
           H = I(j.resonanceModel?.meanPeakWeights ?? null),
           q = j.resonanceModel?.meanPeakWidths ?? null,
@@ -1824,7 +1824,7 @@ class YNe {
     }
     return e0(c);
   }
-  async renderDonorBodyToBuffer(t, /** @type {import('../../ts/forge/forgeState').ForgeSource | null} */ n, r, a = () => !1, o, i, workbench) {
+  async renderDonorBodyToBuffer(/** @type {Xen.SpectralGrid} */ t, /** @type {import('../../ts/forge/forgeState').ForgeSource | null} */ n, /** @type {number} */ r, a = () => !1, /** @type {import('../../ts/forge/forgeState').ForgeFigure | undefined | null} */ o, i, workbench) {
     const /** @type {AudioContext} */ s = this.getContext();
     i?.(0.02);
     const l = o ?? (await kE(n));
@@ -1842,7 +1842,7 @@ class YNe {
       /** @type {AudioBuffer} */ f = s.createBuffer(1, p.length, s.sampleRate);
     return (f.getChannelData(0).set(p), i?.(1), f);
   }
-  async renderDonorProofToBuffer(/** @type {Xen.SourceAsset} */ t, /** @type {import('../../ts/forge/forgeState').ForgeFigure} */ n, r, a = () => !1, o) {
+  async renderDonorProofToBuffer(/** @type {Xen.SourceAsset} */ t, /** @type {import('../../ts/forge/forgeState').ForgeFigure} */ n, /** @type {string} */ r, a = () => !1, o) {
     const i = n.bodyV3;
     if (!i) throw new Error("Donor sound body missing. Please extract the timbre again.");
     const /** @type {AudioContext} */ s = this.getContext();

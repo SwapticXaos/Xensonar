@@ -49,7 +49,7 @@ function __createF3568DonorPackageBridge(storage) {
     const step = 32768;
     let offset = 0;
     for (let at = 0; at < text.length; at += step) {
-      let binary;
+      let /** @type {string} */ binary;
       try { binary = atob(text.slice(at, at + step)); }
       catch { fail('Corrupted audio data in the package.'); }
       for (let i = 0; i < binary.length; i++) {

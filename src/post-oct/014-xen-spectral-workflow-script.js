@@ -5,8 +5,8 @@
   const CONNECTOR=30, FOLDED=66;
   const OPEN_MS=980, CLOSE_MS=660;
   let current=null;
-  const clamp=(n,min,max)=>Math.max(min,Math.min(max,n));
-  function setButton(trigger,open){
+  const clamp=(/** @type {number} */ n,/** @type {number} */ min,/** @type {number} */ max)=>Math.max(min,Math.min(max,n));
+  function setButton(/** @type {HTMLElement} */ trigger,/** @type {boolean} */ open){
     if(!trigger.isConnected)return;
     trigger.textContent=open?'Less ↖':'More ↗';
     trigger.setAttribute('aria-expanded',String(open));

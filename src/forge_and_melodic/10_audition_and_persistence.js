@@ -93,7 +93,7 @@ function __f333HearingCacheKey(/** @type {import('../ts/forge/hearing').HearingR
 // These are the same sound inputs as the full cache key. Store fields and
 // instrument recipes are immutable; grid edits commit through renderVersion.
 // Never memoize createProjectSnapshot itself: callers own and may edit that copy.
-function __f333ReadyInputs(/** @type {Xen.ForgeWorkspace} */ state,route){
+function __f333ReadyInputs(/** @type {Xen.ForgeWorkspace} */ state,/** @type {string} */ route){
  const machine=route==='carrier'?'raw-darkpsy-oscillator':state.carrierIntegralSelection?.machineId;
  const fractalia=machine==='fractalia-self-carrier'?__Fractalia.snapshot():null;
  return [route,state.spectralData,state.renderVersion,state.spectralData?.carrierDetune??0,
@@ -471,11 +471,11 @@ function __f3564ApplyGain(/** @type {AudioBuffer} */ original){
 }
 
 function __f352Enabled(){return __F341Workbench.getConfig().params.materialPilot===true;}
-async function LU(/** @type {Xen.SpectralGrid} */ e,t,n={}){
+async function LU(/** @type {Xen.SpectralGrid} */ e,/** @type {number} */ t,n={}){
  const material=n.draft?n.draft.config.params.materialPilot:__f352Enabled();
  return material?__F352Runtime.play(pe.getState(),n):__f352LegacyPlayDonor(e,t,n);
 }
-async function KO(e,t,returnPcmBuffer=false){if(!__f352Enabled())return __f352LegacyExportDonor(e,t,returnPcmBuffer);const artifact=await __F352Runtime.render();return returnPcmBuffer?artifact.buffer:xt.encodeSamplesToWAV(artifact.pcm,artifact.sampleRate);}
+async function KO(/** @type {Xen.SpectralGrid} */ e,/** @type {number} */ t,returnPcmBuffer=false){if(!__f352Enabled())return __f352LegacyExportDonor(e,t,returnPcmBuffer);const artifact=await __F352Runtime.render();return returnPcmBuffer?artifact.buffer:xt.encodeSamplesToWAV(artifact.pcm,artifact.sampleRate);}
 function __f333PhraseListening(/** @type {Xen.ForgeWorkspace} */ state){
  return typeof __forgeRichActive==='function'&&
   (__F35611DonorIntent||(!__forgeSelfMachine(state.carrierIntegralSelection?.machineId)&&Vt.getSnapshot().selected))&&
@@ -550,7 +550,7 @@ async function __f333PlayRichTransfer(mode,options){
  const state=options.state??pe.getState();
  if(mode==='phrase')return __F352Runtime.play(state,options);
  const current=/** @type {() => boolean} */ (options.isCurrent);
- let buffer,duration;
+ let /** @type {AudioBuffer} */ buffer,/** @type {number} */ duration;
  if(mode==='original'){
   const passage=await __ForgePassageImplant.resolvePassage();
   if(!current())return false;
@@ -608,7 +608,7 @@ async function __f333PlayCurrent(state,options={}) {
 function __f333NavigatorTypedName(){return String(__ForgeNavigatorSample.snapshot().nameDraft||'')
  .replace(/[\x00-\x1f<>:"/\\|?*]/g,' ').replace(/\s+/g,' ').trim()
  .replace(/\.wav$/i,'').replace(/[. ]+$/g,'').slice(0,74);}
-function __f333NavigatorName(projectName){
+function __f333NavigatorName(/** @type {string} */ projectName){
  // Project Name is a local editable draft in the rack. Read the visible draft
  // at export, rather than silently using the older persisted material name.
  const draft=typeof document!=='undefined'?
@@ -680,7 +680,7 @@ async function __f333SendToEditor(target='editor'){
   const epoch=__f333Epoch,revision=state.renderVersion,asset=state.sourceAsset,
     mode=__ForgeListeningMode.value(),route=__f333Route(state),masterRevision=__F3564Master.getSnapshot().revision,
     hybridIdentity=route==='hybrid'&&!__f333PhraseListening(state)?__F352Runtime.identity(state):null;
-  let blob;
+  let /** @type {Blob} */ blob;
   if(selection){
    // The canonical Navigator renderer already checks mask, route, revisions and
    // volume. No extra trim, no 5-second safety cap for an editor transfer.
@@ -741,10 +741,10 @@ function __ForgeLineInButton(){
  const canShare=!!md?.getDisplayMedia&&!/firefox/i.test(navigator.userAgent||'');
  const [open,setOpen]=P.useState(false),[pos,setPos]=P.useState(null),[devices,setDevices]=P.useState([]),[phase,setPhase]=P.useState('idle'),[msg,setMsg]=P.useState(''),[secs,setSecs]=P.useState(0),[lv,setLv]=P.useState([0,0,false]);
  const [src,setSrcRaw]=P.useState(()=>{let v='';try{v=localStorage.getItem(__XEN_LINEIN_SRC_KEY)||''}catch{}return v||(canShare?'share':'device:')});
- const setSrc=v=>{setSrcRaw(v);try{localStorage.setItem(__XEN_LINEIN_SRC_KEY,v)}catch{}};
+ const setSrc=(/** @type {string} */ v)=>{setSrcRaw(v);try{localStorage.setItem(__XEN_LINEIN_SRC_KEY,v)}catch{}};
  const btnRef=P.useRef(/** @type {HTMLSpanElement | null} */ (null)),popRef=P.useRef(/** @type {HTMLDivElement | null} */ (null)),run=P.useRef(null);
- const clock=t=>Math.floor(t/60)+':'+String(Math.floor(t%60)).padStart(2,'0');
- const listDevices=async ask=>{if(!md?.enumerateDevices)return;let held=null;try{if(ask){try{held=await md.getUserMedia({audio:true})}catch(e){/* MIC-DEVICES-02: a refused / empty request must not hide what the browser DOES list; say what happened below the list */const n=e?.name;setMsg(n==='NotFoundError'?'The browser reports no audio input for this page (error: no device). Check that the system has an input / monitor device and that this browser may use it (system sound settings; for Opera GX also its site settings). The share option above (tab or system sound) does not need a device.':n==='NotAllowedError'?'The browser did not allow audio input (answered without asking). Site icon in the address bar → Microphone → Allow, then reload.':'Audio input could not be opened: '+(e?.message||n))}}/* Firefox names the devices only while a capture is open: list first, then close */
+ const clock=(/** @type {number} */ t)=>Math.floor(t/60)+':'+String(Math.floor(t%60)).padStart(2,'0');
+ const listDevices=async (/** @type {boolean} */ ask)=>{if(!md?.enumerateDevices)return;let /** @type {MediaStream | null} */ held=null;try{if(ask){try{held=await md.getUserMedia({audio:true})}catch(e){/* MIC-DEVICES-02: a refused / empty request must not hide what the browser DOES list; say what happened below the list */const n=e?.name;setMsg(n==='NotFoundError'?'The browser reports no audio input for this page (error: no device). Check that the system has an input / monitor device and that this browser may use it (system sound settings; for Opera GX also its site settings). The share option above (tab or system sound) does not need a device.':n==='NotAllowedError'?'The browser did not allow audio input (answered without asking). Site icon in the address bar → Microphone → Allow, then reload.':'Audio input could not be opened: '+(e?.message||n))}}/* Firefox names the devices only while a capture is open: list first, then close */
    /* MIC-DEVICES-01: without a permission Chromium lists ONE nameless entry (deviceId ''), Firefox none: that is not a choice. Real entries (with an id) are kept once each; "default" / "communications" are the browser's aliases. */
    const seen=new Set();setDevices((await md.enumerateDevices()).filter(d=>d.kind==='audioinput'&&d.deviceId!=='default'&&d.deviceId!=='communications'&&(!d.deviceId||!seen.has(d.deviceId)&&seen.add(d.deviceId))));held?.getTracks().forEach(t=>t.stop())}catch(e){held?.getTracks().forEach(t=>t.stop());setMsg('Device list: '+(e?.name==='NotAllowedError'?'the browser refused without asking – click the site icon in the address bar → Microphone → Allow, then reload.':(e?.message||e)))}};
  P.useEffect(()=>{if(!open||!md?.addEventListener)return;const f=()=>listDevices(false);md.addEventListener('devicechange',f);return()=>md.removeEventListener('devicechange',f)},[open]);
@@ -758,7 +758,7 @@ function __ForgeLineInButton(){
  P.useEffect(()=>()=>{const r=run.current;run.current=null;if(r){clearInterval(r.tick);__XenAudioCapture.finish(r.h).catch(()=>{});r.ctx.close().catch(()=>{})}},[]);
  const deviceId=src.startsWith('device:')?src.slice(7):'';
  async function start(){
-  if(run.current||!globalThis.__XenAudioCapture)return;setMsg('');setPhase('requesting');let ctx=null,stream=null;
+  if(run.current||!globalThis.__XenAudioCapture)return;setMsg('');setPhase('requesting');let /** @type {AudioContext | null} */ ctx=null,/** @type {MediaStream | null} */ stream=null;
   try{
    if(src==='share'){
     if(!canShare)throw Error('This browser cannot share a tab’s sound. Use an input device (loopback) instead.');
@@ -787,7 +787,7 @@ function __ForgeLineInButton(){
   }catch(e){setPhase('idle');setMsg('Line-In: '+String(e?.message||e))}
  }
  const recording=phase==='recording',busy=phase==='requesting'||phase==='saving';
- const meter=(v,k)=>h('span',{key:k,className:'f38-linein-meter','data-ch':k},h('i',{style:{width:Math.min(100,Math.round(Math.sqrt(v)*100))+'%'}}));
+ const meter=(v,/** @type {string} */ k)=>h('span',{key:k,className:'f38-linein-meter','data-ch':k},h('i',{style:{width:Math.min(100,Math.round(Math.sqrt(v)*100))+'%'}}));
  const panel=open?h('div',{ref:popRef,'data-forge-linein-panel':true,role:'dialog','aria-label':'Line-In recording',className:'f38-linein-panel',style:{position:'fixed',zIndex:2147482000,left:pos?.left??-9999,top:pos?.top,bottom:pos?.bottom,width:pos?.width,visibility:pos?'visible':'hidden'}},
   h('div',{className:'f38-linein-head'},h('b',null,'Speaker Sound'),h('span',null,' (Line-In) · record what your speakers play'),h('button',{type:'button',className:'f38-linein-close','aria-label':'Close',title:recording?'Close (the recording goes on)':'Close',onClick:()=>setOpen(false)},'×')),
   h('label',{className:'f38-linein-src'+(canShare?'':' is-off')},h('input',{type:'radio',name:'f38-src',checked:src==='share',disabled:!canShare||recording,'data-forge-linein-source':'share',onChange:()=>setSrc('share')}),

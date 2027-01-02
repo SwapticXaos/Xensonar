@@ -3,7 +3,7 @@ const __f52EQNeutralCurve = __XenTs_drumEqAndBeatLibrary.DRUM_EQ_NEUTRAL_CURVE;
 function __f52EQNormalize(/** @type {unknown} */ value) {
   return __XenTs_drumEqAndBeatLibrary.normalizeDrumLaneEq(value);
 }
-function __f52EQActive(value) {
+function __f52EQActive(/** @type {import('../ts/runtime/drumEqAndBeatLibrary').DrumLaneEqV1 | import('../ts/runtime/drumEqAndBeatLibrary').DrumLaneEqV2 | import('../ts/runtime/drumEqAndBeatLibrary').DrumLaneEqConfig | undefined} */ value) {
   return __XenTs_drumEqAndBeatLibrary.isDrumLaneEqActive(value);
 }
 function __f52EQRead(lane) {
@@ -52,7 +52,7 @@ function __f52EQSet(lane, change) {
  * curve, no per-lane B curve, and never an EQ device/Worker per lane. A plan is
  * memoized by normalized lane-config identity and sample rate. */
 const __f52EQStaticPlans = new WeakMap();
-function __f52EQStaticPlan(/** @type {import('../ts/runtime/drumEqAndBeatLibrary').DrumLaneEqV2} */ rawEq, rate) {
+function __f52EQStaticPlan(/** @type {import('../ts/runtime/drumEqAndBeatLibrary').DrumLaneEqV2} */ rawEq, /** @type {number} */ rate) {
   const eq = __f52EQNormalize(rawEq);
   if (eq.schema !== "drum-lane-eq-v2") return null;
   let rates = __f52EQStaticPlans.get(eq);
@@ -68,7 +68,7 @@ function __f52EQStaticPlan(/** @type {import('../ts/runtime/drumEqAndBeatLibrary
   rates.set(sampleRate, result);
   return result;
 }
-function __f52EQStaticFilters(/** @type {import('../ts/runtime/drumEqAndBeatLibrary').DrumLaneEqV2} */ eq, rate) {
+function __f52EQStaticFilters(/** @type {import('../ts/runtime/drumEqAndBeatLibrary').DrumLaneEqV2} */ eq, /** @type {number} */ rate) {
   const info = __f52EQStaticPlan(eq, rate);
   return info && __f52EQActive(eq) ? info.filters : [];
 }
@@ -76,7 +76,7 @@ function __f52EQStaticFilters(/** @type {import('../ts/runtime/drumEqAndBeatLibr
  * gains and Q as the canonical raster planner. No preview-only EQ. When band
  * count changes, the previous bus is retired outside the audio render thread. */
 const __f52DrumEQContexts = new WeakMap();
-function __f52DrumEQBus(/** @type {BaseAudioContext} */ ctx, master, lane, rawEq, at = 0) {
+function __f52DrumEQBus(/** @type {BaseAudioContext} */ ctx, /** @type {import('../ts/live/drumBodies').DrumBus} */ master, /** @type {string} */ lane, /** @type {import('../ts/runtime/drumEqAndBeatLibrary').DrumLaneEqV1 | import('../ts/runtime/drumEqAndBeatLibrary').DrumLaneEqV2 | undefined} */ rawEq, at = 0) {
   const eq = __f52EQNormalize(rawEq);
   if (!__f52EQActive(eq)) return master;
   if (!ctx || typeof ctx.createBiquadFilter !== "function")
@@ -139,7 +139,7 @@ function __f52DrumEQBus(/** @type {BaseAudioContext} */ ctx, master, lane, rawEq
 }
 /* Original RBJ coefficient family extended only to accept the existing
  * canonical plan's peaking Q. With Q=1 the v1 coefficients are unchanged. */
-function __f52EQCoefficients(type, freq, db, rate, q = 1) {
+function __f52EQCoefficients(/** @type {import('../ts/runtime/drumEqAndBeatLibrary').RbjEqFilterKind} */ type, /** @type {number} */ freq, /** @type {number} */ db, /** @type {number} */ rate, q = 1) {
   return __XenTs_drumEqAndBeatLibrary.computeRbjEqCoefficients(type, freq, db, rate, q);
 }
 /* One numerical biquad kernel: synchronous legacy / test fallback AND
@@ -167,14 +167,14 @@ function* __f52DrumBiquadKernel(/** @type {Float32Array[]} */ channels, /** @typ
   }
   return channels;
 }
-function __f52DrumEQCoefficientsFor(rawEq, rate) {
+function __f52DrumEQCoefficientsFor(/** @type {import('../ts/runtime/drumEqAndBeatLibrary').DrumLaneEqConfig} */ rawEq, /** @type {number} */ rate) {
   return __XenTs_drumEqAndBeatLibrary.computeDrumLaneEqCoefficients(
     rawEq,
     rate,
     __f52EQStaticFilters
   );
 }
-function __f52FilterRawLanePCM(/** @type {Float32Array[]} */ channels, rawEq, rate) {
+function __f52FilterRawLanePCM(/** @type {Float32Array[]} */ channels, /** @type {import('../ts/runtime/drumEqAndBeatLibrary').DrumLaneEqConfig} */ rawEq, /** @type {number} */ rate) {
   const banks = __f52DrumEQCoefficientsFor(rawEq, rate);
   const job = __f52DrumBiquadKernel(channels, banks);
   for (let current = job.next(); !current.done; current = job.next()) {}
@@ -188,7 +188,7 @@ function __f52FilterRawLanePCM(/** @type {Float32Array[]} */ channels, rawEq, ra
 function __f52DrumEQAbort() {
   return new DOMException("Drum EQ render superseded", "AbortError");
 }
-async function __f52DrumEQFallback(tasks, signal) {
+async function __f52DrumEQFallback(tasks, /** @type {AbortSignal | undefined} */ signal) {
   for (const task of tasks) {
     const run = __f52DrumBiquadKernel(task.channels, task.banks);
     let state = run.next();
@@ -200,7 +200,7 @@ async function __f52DrumEQFallback(tasks, signal) {
   }
   return tasks;
 }
-async function __f52DrumEQWorker(tasks, signal) {
+async function __f52DrumEQWorker(tasks, /** @type {AbortSignal | undefined} */ signal) {
   if (
     typeof Worker !== "function" ||
     typeof Blob !== "function" ||
@@ -227,7 +227,7 @@ self.onmessage=async event=>{
   try {
     return await new Promise((resolve, reject) => {
       let done = false;
-      const complete = (error, result) => {
+      const complete = (/** @type {DOMException | Error | null} */ error, result) => {
         if (done) return;
         done = true;
         signal?.removeEventListener?.("abort", onAbort);
@@ -264,7 +264,7 @@ self.onmessage=async event=>{
   }
 }
 let __f52StaticDrumEQTail = Promise.resolve();
-async function __f52FinishStaticDrumEQ(/** @type {AudioBuffer} */ buffer, tasks, signal) {
+async function __f52FinishStaticDrumEQ(/** @type {AudioBuffer} */ buffer, /** @type {import('../ts/melodic/melodicRender').PendingLaneEq[]} */ tasks, /** @type {AbortSignal | undefined} */ signal) {
   // One non-realtime EQ render at a time across preview/export/recording.
   // This prevents competing PCM-filter workers from saturating the CPU.
   const previous = __f52StaticDrumEQTail;
@@ -321,7 +321,7 @@ async function __f52FinishStaticDrumEQ(/** @type {AudioBuffer} */ buffer, tasks,
 /* TS-MOD-40: Drum lane settings, segment markers, beat style & step programs delegated to src/ts/runtime/drumEqAndBeatLibrary.ts */
 const Z0 = __XenTs_drumEqAndBeatLibrary.DEFAULT_DRUM_LANE_SETTINGS,
   VH = __XenTs_drumEqAndBeatLibrary.DRUM_LANE_IDS;
-function tm(e) {
+function tm(/** @type {import('../ts/runtime/drumEqAndBeatLibrary').DrumLaneSettingsMap | Readonly<Record<string, Readonly<import('../ts/runtime/drumEqAndBeatLibrary').DrumLaneSetting>>>} */ e) {
   return __XenTs_drumEqAndBeatLibrary.cloneDrumLaneSettings(e);
 }
 function yg(e) {
@@ -332,30 +332,30 @@ function OT(e) {
 }
 const $he = __XenTs_drumEqAndBeatLibrary.MIN_SEGMENTS_PER_BAR,
   Xhe = __XenTs_drumEqAndBeatLibrary.MAX_SEGMENTS_PER_BAR;
-function No(e) {
+function No(/** @type {number} */ e) {
   return __XenTs_drumEqAndBeatLibrary.normalizeSegmentsPerBar(e);
 }
 function Yhe(e) {
   return __XenTs_drumEqAndBeatLibrary.computeMinSegmentGap(e);
 }
-function _S(e) {
+function _S(/** @type {number} */ e) {
   return __XenTs_drumEqAndBeatLibrary.createDefaultSegmentMarkers(e);
 }
-function sl(e, t) {
+function sl(/** @type {number[]} */ e, /** @type {number} */ t) {
   return __XenTs_drumEqAndBeatLibrary.normalizeSegmentMarkers(e, t);
 }
-function _T(e, t) {
+function _T(/** @type {number} */ e, /** @type {number[]} */ t) {
   return __XenTs_drumEqAndBeatLibrary.buildSegmentBoundaries(e, t);
 }
-function WA(e, t) {
+function WA(/** @type {number} */ e, /** @type {number} */ t) {
   return __XenTs_drumEqAndBeatLibrary.mapStep16ToSegmentIndex(e, t);
 }
 /** @param {"start" | "end" | "center"} [a] */
-function Td(e, t, n, r, a = "center") {
+function Td(/** @type {number} */ e, /** @type {number} */ t, /** @type {number} */ n, /** @type {number[]} */ r, a = "center") {
   return __XenTs_drumEqAndBeatLibrary.computeStepTimelineRatio(e, t, n, r, a);
 }
 /* xen-lazy:canonical */
-function __xenBeatDrumStyleSafe(value) {
+function __xenBeatDrumStyleSafe(/** @type {import('../ts/runtime/drumEqAndBeatLibrary').BeatDrumStyle | undefined | null} */ value) {
   return __XenTs_drumEqAndBeatLibrary.sanitizeBeatDrumStyle(value, Q9({}));
 }
 const zT = __XenTs_drumEqAndBeatLibrary.CANONICAL_DRUM_LANES;
@@ -368,10 +368,10 @@ function PI(e) {
 function WH(/** @type {import('../ts/runtime/drumEqAndBeatLibrary').DrumStepProgram | null | undefined} */ e, /** @type {string} */ t, /** @type {number} */ n, /** @type {number} */ r) {
   return __XenTs_drumEqAndBeatLibrary.normalizeStepProgram(e, t, n, r);
 }
-function Sg(e, t = {}) {
+function Sg(/** @type {import('../ts/runtime/drumEqAndBeatLibrary').DrumStepProgramsMap} */ e, t = {}) {
   return __XenTs_drumEqAndBeatLibrary.normalizeStepProgramsMap(e, t);
 }
-function efe(e) {
+function efe(/** @type {import('../ts/runtime/drumEqAndBeatLibrary').DrumStepProgramsMap} */ e) {
   return __XenTs_drumEqAndBeatLibrary.cloneStepProgramsMap(e);
 }
 function tfe(/** @type {import('../ts/runtime/drumEqAndBeatLibrary').DrumStepProgramsMap} */ e, t) {
@@ -391,12 +391,12 @@ const II = {
   updated: "xensonar:drum-config-updated",
   deleted: "xensonar:drum-config-deleted"
 };
-function HT(e, t) {
+function HT(/** @type {string} */ e, t) {
   return typeof window > "u" || typeof window.dispatchEvent != "function"
     ? !1
     : (window.dispatchEvent(new CustomEvent(II[e], { detail: t })), !0);
 }
-function o3(e, t) {
+function o3(/** @type {string} */ e, t) {
   if (typeof window > "u") return () => {};
   const n = (r) => {
     const a = r;
@@ -818,10 +818,10 @@ function Tfe(e) {
 }
 /* TS-MOD-40: Material loop timing helpers delegated to src/ts/runtime/drumEqAndBeatLibrary.ts */
 const eV = __XenTs_drumEqAndBeatLibrary.DEFAULT_MATERIAL_BPM;
-function tV(e) {
+function tV(/** @type {string | undefined} */ e) {
   return __XenTs_drumEqAndBeatLibrary.resolveTimeModeMultiplier(e);
 }
-function Hw(e, t) {
+function Hw(/** @type {Xen.MaterialEntry} */ e, /** @type {string | undefined} */ t) {
   return __XenTs_drumEqAndBeatLibrary.computeInterpretedMaterialBars(e, t);
 }
 function nV(e) {
@@ -841,7 +841,7 @@ const Nfe = 0,
 function _fe(e) {
   return __XenTs_drumEqAndBeatLibrary.clampMaterialBpm(e);
 }
-function __xenMaterialLoopPhaseSec(plan, attBeats, bpm, elapsedSourceSec = 0) {
+function __xenMaterialLoopPhaseSec(/** @type {import('../ts/live/materialPlayer').MaterialPlan} */ plan, attBeats, /** @type {number} */ bpm, elapsedSourceSec = 0) {
   // ATT is a per-voice cyclic onset shift, not latency on the entire mix.
   // All source loops keep their original loop boundaries, bar count, and playbackRate.
   const span = plan.sourceDurationSec,
@@ -892,18 +892,18 @@ const __XenMaterialLivePhase = (() => {
         ? { gain: row.gain, ctx: row.ctx }
         : null;
     },
-    setHeadroom(h) {
+    setHeadroom(/** @type {number} */ h) {
       if (Number.isFinite(h) && h > 0) headroom = h;
     },
     headroom: () => headroom,
-    register(id, gain, info) {
+    register(/** @type {string} */ id, /** @type {import('../ts/live/materialPlayer').MaterialGainNode | GainNode} */ gain, info) {
       if (id && gain) active.set(id, { ...info, gain });
     },
-    release(gain) {
+    release(/** @type {import('../ts/live/materialPlayer').MaterialGainNode | GainNode | null} */ gain) {
       if (!gain) return;
       for (const [id, row] of active) if (row.gain === gain) active.delete(id);
     },
-    read(id, attBeats = 0, muted = false, rafMs) {
+    read(/** @type {string} */ id, attBeats = 0, muted = false, /** @type {number=} */ rafMs) {
       const row = id ? active.get(id) : null;
       const running = Boolean(row && row.ctx && row.ctx.state === "running");
       if (!row || !running)
@@ -949,12 +949,12 @@ const __XenRflLivePhase = (() => {
       }
       cur = { ...info };
     },
-    clear(token) {
+    clear(/** @type {number} */ token) {
       if (!cur) return;
       if (token === undefined || cur.token === token) cur = null;
     },
     snapshot: () => cur,
-    read(rafMs) {
+    read(/** @type {number} */ rafMs) {
       const running = Boolean(cur && cur.ctx && cur.ctx.state === "running");
       if (!cur || !running || !Number.isFinite(cur.anchorSec) || !(cur.durationSec > 0)) {
         return {
@@ -1036,7 +1036,7 @@ function cV(/** @type {import('../ts/live/materialPlayer').MaterialPlayerRefs} *
  * estimated. No extra Master destination edges or permanent audio processors. */
 /** @returns {import('../ts/live/materialPlayer').MaterialPlayerRefs} */
 function __xenLRF5MaterialShadow(/** @type {import('../ts/live/materialPlayer').MaterialPlayerRefs} */ refs, copy = false) {
-  const wrap = (key) => ({ current: copy ? (refs[key]?.current ?? null) : null });
+  const wrap = (/** @type {string} */ key) => ({ current: copy ? (refs[key]?.current ?? null) : null });
   return {
     ...refs,
     sourceRef: wrap("sourceRef"),
@@ -1049,7 +1049,7 @@ function __xenLRF5MaterialShadow(/** @type {import('../ts/live/materialPlayer').
  * A and B stay on the AudioContext timeline, not the polling / event-loop clock. */
 const __xenLRF53CurveUp = __XenTs_drumEqFilterAndBeatMath.LRF53_CURVE_UP;
 const __xenLRF53CurveDown = __XenTs_drumEqFilterAndBeatMath.LRF53_CURVE_DOWN;
-function __xenLRF53Fade(/** @type {AudioParam} */ param, ctx, at, seconds, level, descending) {
+function __xenLRF53Fade(/** @type {AudioParam} */ param, /** @type {BaseAudioContext | AudioContext} */ ctx, /** @type {number} */ at, /** @type {number} */ seconds, /** @type {number} */ level, /** @type {boolean} */ descending) {
   if (ctx.state !== "running" || !(seconds > 0)) return false;
   const now = ctx.currentTime;
   if (at < now + 0.002) return false;
@@ -1086,7 +1086,7 @@ function __xenLRF53Fade(/** @type {AudioParam} */ param, ctx, at, seconds, level
  * A stays audible until the scheduled boundary; B begins at its own bar 1.
  * A boundary that has already entered the 80 ms preparation safety window
  * cannot be reached retroactively: choose the next room bar instead. */
-function __xenLRF55NextRoomBar(plan, now, minLeadSec = 0.08) {
+function __xenLRF55NextRoomBar(/** @type {import('../ts/live/materialPlayer').MaterialPlan} */ plan, /** @type {number} */ now, minLeadSec = 0.08) {
   const mappedBpm = plan?.sharedTime?.bpm;
   return __XenTs_drumEqFilterAndBeatMath.computeNextRoomBarBoundary({
     barDurationSec: plan?.barDurationSec,
@@ -1099,7 +1099,7 @@ function __xenLRF55NextRoomBar(plan, now, minLeadSec = 0.08) {
         : null
   });
 }
-function __xenLRF5MaterialFadeOld(refs, at, seconds) {
+function __xenLRF5MaterialFadeOld(/** @type {import('../ts/live/materialPlayer').MaterialPlayerRefs} */ refs, /** @type {number} */ at, /** @type {number} */ seconds) {
   const gain = refs.gainRef.current,
     ctx = gain?.context;
   if (!gain || !ctx || ctx.state !== "running") return null;
@@ -1112,7 +1112,7 @@ function __xenLRF5MaterialFadeOld(refs, at, seconds) {
     }
   };
 }
-function __xenLRF5MaterialCancelPending(refs) {
+function __xenLRF5MaterialCancelPending(/** @type {import('../ts/live/materialPlayer').MaterialPlayerRefs} */ refs) {
   const p = refs.__xenLRF5Pending;
   refs.__xenLRF5Pending = null;
   if (p?.restoreOld) p.restoreOld();
@@ -1160,8 +1160,8 @@ function __xenMaterialLaneChain(
   return { pan, eq, output: eq.output };
 }
 function __xenBoundAudioBufferCache(
-  cache,
-  key,
+  /** @type {Map<string, AudioBuffer>} */ cache,
+  /** @type {string} */ key,
   buffer,
   maxCount = 16,
   maxBytes = 128 * 1024 * 1024
@@ -1176,7 +1176,7 @@ function __xenBoundAudioBufferCache(
 }
 /* LOOP-TRIM-LIVE-01: the take's own loop region (the same clamping as zfe) and a whole-bar trim of it. One source bar = the region / its bars,
    so the playback rate of a trimmed loop is exactly the rate of the whole take (a running player can keep it). */
-function __xenMaterialNaturalRegion(entry, duration) {
+function __xenMaterialNaturalRegion(/** @type {Xen.MaterialEntry} */ entry, duration) {
   return __XenTs_materialLibraryAndRflMath.computeMaterialNaturalRegion(entry, duration);
 }
 function __xenMaterialTrimEntry(/** @type {Xen.MaterialEntry} */ entry, trim, natural) {
@@ -1832,7 +1832,7 @@ function qA(e) {
 }
  /* Material Pitch P1: each live graph follows its stable material ID directly.
    A knob gesture changes only the processor, never the source/clock/ATT. */
-function __xenBindMaterialPitch(/** @type {AudioWorkletNode} */ node, id, mix = __XenMaterialVoiceMix) {
+function __xenBindMaterialPitch(/** @type {AudioWorkletNode} */ node, /** @type {string} */ id, mix = __XenMaterialVoiceMix) {
   node.__xenMaterialPitchOff?.();
   let applied = NaN;
   const apply = () => {
@@ -1855,11 +1855,11 @@ function __xenBindMaterialPitch(/** @type {AudioWorkletNode} */ node, id, mix = 
   node.__xenMaterialPitchOff = mix.subscribe(apply);
   apply();
 }
-function __xenMaterialSetVoicePitch(refs, value) {
+function __xenMaterialSetVoicePitch(/** @type {import('../ts/live/materialPlayer').MaterialPlayerRefs} */ refs, value) {
   const node = refs.pitchRef?.current;
   __XenTimeStablePitch.tune(node, value - (node?.__xenPitchBaseCents || 0));
 }
-function __xenMaterialSetVoicePan(refs, ctx, value) {
+function __xenMaterialSetVoicePan(refs, ctx, /** @type {number} */ value) {
   const node = refs.panRef?.current;
   if (!node || node.context !== ctx || ctx?.state === "closed") return;
   const pan = Math.max(-1, Math.min(1, Number.isFinite(value) ? value : 0)),
@@ -1869,7 +1869,7 @@ function __xenMaterialSetVoicePan(refs, ctx, value) {
 /* N3.5: connect each existing material StereoPanner to its own stable voice ID.
    Direct AudioParam automation does not depend on a deferred React repaint and
    does not restart, merge or re-route one of the three independent sources. */
-function __xenBindMaterialPan(node, id, isPrimary = false, mix = __XenMaterialVoiceMix) {
+function __xenBindMaterialPan(node, /** @type {string | undefined} */ id, isPrimary = false, mix = __XenMaterialVoiceMix) {
   node.__xenMaterialPanOff?.();
   // Primary Material is controlled by the original menu's Pan owner;
   // auxiliary Material voices use their own existing VoiceMix owners.
@@ -2040,7 +2040,7 @@ const __XenMaterialStandalonePreview = (() => {
       } catch {}
     emit();
   }
-  async function toggleById(id) {
+  async function toggleById(/** @type {string} */ id) {
     if (active?.id === id) {
       stop();
       return "stopped";
@@ -2086,7 +2086,7 @@ const __XenMaterialStandalonePreview = (() => {
     stop,
     activeId: () => active?.id ?? null,
     subscribe: (fn) => (listeners.add(fn), () => listeners.delete(fn)),
-    canPreview: (id) =>
+    canPreview: (/** @type {string} */ id) =>
       !!bs().entries.find((item) => item.id === id)?.blob?.size ||
       __XenStarterMaterial.requested({ kind: "material", id })
   });
