@@ -56,6 +56,9 @@ const scalePlayer = (() => {
     let root = Number(__NodalBallGrid.params()?.gridBase) || 220;
     while (root > 330) root /= 2;
     while (root < 165) root *= 2;
+    // a scale over many octaves starts lower, so that its top can still be heard
+    const top = 2 ** (Math.max(...cents) / 1200);
+    while (root * top > 5000 && root > 50) root /= 2;
     const voice = (/** @type {number} */ hz, /** @type {number} */ from, /** @type {number} */ length, /** @type {number} */ level, /** @type {number} */ fall) => {
       if (!(hz < ctx.sampleRate / 2.2)) return;
       const osc = ctx.createOscillator(), env = ctx.createGain();
@@ -81,16 +84,17 @@ function importedScales() {
   for (const t of FJ()) map.set(t.label + '\n' + t.description, t.id);
   return map;
 }
-const importedKey = (/** @type {import('../ts/live/scaleArchive').ArchiveScale} */ s) => s.name.slice(0, 60).trim() + '\nScala · ' + (s.description || s.name) + ' · ' + s.periodCents.toFixed(1) + 'c';
+const importedKey = (/** @type {import('../ts/live/scaleArchive').ArchiveRow} */ s) => s.name.slice(0, 60).trim() + '\nScala · ' + (s.description || s.name) + ' · ' + pitchCents(s.pitches.split(' ').pop() ?? '').toFixed(1) + 'c';
+const isImported = (/** @type {Map<string, string>} */ library, /** @type {import('../ts/live/scaleArchive').ArchiveScale} */ s) => [s.written, s.folded].some((row) => row && library.has(importedKey(row)));
 const starterScales = starterRows().map((r) => describeScale(r, 'starter'));
 /** Kept while the page is open: opening the tab again costs nothing. @type {import('../ts/live/scaleArchive').ArchiveScale[] | null} */
 let archiveScales = null;
 
-function ScaleArchivePanel(/** @type {import('../ts/live/scaleArchive').ScaleArchivePanelProps} */ { onImported, onUse }) {
+function ScaleArchivePanel(/** @type {import('../ts/live/scaleArchive').ScaleArchivePanelProps} */ { onImported, onUse, live }) {
   const [archive, setArchive] = P.useState(archiveScales), [message, setMessage] = P.useState(''), [busy, setBusy] = P.useState(false), [over, setOver] = P.useState(false);
   const [filter, setFilter] = P.useState(/** @type {import('../ts/live/scaleArchive').ScaleFilter} */ ({ text: '', source: '', period: '', just: false, from: '', to: '', sort: 'name' }));
   const [selected, setSelected] = P.useState(''), [top, setTop] = P.useState(0), [view, setView] = P.useState(500), [active, setActive] = P.useState(-1), [hold, setHold] = P.useState(true);
-  const [library, setLibrary] = P.useState(importedScales);
+  const [form, setForm] = P.useState(/** @type {'' | 'folded' | 'written'} */ ('')), [library, setLibrary] = P.useState(importedScales);
   const listRef = P.useRef(/** @type {HTMLDivElement | null} */ (null)), fileRef = P.useRef(/** @type {HTMLInputElement | null} */ (null));
   const fail = (/** @type {unknown} */ error) => setMessage(error instanceof Error ? error.message : String(error));
   const keep = (/** @type {import('../ts/live/scaleArchive').ArchiveRow[]} */ rows) => { archiveScales = rows.map((r) => describeScale(r, 'archive')); setArchive(archiveScales); };
@@ -108,7 +112,7 @@ function ScaleArchivePanel(/** @type {import('../ts/live/scaleArchive').ScaleArc
   const all = P.useMemo(() => [...starterScales, ...(archive ?? [])], [archive]), found = P.useMemo(() => findScales(all, filter), [all, filter]);
   const change = (/** @type {Partial<import('../ts/live/scaleArchive').ScaleFilter>} */ next) => { setFilter({ ...filter, ...next }); setTop(0); if (listRef.current) listRef.current.scrollTop = 0; };
   const scale = all.find((s) => s.key === selected) ?? null;
-  const choose = (/** @type {string} */ key) => { scalePlayer.stop(); setActive(-1); setSelected(key); };
+  const choose = (/** @type {string} */ key) => { scalePlayer.stop(); setActive(-1); setForm(''); setSelected(key); };
   const load = async (/** @type {File[]} */ files) => {
     if (!files.length || busy) return;
     setBusy(true); setMessage('Reading…');
@@ -130,7 +134,7 @@ function ScaleArchivePanel(/** @type {import('../ts/live/scaleArchive').ScaleArc
     if (!window.confirm('Remove the loaded archive from this browser? Grids you have imported stay in your library.')) return;
     try { await clearArchive(); keep([]); setMessage('Archive removed.'); } catch (error) { fail(error); }
   };
-  const importScale = (/** @type {import('../ts/live/scaleArchive').ArchiveScale} */ s) => {
+  const importScale = (/** @type {import('../ts/live/scaleArchive').ArchiveRow} */ s) => {
     try {
       const { id } = __xenScalaImport(scaleFile(s), s.name);
       onImported(id); setLibrary(importedScales()); setMessage(s.name + ' is in your Tuning Library now.');
@@ -139,6 +143,38 @@ function ScaleArchivePanel(/** @type {import('../ts/live/scaleArchive').ScaleArc
   };
   const listen = (/** @type {number[]} */ cents, /** @type {number} */ each, /** @type {boolean} */ root, /** @type {(i: number) => number} */ mark) =>
     scalePlayer.play(cents, each, root, (i) => setActive(i < 0 ? -1 : mark(i))).catch(fail);
+
+  const shownForm = (/** @type {import('../ts/live/scaleArchive').ArchiveScale} */ s) => (form ? s[form] : null) ?? (s.foldFirst ? s.folded : s.written) ?? s.folded;
+  const eachTone = (/** @type {number} */ count) => (count <= 24 ? 0.3 : count <= 60 ? 0.18 : 0.09);
+  // Arrow keys walk through the list from anywhere in the tab, Enter plays. The workbench stops keys before they get here, so this listens first.
+  const keys = P.useRef(/** @type {(e: KeyboardEvent) => void} */ (() => {}));
+  keys.current = (e) => {
+    const target = /** @type {HTMLElement | null} */ (e.target), tag = target?.tagName, box = listRef.current;
+    if (e.ctrlKey || e.metaKey || e.altKey || tag === 'SELECT' || !box) return;
+    const typing = tag === 'INPUT', now = found.findIndex((s) => s.key === selected), page = Math.max(1, Math.floor(box.clientHeight / ROW_HEIGHT) - 1);
+    const to = e.key === 'ArrowDown' ? now + 1 : e.key === 'ArrowUp' ? (now < 0 ? 0 : now - 1) : e.key === 'PageDown' ? now + page : e.key === 'PageUp' ? now - page : typing ? NaN : e.key === 'Home' ? 0 : e.key === 'End' ? found.length - 1 : NaN;
+    if (Number.isNaN(to)) {
+      if (e.key !== 'Enter' || !scale || scale.problem || (tag === 'BUTTON' && !target?.classList.contains('xsa-item')) || tag === 'A') return;
+      e.preventDefault(); e.stopPropagation();
+      const row = shownForm(scale);
+      if (!row || e.repeat) return;
+      const q = __xenScalaParse(scaleFile(row), row.name), tones = [...q.stepCents, q.periodCents];
+      void listen(tones, eachTone(tones.length), hold, (i) => i);
+      return;
+    }
+    e.preventDefault(); e.stopPropagation();
+    const i = Math.max(0, Math.min(found.length - 1, to));
+    if (!found[i]) return;
+    if (!typing) box.focus({ preventScroll: true });
+    if (i !== now) choose(found[i].key);
+    if (i * ROW_HEIGHT < box.scrollTop) box.scrollTop = i * ROW_HEIGHT;
+    else if ((i + 1) * ROW_HEIGHT > box.scrollTop + box.clientHeight) box.scrollTop = (i + 1) * ROW_HEIGHT - box.clientHeight;
+  };
+  P.useEffect(() => {
+    const listener = (/** @type {KeyboardEvent} */ e) => keys.current(e);
+    window.addEventListener('keydown', listener, true);
+    return () => window.removeEventListener('keydown', listener, true);
+  }, []);
 
   const field = (/** @type {'text' | 'from' | 'to'} */ key, /** @type {string} */ label, /** @type {string} */ className) =>
     u.jsx('input', { type: 'text', className, 'aria-label': label, placeholder: label, inputMode: key === 'text' ? undefined : 'numeric', value: filter[key], onChange: (/** @type {any} */ e) => change({ [key]: e.target.value }) });
@@ -159,14 +195,14 @@ function ScaleArchivePanel(/** @type {import('../ts/live/scaleArchive').ScaleArc
           select('sort', 'Order', [['name', 'By name'], ['tones', 'By tones']])
         ]
       }),
-      u.jsx('div', { className: 'xsa-note', role: 'status', children: found.length.toLocaleString('en') + ' of ' + all.length.toLocaleString('en') + ' scales' }),
+      u.jsx('div', { className: 'xsa-note', role: 'status', children: found.length.toLocaleString('en') + ' of ' + all.length.toLocaleString('en') + ' scales · ↑ ↓ choose, Enter plays' }),
       u.jsx('div', {
-        ref: listRef, className: 'xsa-list', onScroll: (/** @type {any} */ e) => setTop(e.currentTarget.scrollTop), onWheelCapture: (/** @type {any} */ e) => e.stopPropagation(),
+        ref: listRef, className: 'xsa-list', tabIndex: -1, 'aria-label': 'Scales', onScroll: (/** @type {any} */ e) => setTop(e.currentTarget.scrollTop), onWheelCapture: (/** @type {any} */ e) => e.stopPropagation(),
         children: u.jsx('div', {
           style: { height: found.length * ROW_HEIGHT },
           children: shown.map((s, i) => u.jsxs('button', {
             type: 'button', className: 'xsa-item', style: { top: (first + i) * ROW_HEIGHT }, 'aria-pressed': s.key === selected, title: s.description, onClick: () => choose(s.key),
-            children: [u.jsx('i', { children: (library.has(importedKey(s)) ? '✓ ' : '') + s.tones + ' tones' }), u.jsx('b', { children: s.name }), u.jsx('span', { children: s.description || '—' })]
+            children: [u.jsx('i', { children: (isImported(library, s) ? '✓ ' : '') + s.tones + ' tones' }), u.jsx('b', { children: s.name }), u.jsx('span', { children: s.description || '—' })]
           }, s.key))
         })
       })
@@ -195,14 +231,20 @@ function ScaleArchivePanel(/** @type {import('../ts/live/scaleArchive').ScaleArc
   const detail = () => {
     if (!scale) return u.jsx('div', { className: 'xsa-box xsa-note', children: 'Choose a scale to see and hear it.' });
     if (scale.problem) return u.jsxs('div', { className: 'xsa-box', children: [u.jsx('h4', { children: scale.name }), u.jsx('p', { children: scale.description }), u.jsx('p', { className: 'xsa-note', children: 'It cannot become a grid: ' + scale.problem })] });
-    const q = __xenScalaParse(scaleFile(scale), scale.name), tones = [...q.stepCents, q.periodCents], last = scale.pitches.split(' ').pop() ?? '', owned = library.get(importedKey(scale));
+    const row = /** @type {import('../ts/live/scaleArchive').ArchiveRow} */ (shownForm(scale)), isFolded = row === scale.folded;
+    const q = __xenScalaParse(scaleFile(row), row.name), tones = [...q.stepCents, q.periodCents], last = row.pitches.split(' ').pop() ?? '', owned = library.get(importedKey(row));
     const ratioOf = (/** @type {number} */ c, /** @type {number} */ i) => (i === 0 ? '1/1' : i === tones.length - 1 ? (last.includes('.') ? '' : last) : q.stepRatios[(Math.round(c * 10) / 10).toFixed(1)] ?? '');
-    const each = tones.length <= 24 ? 0.3 : tones.length <= 60 ? 0.18 : 0.09;
+    const each = eachTone(tones.length), formButton = (/** @type {'folded' | 'written'} */ value, /** @type {string} */ label, /** @type {string} */ title) =>
+      u.jsx('button', { type: 'button', title, 'aria-pressed': isFolded === (value === 'folded'), className: isFolded === (value === 'folded') ? 'xsa-main' : '', onClick: () => { scalePlayer.stop(); setActive(-1); setForm(value); }, children: label });
     return u.jsxs('div', {
       className: 'xsa-box',
       children: [
         u.jsx('h4', { children: scale.name }), u.jsx('p', { children: scale.description }),
-        u.jsx('p', { className: 'xsa-note', children: scale.tones + ' tones · period ' + q.periodCents.toFixed(1) + ' cents' + (scale.just ? ' · ratios' : '') + (q.ignored > 0 ? ' · ' + q.ignored + (q.ignored === 1 ? ' pitch' : ' pitches') + ' outside the period or doubled, left out' : '') }),
+        u.jsx('p', { className: 'xsa-note', children: q.stepCents.length + ' tones · period ' + q.periodCents.toFixed(1) + ' cents' + (scale.just ? ' · ratios' : '') + (q.ignored > 0 ? ' · ' + q.ignored + (q.ignored === 1 ? ' pitch' : ' pitches') + ' outside the period or doubled, left out' : '') }),
+        scale.folded && scale.written ? u.jsxs('div', { className: 'xsa-row', style: { marginTop: 6 }, children: [
+          formButton('folded', row.name.endsWith('period') || scale.folded.name.endsWith('period') ? 'In one period' : 'In one octave', 'Every tone is moved into the same octave: all of them are on the grid'),
+          formButton('written', 'As written', 'The pitches of the file, in their own octaves')] }) : null,
+        scale.folded && !isFolded && q.periodCents > GRID_SPAN_CENTS + 60 ? u.jsx('p', { className: 'xsa-note', children: 'Spans ' + (q.periodCents / 1200).toFixed(1) + ' octaves. The Live Room shows three at a time, so only a part of it will be on the grid.' }) : null,
         u.jsx('div', { className: 'xsa-ruler', 'aria-hidden': true, children: tones.map((c, i) => u.jsx('u', { className: i === active ? 'on' : i % (tones.length - 1) === 0 ? 'root' : '', style: { left: 100 * c / q.periodCents + '%' } }, i)) }),
         u.jsxs('div', {
           className: 'xsa-row',
@@ -213,8 +255,8 @@ function ScaleArchivePanel(/** @type {import('../ts/live/scaleArchive').ScaleArc
             u.jsx('button', { type: 'button', 'aria-pressed': hold, className: hold ? 'xsa-main' : '', title: 'The root sounds below every tone', onClick: () => setHold(!hold), children: 'With root' }),
             u.jsx('span', { style: { flex: 1 } }),
             owned
-              ? u.jsx('button', { type: 'button', className: 'xsa-main', title: 'Make it the grid of the Live Room', onClick: () => { onUse(owned); setMessage(scale.name + ' is the grid of the Live Room now. The mode decides which of its tones are open; Chromatic opens all of them.'); }, children: 'Use now' })
-              : u.jsx('button', { type: 'button', className: 'xsa-main', title: 'Save it as a grid in your Tuning Library', onClick: () => importScale(scale), children: 'Import' })
+              ? u.jsx('button', { type: 'button', className: 'xsa-main', title: 'Make it the grid of the Live Room', onClick: () => { onUse(owned); if (live) __NodalBallGrid.changeMode('chromatic'); setMessage(row.name + ' is the grid now' + (live ? ', with all its tones (mode Chromatic).' : '.')); }, children: 'Use now' })
+              : u.jsx('button', { type: 'button', className: 'xsa-main', title: 'Save it as a grid in your Tuning Library', onClick: () => importScale(row), children: 'Import' })
           ]
         }),
         u.jsx('div', {

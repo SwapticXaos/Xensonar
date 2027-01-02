@@ -13,12 +13,18 @@ export interface ArchiveScale extends ArchiveRow {
   source: 'starter' | 'archive';
   /** Tones per period. */
   tones: number;
-  /** 0 = cannot be a grid, `problem` says why. */
   periodCents: number;
   period: 'octave' | 'tritave' | 'other';
   /** Every pitch is a ratio. */
   just: boolean;
+  /** Why it cannot be a grid; empty = it can. */
   problem: string;
+  /** As in its file; null = not usable as a repeating grid. */
+  written: ArchiveRow | null;
+  /** All tones moved into one octave (or its period); null = they already are. */
+  folded: ArchiveRow | null;
+  /** The file is a list of pitches rather than a repeating scale, so the folded form comes first. */
+  foldFirst: boolean;
   /** Name and description, lower case without accents. */
   search: string;
 }
@@ -45,6 +51,8 @@ export interface ScaleArchivePanelProps {
   /** Ids in the Tuning Library change → the "In library" marks are read again. */
   onImported(tuningId: string): void;
   onUse(tuningId: string): void;
+  /** The workbench of the Live Room: "Use now" opens all tones of the scale there. */
+  live: boolean;
 }
 
 export interface ScaleArchiveChunk {

@@ -22,12 +22,23 @@ function zip(files){const parts=[],dir=[];let at=0;for(const [name,text] of file
  // import, then use
  await press('Import');await said(/Partch 43 is in your Tuning Library/);const mine=(await own()).find(t=>t.label==='Partch 43');assert.equal(mine.stepCents.length,43);assert.equal(mine.stepRatios['701.9']??mine.stepRatios['702.0'],'3/2');assert.equal((await own()).length,had+1);assert.equal(await grid(),was,'importing does not change what is played');
  await press('Use now');await p.waitForTimeout(300);assert.equal(await grid(),mine.id);
+ assert.equal(await J('__NodalBallGrid.params().gridMode'),'chromatic','all tones are open');assert.equal(await J('__NodalBallGrid.lines().length>=43*3'),true);
+ // arrow keys: from the search field and from the list, the cursor of the Live Room stays where it is
+ const chosen=()=>box.locator('.xsa-item[aria-pressed=true] b').innerText();
+ await search.fill('equal');await search.press('ArrowDown');const one=await chosen();await search.press('ArrowDown');const two=await chosen();assert.notEqual(one,two);await search.press('ArrowUp');assert.equal(await chosen(),one);
+ await items.nth(2).click();for(let i=0;i<20;i++)await p.keyboard.press('ArrowDown');const at=await box.locator('.xsa-item[aria-pressed=true]').evaluate(e=>{const a=e.getBoundingClientRect(),l=e.closest('.xsa-list').getBoundingClientRect();return a.top>=l.top-1&&a.bottom<=l.bottom+1});assert.ok(at,'the chosen scale stays in view');
+ await p.keyboard.press('Enter');await box.getByRole('button',{name:'■ Stop'}).waitFor();await p.keyboard.press('ArrowUp');await box.getByRole('button',{name:'▶ Listen'}).waitFor();
  // an archive
  const dir=fs.mkdtempSync(path.join(os.tmpdir(),'xen-scales-')),file=path.join(dir,'scales.zip');
- if(real)fs.copyFileSync(real,file);else fs.writeFileSync(file,zip([...Array.from({length:3000},(_,i)=>[`scl/test_${i}.scl`,`! t\n!\nTest scale ${i}\n 3\n!\n ${(100+i/10).toFixed(4)}\n 3/2\n 2/1\n`]),['scl/rameau.scl','! r\n!\nTemp\xe9rament of Rameau\n 2\n!\n 5/4\n 2/1\n'],['scl/noise.scl','not a scale']]));
+ if(real)fs.copyFileSync(real,file);else fs.writeFileSync(file,zip([...Array.from({length:3000},(_,i)=>[`scl/test_${i}.scl`,`! t\n!\nTest scale ${i}\n 3\n!\n ${(100+i/10).toFixed(4)}\n 3/2\n 2/1\n`]),['scl/rameau.scl','! r\n!\nTemp\xe9rament of Rameau\n 2\n!\n 5/4\n 2/1\n'],['scl/solar.scl','! solar.scl\n!\nSolar system scale: 0=Pluto, 8=Mercury. 1/1=248.54 years period\n 8\n!\n 711.0\n 1878.0\n 3692.0\n 5267.0\n 8455.0\n 9549.0\n 10390.0\n 12013.0\n'],['scl/noise.scl','not a scale']]));
  const t0=Date.now();await box.getByLabel('Scale files').setInputFiles(file);await box.getByRole('status').filter({hasText:/scales loaded/}).waitFor({timeout:30000});console.log('loaded in',Date.now()-t0,'ms:',await box.getByRole('status').first().innerText());
- if(!real)await said(/3001 scales loaded.*Not readable: noise\.scl/);
+ if(!real)await said(/3002 scales loaded.*Not readable: noise\.scl/);
  await box.getByLabel('Collection').selectOption('archive');await search.fill('temperament rameau');assert.ok(await items.count()>=1,'accents do not matter');await search.fill('');
+ // a list of pitches over ten octaves: all tones are audible and on the grid
+ await search.fill('solar system');await items.filter({hasText:/^9 tonessolar/}).click();await p.evaluate(()=>{window.__osc=[]});await press('▶ Listen');await p.waitForTimeout(300);let f=await p.evaluate(()=>window.__osc);assert.equal(f.length,11);assert.ok(Math.max(...f)<700);
+ await press('As written');await box.getByText(/Spans 10\.0 octaves/).waitFor();await p.evaluate(()=>{window.__osc=[]});await press('▶ Listen');await p.waitForTimeout(300);f=await p.evaluate(()=>window.__osc);assert.ok(f.length===9&&Math.min(...f)<60,f.join());
+ await press('In one octave');await shot('archive_solar');await press('Import');await press('Use now');await p.waitForTimeout(400);assert.equal(await J('new Set(__NodalBallGrid.lines().map(r=>Math.round(1200*(Math.log2(r.freq/__NodalBallGrid.params().gridBase)+9))%1200)).size'),9,'nine tones in every octave');
+ await search.fill('');
  // the long list: only what is visible is in the page, its end can be reached
  assert.ok(await items.count()<40);await box.locator('.xsa-list').evaluate(l=>{l.scrollTop=l.scrollHeight});await p.waitForTimeout(150);assert.ok(await items.count()>3);await shot('archive_loaded');
  // after a reload it is still there; a broken file changes nothing

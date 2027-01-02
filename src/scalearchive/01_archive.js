@@ -65,15 +65,58 @@ const plainText = (/** @type {string} */ s) => s.normalize('NFD').replace(/[\u03
 const scaleFile = (/** @type {import('../ts/live/scaleArchive').ArchiveRow} */ row) =>
   [row.description || row.name, row.pitches.split(' ').length, ...row.pitches.split(' ')].join('\n');
 
+const pitchCents = (/** @type {string} */ token) => {
+  if (token.includes('.')) return Number(token);
+  const [a, b] = token.split('/').map(Number);
+  return 1200 * Math.log2(a / (b || 1));
+};
+/** The Live Room shows three octaves of a grid (GRID_RANGE_OCTAVES); what is wider than that never appears completely. */
+const GRID_SPAN_CENTS = 3600;
+
+/** All pitches moved into one period: the scale's own when it has a usual one, otherwise the octave. Ratios stay ratios.
+    @returns {import('../ts/live/scaleArchive').ArchiveRow | null} null = nothing would change */
+function foldScale(/** @type {import('../ts/live/scaleArchive').ArchiveRow} */ row) {
+  const tokens = row.pitches.split(' '), last = tokens[tokens.length - 1], end = pitchCents(last), outside = tokens.slice(0, -1).some((t) => pitchCents(t) < 0 || pitchCents(t) > end + 0.05);
+  const own = end > 1100 && end < 2000;
+  if (!tokens.every((t) => Number.isFinite(pitchCents(t))) || (own ? !outside : !outside && end < 2000 && end > 0)) return null;
+  const period = own ? last : '2/1', span = pitchCents(period), exact = /^(\d+)(?:\/(\d+))?$/.exec(period), /** @type {Map<string, number>} */ tones = new Map();
+  for (const token of own ? tokens.slice(0, -1) : tokens) {
+    const cents = ((pitchCents(token) % span) + span) % span, ratio = exact && /^(\d+)(?:\/(\d+))?$/.exec(token);
+    if (cents < 0.05 || cents > span - 0.05 || [...tones.values()].some((c) => Math.abs(c - cents) < 0.05)) continue;
+    let text = cents.toFixed(5);
+    if (ratio) {
+      const p = BigInt(exact[1]), q = BigInt(exact[2] ?? 1);
+      let a = BigInt(ratio[1]), b = BigInt(ratio[2] ?? 1);
+      while (a * q >= b * p) { a *= q; b *= p; }
+      while (a < b) { a *= p; b *= q; }
+      let x = a, y = b;
+      while (y) [x, y] = [y, x % y];
+      text = b / x === 1n ? a / x + '/1' : a / x + '/' + b / x;
+    }
+    tones.set(text, cents);
+  }
+  const where = own && Math.abs(end - 1200) > 0.5 ? 'period' : 'octave';
+  return {
+    name: row.name.slice(0, 45) + ' · one ' + where, description: (row.description || row.name) + ' (tones moved into one ' + where + ')',
+    pitches: [...[...tones].sort((a, b) => a[1] - b[1]).map((t) => t[0]), period].join(' ')
+  };
+}
+
 /** @returns {import('../ts/live/scaleArchive').ArchiveScale} */
 function describeScale(/** @type {import('../ts/live/scaleArchive').ArchiveRow} */ row, /** @type {'starter' | 'archive'} */ source) {
-  let periodCents = 0, problem = '', tones = row.pitches.split(' ').length;
-  try {
-    const q = __xenScalaParse(scaleFile(row), row.name);
-    periodCents = q.periodCents; tones = q.stepCents.length;
-  } catch (error) { problem = error instanceof Error ? error.message : String(error); }
+  /** @type {import('../ts/live/scaleArchive').ArchiveRow | null} */
+  let written = row, problem = '', periodCents = 0, tones = row.pitches.split(' ').length;
+  const folded = foldScale(row), cents = row.pitches.split(' ').map(pitchCents);
+  try { __xenScalaParse(scaleFile(row), row.name); } catch (error) { written = null; problem = error instanceof Error ? error.message : String(error); }
+  // Equal steps look the same in every octave, however long the written period is.
+  const step = cents[0], even = cents.every((c, i) => Math.abs(c - step * (i + 1)) < 0.5), end = cents[cents.length - 1];
+  const foldFirst = !!folded && (!written || cents.some((c) => c < 0 || c > end + 0.05) || (end > GRID_SPAN_CENTS + 60 && !even));
+  const first = foldFirst ? folded : written;
+  if (first) {
+    try { const q = __xenScalaParse(scaleFile(first), first.name); periodCents = q.periodCents; tones = q.stepCents.length; problem = ''; } catch (error) { problem = String(error); }
+  }
   return {
-    ...row, source, key: source + ':' + row.name, tones, periodCents, problem,
+    ...row, source, key: source + ':' + row.name, tones, periodCents, problem, written, folded, foldFirst,
     period: Math.abs(periodCents - 1200) < 0.5 ? 'octave' : Math.abs(periodCents - 1200 * Math.log2(3)) < 0.5 ? 'tritave' : 'other',
     just: !row.pitches.includes('.'), search: plainText(row.name + ' ' + row.description)
   };
