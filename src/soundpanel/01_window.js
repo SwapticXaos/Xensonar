@@ -34,6 +34,8 @@ const PANEL_CSS = `
 .xsp button[aria-pressed=true]{background:color-mix(in srgb,var(--a) 42%,#14121b);border-color:var(--a);color:#fff;z-index:1}
 .xsp-note{margin:2px 0 4px;color:#a59fb3}
 .xsp-tools{display:flex;flex-wrap:wrap;gap:5px;padding:7px 12px;border-bottom:1px solid #2c2838}
+.xsp-conflict{display:flex;flex-wrap:wrap;align-items:center;gap:5px;margin:0 12px 8px;padding:6px 8px;background:#261a14;border:1px solid #d48c46;border-radius:4px;color:#f5d7b5}
+.xsp-conflict span{flex:1 0 100%}
 `;
 const __xenSoundWindow = (() => {
   const LANE_NAMES = /** @type {Record<string, string>} */ ({ wave: 'Wave Starter', keyboard: 'Keyboard', particle: 'Particles' });
@@ -128,10 +130,15 @@ const __xenSoundWindow = (() => {
     const undo = el('button', { type: 'button', textContent: 'Undo', title: 'Back to the values before the last change', onclick: () => { const was = past.pop(); if (was && was.id === o.id) model.edit(o.id, was.params); build(); } });
     const notes = /** @type {(() => void)[]} */ ([]);
     const remember = () => { past.push({ id: o.id, params: copy(model.params(o.id)) }); if (past.length > 40) past.shift(); };
+    const activeConflict = model.conflict?.(o.id) ?? null;
+    const shownConflictKey = activeConflict ? activeConflict.id + ':' + activeConflict.reason : '';
     const update = () => {
+      const nextConflict = model.conflict?.(o.id) ?? null;
+      const nextKey = nextConflict ? nextConflict.id + ':' + nextConflict.reason : '';
+      if (nextKey !== shownConflictKey) { build(); return; }
       const edited = model.isEdited(o.id), own = model.isOwn(o.id);
       reset.disabled = !edited; save.disabled = !edited || !own; undo.disabled = !past.length;
-      state.textContent = failure || model.problem?.(o.id) || model.status?.(o.id) || (edited ? 'Changed' : own ? 'Saved' : 'Factory sound');
+      state.textContent = failure || (activeConflict && model.saveConflictAsCopy ? 'Conflict' : model.problem?.(o.id)) || model.status?.(o.id) || (edited ? 'Changed' : own ? 'Saved' : 'Factory sound');
       for (const f of notes) f();
       paint();
     };
@@ -157,7 +164,18 @@ const __xenSoundWindow = (() => {
     const tools = el('div', { className: 'xsp-tools' });
     for (const a of model.actions ?? []) tools.append(el('button', { type: 'button', textContent: a.label, title: a.hint, onclick: () => { const next = a.run(copy(params)); if (!next) return; remember(); try { model.edit(o.id, next); failure = ''; } catch (error) { failure = why(error); } build(); } }));
     if (model.workshop) { const w = model.workshop; tools.append(el('button', { type: 'button', textContent: w.label, title: w.hint, onclick: () => w.open(o.id) })); }
-    r.replaceChildren(head, pick(), el('p', { className: 'xsp-about', textContent: model.about }), ...(picture ? [picture] : []), ...(tools.childElementCount ? [tools] : []), body);
+    const conflictBar = activeConflict && model.saveConflictAsCopy ? el('div', { className: 'xsp-conflict', aria: { role: 'alert' } },
+      el('span', { textContent: (activeConflict.reason === 'deleted' ? 'Deleted in another tab: ' : 'Changed in another tab: ') + activeConflict.name }),
+      el('button', { type: 'button', textContent: 'Save as copy', title: 'Save your local draft as a new own sound', onclick: () => {
+        const copyId = model.saveConflictAsCopy?.(activeConflict.fullId);
+        if (!copyId) { failure = 'The browser refused to store this copy.'; build(); return; }
+        failure = ''; past = []; o.id = copyId; o.choose(copyId); build();
+      } }),
+      el('button', { type: 'button', textContent: 'Dismiss', title: 'Keep the remote version and discard your local draft', onclick: () => {
+        model.discardConflict?.(activeConflict.fullId); failure = ''; build();
+      } })
+    ) : null;
+    r.replaceChildren(head, pick(), ...(conflictBar ? [conflictBar] : []), el('p', { className: 'xsp-about', textContent: model.about }), ...(picture ? [picture] : []), ...(tools.childElementCount ? [tools] : []), body);
     body.scrollTop = scroll;
     update();
 

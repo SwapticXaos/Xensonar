@@ -85,6 +85,10 @@ panelModels.classic = (lane) => {
     params: (id) => store.params(key(id)), saved: (id) => store.find(key(id))?.params,
     edit: (id, params) => store.edit(key(id), params), commit: (id) => store.commit(key(id)), saveAs: (id, name) => store.saveAs(key(id), name), remove: (id) => store.remove(key(id)),
     exportText: (id) => store.exportText(key(id)), importText: store.importText,
+    problem: (id) => store.problem(key(id)),
+    conflict: (id) => store.conflict(key(id)) ?? store.conflicts()[0] ?? null,
+    saveConflictAsCopy: (id, name) => store.saveConflictAsCopy(id.startsWith(store.prefix) ? id : key(id), name),
+    discardConflict: (id) => store.discardConflict(id.startsWith(store.prefix) ? id : key(id)),
     sections,
     picture: { height: 148, moving: false, label: 'The partials of a note on A3, 220 Hz: height is pitch, thickness is level, the end of a line is silence. Dashed: low-pass. Orange: the strike.', draw },
     actions: [

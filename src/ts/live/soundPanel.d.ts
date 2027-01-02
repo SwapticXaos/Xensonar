@@ -24,6 +24,15 @@ export interface SoundStoreSpec {
   clean(params: any): any;
 }
 
+export interface SoundConflict {
+  id: string;
+  fullId: string;
+  name: string;
+  draft: any;
+  remote: any;
+  reason: 'modified' | 'deleted';
+}
+
 /** All methods take an id with or without the prefix. */
 export interface SoundStore {
   prefix: string;
@@ -42,6 +51,20 @@ export interface SoundStore {
   remove(id: any): boolean;
   exportText(id: any): string;
   importText(json: string): string[];
+  /** Unresolved conflict draft for one sound, or `null`. */
+  conflict(id: any): SoundConflict | null;
+  /** All unresolved conflict drafts (including sounds deleted in another tab). */
+  conflicts(): SoundConflict[];
+  /** Saves a conflicted local draft as a new own sound and clears the conflict; `null` = not stored. */
+  saveConflictAsCopy(id: any, name?: string): string | null;
+  /** Drops a conflicted local draft without changing the remote/saved sound. */
+  discardConflict(id: any): boolean;
+  /** Human-readable storage error or conflict notice for `id` (or general store error when omitted). */
+  problem(id?: any): string;
+  /** True when local edits have not yet been confirmed in storage. */
+  hasPending(id?: any): boolean;
+  /** Immediately merges and persists pending edits. False = browser refused. */
+  flush(): boolean;
   /** `listed`: the list of sounds changed, not only values. */
   subscribe(fn: (listed: boolean) => void): () => void;
 }
@@ -120,6 +143,12 @@ export interface PanelModel {
   status?(id: string): string;
   /** Something that went wrong after `edit`. */
   problem?(id: string): string;
+  /** Unresolved conflict draft for this sound (or family), if any. */
+  conflict?(id: string): SoundConflict | null;
+  /** Saves a conflicted local draft as a new own sound and returns its whole id; `null` = not stored. */
+  saveConflictAsCopy?(id: string, name?: string): string | null;
+  /** Drops a conflicted local draft. */
+  discardConflict?(id: string): boolean;
   remove?(id: string): boolean;
   exportText?(id: string): string;
   importText?(json: string): string[];

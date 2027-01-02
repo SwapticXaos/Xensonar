@@ -98,6 +98,9 @@ const __holoPanel = (() => {
     sounds: () => S.list().map((s) => ({ id: S.prefix + s.id, name: s.name })),
     name: (id) => S.find(id)?.name ?? null, isOwn: S.isOwn, isEdited: S.isEdited, params: S.params, saved: (id) => S.find(id)?.params,
     edit: S.edit, commit: S.commit, saveAs: S.saveAs, remove: S.remove, exportText: S.exportText, importText: S.importText,
+    problem: (id) => S.problem(id),
+    conflict: (id) => S.conflict(id) ?? S.conflicts()[0] ?? null,
+    saveConflictAsCopy: S.saveConflictAsCopy, discardConflict: S.discardConflict,
     sections: () => HOLO_GROUPS.map(([id, title, note]) => ({ title: title[0] + title.slice(1).toLowerCase(), note, closed: id !== 'orbit' && id !== 'kin', controls: HOLO_PARAMS.filter((p) => p[8] === id).map(control), live: id === 'kin' ? bond : undefined })),
     actions: [
       { label: 'Mutate', hint: 'A small random step in many regulators. Undo takes it back.', run: (p) => mutate(p) },
