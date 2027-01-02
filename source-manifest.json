@@ -1287,6 +1287,16 @@
       ]
     },
     {
+      "id": "js-043-xen-chunk-scale-archive",
+      "oct28_section": null,
+      "files": [
+        "src/scalearchive/01_archive.js",
+        "src/scalearchive/02_starter.js",
+        "src/scalearchive/03_panel.js",
+        "src/scalearchive/99_chunk_export.js"
+      ]
+    },
+    {
       "id": "js-042-xen-chunk-holomorph",
       "oct28_section": null,
       "files": [

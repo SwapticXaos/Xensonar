@@ -7,7 +7,7 @@
       - `write` never throws: unserializable values and unreadable storage are reported in the result;
       - Never deletes or mutates unknown keys in storage.
    2. `XEN_IDB_CATALOG` & `getIdbDescriptor`:
-      - Single typed inventory of all 23 XenSonar IndexedDB databases (active-core,
+      - Single typed inventory of all 24 XenSonar IndexedDB databases (active-core,
         forge-and-material, spool-or-long-pcm, historical-melodic-layer) with schema versions,
         store layouts, and desktop-sync metadata.
    3. `classifyStorageError` & `estimateStorageHeadroom`:
@@ -319,6 +319,7 @@ const IDB_CATALOG_ROWS: readonly CatalogRow[] = [
   ['xensonar-melodic-samples', 0, ['samples'], 'melodic-samples', 1, 0, 3],
   ['xensonar-meta-archive-m9', 0, ['control', 'recordsA', 'recordsB', 'catalogA', 'catalogB'], 'meta-archive', 0, 0],
   ['xensonar-multitrack-v1', 0, ['projects'], 'multitrack', 1, 0],
+  ['xensonar-scale-archive-v1', 0, ['archives'], 'scale-archive', 0, 0],
   ['xensonar-thunder-hold-pattern-plans-v1', 0, ['plans'], 'live-hold-plans', 1, 0],
   ['xensonar-thunder-hold-patterns-v1', 0, ['patterns'], 'live-hold-patterns', 1, 0],
   ['xensonar-xmem-root-follow-bank-v1', 0, ['head', 'configs'], 'rfl-bank', 1, 0],

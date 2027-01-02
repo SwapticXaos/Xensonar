@@ -367,10 +367,10 @@ function eie(e) {
       ((ie[Q] = ie[ee] ?? null), (ie[ee] = de ?? null), T(ie));
     },
     q = (Q) => {
-      (f(Q), c(Q), s(Q));
+      (w((v) => v + 1), f(Q), c(Q), s(Q));
     },
     K = (Q) => {
-      (f(Q), c(Q));
+      (w((v) => v + 1), f(Q), c(Q));
     },
     Y = () => {
       const Q = a.editingCustomId ?? Voe(),
@@ -478,6 +478,9 @@ function eie(e) {
     handleExportGridLibraryArchive: X
   };
 }
+/** A field one types into: space, arrows, Home and End belong to it. */
+const __xenTypesText = (/** @type {any} */ target) =>
+  target?.tagName === "SELECT" || (target?.tagName === "INPUT" && !/^(range|checkbox|radio|button)$/.test(target.type));
 function U6({
   open: e,
   currentTuning: t,
@@ -540,6 +543,7 @@ function U6({
       const se = document.body.style.overflow,
         xe = (/** @type {Xen.KeyInput} */ Be) => {
           Be.key !== "Escape" &&
+            !__xenTypesText(Be.target) &&
             [
               "ArrowUp",
               "ArrowDown",
@@ -656,7 +660,7 @@ function U6({
         "Home",
         "End",
         " "
-      ].includes(se.key) && se.preventDefault();
+      ].includes(se.key) && !__xenTypesText(se.target) && se.preventDefault();
     },
     children: [
       u.jsx(Rw, {
@@ -756,7 +760,8 @@ function U6({
             "aria-label": "Grid Workbench sections",
             children: [
               ["tunings", "Tunings"],
-              ["modes", "Modes"]
+              ["modes", "Modes"],
+              ["archive", "Scale Archive"]
             ].map(([k, l]) =>
               u.jsx(
                 "button",
@@ -779,6 +784,8 @@ function U6({
           }),
           __wbTab === "modes"
             ? u.jsx(XenModeWorkbench, { currentTuning: t })
+            : __wbTab === "archive"
+            ? u.jsx(__xenLoadChunk("scale-archive").Panel, { onImported: ue, onUse: oe })
             : u.jsxs("div", {
                 className:
                   "mt-4 grid min-h-0 flex-1 gap-4 overflow-hidden lg:grid-cols-[minmax(17rem,0.9fr)_minmax(18rem,1fr)_minmax(23rem,1.05fr)]",

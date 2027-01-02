@@ -43,7 +43,7 @@ jedem Durchgang um Kin A steigen oder fallen.
 | 16 Werksklänge | `src/holomorph/03_factory.js` |
 | Speicher | `src/holomorph/04_library.js` auf `__xenSoundStore` |
 | Raster und Verwandte | `src/holomorph/05_tuning.js` |
-| Audio-Knoten (`xen-holomorph-v1`) | `src/holomorph/06_host.js` |
+| Audio-Knoten (`xen-holomorph-v1`) | `src/holomorph/06_engine.js` |
 | Klangwerkstatt | `src/holomorph/07_panel.js` im Fenster aus `docs/PATCH_SOUND-PANEL-01.md` |
 
 Der Chunk `holomorph` wird erst geladen, wenn ein Klang der Familie gewählt oder wiederhergestellt wird. Alle drei Spielweisen teilen sich einen Knoten mit
