@@ -115,12 +115,12 @@ async function nodalStartMelodic(request) {
         startTime = ctx.currentTime + .025; session.startTime = startTime; cycle = 0; cursor = events.findIndex(e => e.at >= loopOffset); if (cursor < 0) cursor = events.length;
         if (vc && vclk) vc.invalidateAnchor(vclk, ctx, startTime);
         else if (vc) vclk = vc.create(ctx, startTime);
-        if (stems.size) __mlLaunchStemSources(session, loopOffset, startTime);
+        if (stems.size) { __mlLaunchStemSources(session, loopOffset, startTime); startTime = session.startTime; }
         emitPlayhead(0);
         return true;
       }}};
     y9e(session);
-    if (request.loop && stems.size) __mlLaunchStemSources(session, 0, startTime);
+    if (request.loop && stems.size) { __mlLaunchStemSources(session, 0, startTime); startTime = session.startTime; }
     if (!request.loop) for (const note of selected) {
       const track = composer.tracks.find(t => t.id === note.trackId); if (!track?.enabled || yW(track, note)?.startsWith('nodal:')) continue;
       N$(ctx, master, composer, note, track, startTime - noteOrigin, stepSec, sources, Mx);
@@ -132,6 +132,7 @@ async function nodalStartMelodic(request) {
     function tickVisualPlayhead(rafTs) {
       playheadRaf = 0;
       if (stopped || halted || !uP(token)) return;
+      if (vclk) vclk.followOutput = true;
       const elapsed = (vc && vclk)
         ? (typeof vc.stepAudible === 'function' ? vc.stepAudible(vclk, ctx, startTime, rafTs) : vc.step(vclk, ctx, startTime, rafTs))
         : Math.max(0, (vc ? vc.audibleNow(ctx) : ctx.currentTime) - startTime);

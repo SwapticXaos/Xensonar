@@ -179,6 +179,7 @@ export type LoadedInstrument =
     })
   | { kind: 'synth'; presetId: string; voice: SynthNotePreset; [own: string]: any }
   | { kind: 'nodal'; instrument: any; plan: any; [own: string]: any }
+  | { kind: 'live'; noteBuffers: Map<string, { buffer: AudioBuffer; durationSec: number }>; [own: string]: any }
   | { kind: 'entrophon'; instrument: any; noteBuffers: Map<string, { buffer: AudioBuffer; durationSec: number; options: any }>; [own: string]: any };
 
 /** By preset id: "sample:…", "nodal:…", "entrophon:…". */

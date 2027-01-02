@@ -404,3 +404,4 @@ sound_panel.test.cjs
 scale_archive.test.cjs
 live_buffer.test.cjs
 worklet_simd.test.cjs
+melodic_output_clock.test.cjs

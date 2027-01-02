@@ -7,7 +7,11 @@
 
 /** What a mix is made of, as text. View settings of the composer (zoom, selection …) are left out. @param {Xen.RenderRequest} e @param {import('../ts/melodic/melodicRender').RenderOptions} [t] @returns {import('../ts/melodic/melodicRender').MixDescriptor} */
 function __mlCacheDescriptor(e, t = {}) {
-  return __XenTs_melodicRenderCacheMath.buildMelodicCacheDescriptor(e, t, __mlSampleEpoch);
+  const desc = __XenTs_melodicRenderCacheMath.buildMelodicCacheDescriptor(e, t, __mlSampleEpoch);
+  const patches = __mlLivePatches(e);
+  if (!patches.length) return desc;
+  const stamp = JSON.stringify(patches);
+  return {...desc, key:desc.key+stamp, meta:desc.meta+stamp};
 }
 /** Where a note sounds, with its release. @param {Xen.ComposerNote} note @param {Xen.LoopComposer} composer @param {number} bpm */
 function __mlNoteSpan(note, composer, bpm) {
@@ -23,7 +27,7 @@ function __mlNoteSpan(note, composer, bpm) {
  * @param {import('../ts/melodic/melodicRender').MixDescriptor} previous @param {import('../ts/melodic/melodicRender').MixDescriptor} next @param {Xen.RenderRequest} e @param {AudioBuffer} priorBuffer @returns {import('../ts/melodic/melodicRender').RenderRegion | null} */
 function __mlPartialSpan(previous, next, e, priorBuffer) {
   const disallowPartial = !!(
-    nodalHasMelodicNotes(e) ||
+    __mlLivePatches(e).length || nodalHasMelodicNotes(e) ||
     (typeof hasEntrophonMelodicNotes === "function" && hasEntrophonMelodicNotes(e)) ||
     c9e(e)
   );
@@ -495,6 +499,7 @@ function __mlFoldedLoop(/** @type {AudioBuffer} */ buffer, /** @type {number} */
 /** Starts a player for every stem. @param {Xen.LoopPlayback} playing @param {number} offset Seconds into the loop @param {number} when */
 function __mlLaunchStemSources(playing, offset, when) {
   const /** @type {AudioBufferSourceNode[]} */ starts = [];
+  const offsets = [];
   playing.stemSourceById = new Map();
   for (const [trackId, buffer] of playing.stemBuffers) {
     const source = playing.ctx.createBufferSource();
@@ -506,11 +511,14 @@ function __mlLaunchStemSources(playing, offset, when) {
     source.loopStart = 0;
     source.loopEnd = Math.min(period, source.buffer.duration);
     source.connect(playing.trackPanners?.get(trackId) ?? /** @type {GainNode} */ (playing.stemGains.get(trackId)));
-    source.start(when, localOffset);
+    offsets.push(localOffset);
     Mx(source);
     starts.push(source);
     playing.stemSourceById.set(trackId, source);
   }
+  // Folding long buffers can take longer than the original scheduling lead.
+  playing.startTime = Math.max(when, playing.ctx.currentTime + 0.012);
+  starts.forEach((source,index) => source.start(playing.startTime,offsets[index]));
   playing.stemSources = starts;
   playing.drumSource = playing.stemSourceById?.get("__drums__") || null;
   try {
@@ -1064,6 +1072,19 @@ function N$(e, t, n, r, a, o, i, s, l = null) {
       pan: Math.max(-1, Math.min(1, (a.pan ?? 0) + (r.carrierVoicePan ?? 0)))
     };
   const nodalSource = s.get(yW(a, r));
+  if (nodalSource?.kind === "live") {
+    // All notes of the phrase share one stereo source, launched at its first note.
+    const phrase = nodalSource.noteBuffers.get(r.id);
+    if (!phrase) return;
+    const player = e.createBufferSource(), gain = e.createGain(), pan = e.createStereoPanner();
+    player.buffer = phrase.buffer;
+    gain.gain.value = Math.max(0,a.volume ?? .8);
+    pan.pan.value = __mlPan(a.pan);
+    player.connect(pan); pan.connect(gain); gain.connect(t);
+    player.start(o + Ax(n,r)*i);
+    l?.(player); l?.(gain); l?.(pan);
+    return;
+  }
   if (nodalSource?.kind === "entrophon") {
     entrophonScheduleMelodic(e, t, n, r, a, o, i, nodalSource, l);
     return;
@@ -1895,8 +1916,9 @@ async function __mlPlayWithPreparation(e) {
       Math.max(0, Math.min(1, startOffsetSec / Math.max(0.001, totalDurationSec)))
     );
     const __vc = globalThis.__XenVisualClock,
-      __vclk = __vc ? __vc.create(t, start) : null;
-    let __anchoredStartTime = start;
+      __vclk = __vc ? __vc.create(t, session.startTime) : null;
+    if (__vclk) __vclk.followOutput = true;
+    let __anchoredStartTime = session.startTime;
     const tick = (/** @type {number} */ rafTs) => {
       const current = b9e();
       if (!current || current.token !== n) return;
@@ -1960,13 +1982,10 @@ async function __mlPlayWithPreparation(e) {
   (d?.(g ? Ax(e.composer, g) : 0), e.onGlobalPlayheadRatio?.(0));
   const __vc1 = globalThis.__XenVisualClock,
     __vclk1 = __vc1 ? __vc1.create(t, f) : null;
+  if (__vclk1) __vclk1.followOutput = true;
   const v = (/** @type {number} */ rafTs) => {
     if (!uP(n)) return;
     const w = xz(t);
-    if (w >= M) {
-      (d?.(null), e.onGlobalPlayheadRatio?.(null), e.onEnded?.(), hS());
-      return;
-    }
     const R =
         __vc1 && __vclk1
           ? typeof __vc1.stepAudible === "function"
@@ -1974,6 +1993,10 @@ async function __mlPlayWithPreparation(e) {
             : __vc1.step(__vclk1, t, f, rafTs)
           : Math.max(0, w - f),
       k = g ? Ax(e.composer, g) + R / s : Math.min(r, R / s);
+    if (f + R >= M) {
+      (d?.(null), e.onGlobalPlayheadRatio?.(null), e.onEnded?.(), hS());
+      return;
+    }
     (d?.(k),
       e.onGlobalPlayheadRatio?.(Math.max(0, Math.min(1, R / Math.max(0.001, i)))),
       typeof requestAnimationFrame < "u" && yA(requestAnimationFrame(v)));

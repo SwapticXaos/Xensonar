@@ -466,3 +466,7 @@ export function smallestStep() {
     return best;
   } catch { return Infinity; }
 }
+
+// The composer uses an isolated offline engine with the same patch mapping.
+export const melodicEngine = engineModule;
+export const melodicParams = (params: sounds.SoundParams) => sounds.toEngine(params, anchor());

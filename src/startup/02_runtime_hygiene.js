@@ -154,7 +154,7 @@ const __xenVisualClock=(()=>{
   return baseLat;
  }
  /** @param {any} ctx */
- function readTimestamp(ctx){
+ function readTimestamp(ctx,wide=false){
   const raw=ctx&&Number.isFinite(ctx.currentTime)?ctx.currentTime:0;
   const outLat=ctx&&Number.isFinite(ctx.outputLatency)&&ctx.outputLatency>0?Math.min(0.35,ctx.outputLatency):0;
   const spkLat=speakerDelaySec(ctx);
@@ -164,12 +164,12 @@ const __xenVisualClock=(()=>{
     const ts=ctx.getOutputTimestamp();
     if(ts&&Number.isFinite(ts.contextTime)&&ts.contextTime>0){
      const interp=Number.isFinite(ts.performanceTime)&&ts.performanceTime>0
-      ?Math.max(0,Math.min(0.06,(nowMs()-ts.performanceTime)*0.001))
+      ?Math.max(0,Math.min(wide?Math.min(.3,Math.max(.06,(ctx.baseLatency||0)+.025)):.06,(nowMs()-ts.performanceTime)*0.001))
       :0;
      const lag=raw-ts.contextTime;
      // True speaker-audible time: trust contextTime whenever it sits within a plausible [ -20ms .. +350ms ] hardware lag behind currentTime,
      // including Linux Chromium / Opera GX where outputLatency reports 0 while contextTime accurately reflects the audio sink.
-     if(lag>=-0.02&&lag<=0.35){
+     if(lag>=-0.02&&lag<=(wide ? Math.min(1,Math.max(.35,(ctx.outputLatency||0)+(ctx.baseLatency||0)+.05)) : .35)){
       audibleEst=Math.max(0,Math.min(raw+0.015,ts.contextTime+interp));
       trusted=true;
      }
@@ -312,6 +312,7 @@ const __xenVisualClock=(()=>{
   const perfNow=(Number.isFinite(rafMs)?/** @type {number} */ (rafMs):nowMs())*0.001;
   const rawA=audioNow(ctx);
   const ctxElapsed=Math.max(0,rawA-startAudioTime);
+  if(st.followOutput)return ctxElapsed; // Desktop preview adapter already exposes speaker time.
   const curCtxId=contextIdOf(ctx);
   const curSr=ctx&&Number.isFinite(ctx.sampleRate)&&ctx.sampleRate>0?ctx.sampleRate:0;
   if(st.contextId&&curCtxId!==st.contextId){
@@ -359,6 +360,19 @@ const __xenVisualClock=(()=>{
  }
  /** @param {any} st @param {any} ctx @param {number} [startAudioTime] @param {number} [rafMs] */
  function stepAudible(st,ctx,startAudioTime,rafMs){
+  // Melodic stems loop on the audio timeline. Re-read the sink on every paint,
+  // including the first frame after a seek or a missed animation callback.
+  if(st.followOutput && Number.isFinite(startAudioTime)){
+   touch();
+   if(st.outputAnchor!==startAudioTime || st.outputEpoch!==st.epoch){
+    st.outputAnchor=startAudioTime;st.outputEpoch=st.epoch;st.outputElapsed=0;
+   }
+   if(ctx.state==='suspended'||ctx.state==='interrupted')return st.outputElapsed;
+   const stamp=readTimestamp(ctx,true);
+   const elapsed=stamp.audibleEst-Number(startAudioTime);
+   st.outputElapsed=Math.max(st.outputElapsed,elapsed);
+   return st.outputElapsed;
+  }
   const anchor=Number.isFinite(startAudioTime)?/** @type {number} */ (startAudioTime)+speakerDelaySec(ctx):audioNow(ctx);
   return step(st,ctx,anchor,rafMs);
  }

@@ -546,9 +546,8 @@ function v9e(e) {
   t.master.gain.linearRampToValueAtTime(1e-4, o + 0.005);
   t.master.gain.linearRampToValueAtTime(0.82, s + 0.012);
   if (t.stemBuffers) __mlLaunchStemSources(t, a, s);
-  else t.source = L$(t.ctx, t, a, s);
+  else { t.source = L$(t.ctx, t, a, s); t.startTime = s; }
   return (
-    (t.startTime = s),
     (t.loopOffsetSec = a),
     t.playheadCallback?.(r),
     t.globalPlayheadCallback?.(Math.max(0, Math.min(1, a / Math.max(0.001, t.totalDurationSec)))),
