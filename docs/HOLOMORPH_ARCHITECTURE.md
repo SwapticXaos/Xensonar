@@ -31,7 +31,7 @@ jedem Durchgang um Kin A steigen oder fallen.
 - **Wave Starter, Snap an:** gehaltene Maus springt von Rasterton zu Rasterton, **Glide** bestimmt die Zeit dazwischen.
 - **Wave Starter, Snap aus:** freies Glissando. Ruht der Zeiger, setzt sich der Ton auf den nächsten Rasterton (**Landing**, 0 = bleibt frei).
 - **Timbre Gradient:** Die X-Position bewegt Pull, Bloom und Aperture, wie in *Touch* eingestellt.
-- Haltefußpedal/Sustain, Hold-Muster, Octave Key und Pitchrad arbeiten wie bei den anderen gehaltenen Synths.
+- Sustain, Hold-Muster, Octave Key und Pitchrad arbeiten wie bei den anderen gehaltenen Synths.
 
 ## Aufbau
 
