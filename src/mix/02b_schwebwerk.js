@@ -26,7 +26,7 @@ const __XenSchwebwerk=(()=>{
   canonicalId:id=>id===PREFIX+'factory:Wechsellicht'?PREFIX+'factory:Chromaflux':id,
   warm(lane,id){const ok=load().host.prepare(lane,id);chunk.editor.laneChanged(lane,id);return ok},
   trigger:request=>load().host.trigger(request),
-  edit:(lane,id,choose)=>{load().host.prepare(lane,id);chunk.editor.toggle(lane,id,choose)},
+  edit:(lane,id,choose)=>{__XenSoundPanel.close();load().host.prepare(lane,id);chunk.editor.toggle(lane,id,choose)},
   bend:call('bend'),macro:call('macro'),sustain:call('sustain'),
   stop:(lane,keyId,opts)=>chunk?.host.stop(lane,keyId,opts?.fast===true),
   allOff:call('allOff'),

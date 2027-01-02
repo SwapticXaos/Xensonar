@@ -1322,6 +1322,8 @@ export function resolveParticleTonePlanningRequest(
       gradY: unknown
     ) => ParticleTonePlanAxes;
     random?: () => number;
+    /** CLASSIC-SOUNDS-01: tones of an own or changed sound instead of the built-in ones; null = built in. */
+    ownTones?: (presetId: string, freq: number, offset: number, volume: number, axes: ParticleTonePlanAxes) => ParticleScheduledToneSpec[] | null;
   }
 ): ParticleTonePlanningResult {
   const selectionId = request.presetOverride ?? request.particlePreset;
@@ -1337,7 +1339,7 @@ export function resolveParticleTonePlanningRequest(
       )
     : { brightness: 0, attackHardness: 0 };
 
-  const rawPlan =
+  const builtInPlan =
     playbackRoute.kind === 'sample' && request.sourceKind !== 'resident'
       ? PURE_SAMPLE_TONE_PLAN
       : resolveParticleSynthTonePlan({
@@ -1349,6 +1351,8 @@ export function resolveParticleTonePlanningRequest(
           sampleRoute: playbackRoute.kind === 'sample',
           random: deps.random,
         });
+  const own = playbackRoute.kind === 'sample' ? null : deps.ownTones?.(synthPresetId, request.freq, offset, request.volume, axes);
+  const rawPlan = own ? { ...builtInPlan, mainTones: own } : builtInPlan;
 
   return {
     selectionId,

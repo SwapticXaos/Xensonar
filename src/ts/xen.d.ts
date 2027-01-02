@@ -56,6 +56,9 @@ declare namespace Xen {
   type OneShotFills = import('./live/oneShotFills').OneShotFills;
   type OneShotSlot = import('./live/oneShotFills').OneShotSlot;
 
+  /* Holomorph */
+  type HolomorphParam = import('./holomorph/holomorph').HolomorphParam;
+
   /* Library */
   type MaterialEntry = import('./live/materialLibrary').MaterialEntry;
   type MaterialPackage = import('./live/materialLibrary').MaterialPackage;

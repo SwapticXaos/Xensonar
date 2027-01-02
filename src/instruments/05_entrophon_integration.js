@@ -1,6 +1,11 @@
 /* Entrophon integration: live definitions, Melodic scheduling, sound menu options,
    and song-owned instrument definitions for saved Nodal & Entrophon sounds. */
 const __EntrophonLiveDefinitions = new Map();
+/* SOUND-PANEL-01: sounds that are being changed in the "Edit" window and are not saved yet. They are heard in the Live Room only. */
+const __EntrophonDrafts = new Map();
+function entrophonDraft(/** @type {string} */ preset, /** @type {any} */ instrument) {
+  if (instrument) __EntrophonDrafts.set(preset, normalizeEntrophonInstrument(instrument)); else __EntrophonDrafts.delete(preset);
+}
 
 function isSavedEntrophonSound(preset) {
   return typeof preset === 'string' && preset.startsWith('entrophon:');
@@ -8,7 +13,7 @@ function isSavedEntrophonSound(preset) {
 
 function entrophonLiveDefinition(preset) {
   if (!isSavedEntrophonSound(preset)) return null;
-  const cached = __EntrophonLiveDefinitions.get(preset);
+  const cached = __EntrophonDrafts.get(preset) ?? __EntrophonLiveDefinitions.get(preset);
   if (cached) return cached;
   const found = entrophonFindInstrument(preset, null);
   if (found) __EntrophonLiveDefinitions.set(preset, found);

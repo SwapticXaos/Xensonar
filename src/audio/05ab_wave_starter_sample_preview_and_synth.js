@@ -1039,13 +1039,15 @@ const xAe = "wave-starter-synth-preset-v1",
     Object.entries(fL.presets).map(([e, t]) => [e, { voices: t.length, units: t.length * 2 }])
   );
 function JW(e) {
-  return RAe[e];
+  const own = __XenClassicSounds.wave(e);
+  return own ? own.count : RAe[e];
 }
 function gL(e, t) {
-  return fL.presets[e] ?? __wave39Empty;
+  // CLASSIC-SOUNDS-01: own and changed sounds come first
+  return __XenClassicSounds.wave(e)?.voices ?? fL.presets[e] ?? __wave39Empty;
 }
 function CAe(e) {
-  const t = CH(e);
+  const t = __XenClassicSounds.wave(e)?.strike ?? CH(e);
   return Math.min(4, t.voices.length) + (t.noiseGain > 0 ? 1 : 0);
 }
 function kAe({
@@ -1063,7 +1065,7 @@ function kAe({
         ? 2
         : 1;
   return {
-    profile: CH(e),
+    profile: __XenClassicSounds.wave(e)?.strike ?? CH(e),
     freq: t,
     gain: n * (r ? 2.4 : 1.9),
     voiceBudget: vb,
@@ -1135,7 +1137,7 @@ function tq(/** @type {import('../ts/live/waveStarterVoice').WaveRecipe} */ {
   overtoneGlobalLevel: f
 }) {
   const b = gL(e, { isSector: a }).map((A) => ({
-      toneFreq: t * A.freqMul,
+      toneFreq: t * A.freqMul + (A.beatHz ?? 0),
       delay: A.delay,
       duration: A.duration,
       waveform: A.waveform,
@@ -1532,7 +1534,7 @@ function oq(/** @type {import('../ts/live/waveStarterVoice').SynthVoiceSpec} */ 
   for (const o of gL(e.presetId, { isSector: e.isSector }))
     t.push(
       D1({
-        frequencyHz: e.playbackFreqHz * o.freqMul,
+        frequencyHz: e.playbackFreqHz * o.freqMul + (o.beatHz ?? 0),
         delaySec: o.delay,
         durationSec: o.duration,
         waveform: o.waveform,

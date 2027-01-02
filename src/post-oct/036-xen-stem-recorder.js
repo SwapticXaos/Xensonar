@@ -94,7 +94,7 @@ const __XenStemRecorder=(()=>{
     {id:'rhythm',name:'Rhythm',role:'rhythm',hint:'Drums, loops and root-follow impulses'},
     {id:'rest',name:'Other',rest:true,hint:'Everything else on the Instruments and Space buses (e.g. Nodal, echo returns) plus every instrument stem that is switched off'}]);
   /* STEMS-04: the synth family of a sound id. Wave Starter and Keyboard on the same synth share one track; different synths get their own tracks wherever the signal path keeps them apart. */
-  const family=id=>typeof id!=='string'||!id?'Classic':id==='entrophon'||id.startsWith('entrophon:')?'Entrophon':id.startsWith('psylab:')?'Psy Lab':id.startsWith('schwebwerk:')?'Aetherloom':id.startsWith('nodal:')?'Nodal':id.startsWith('sample:')?'Samples':'Classic';
+  const family=id=>typeof id!=='string'||!id?'Classic':id==='entrophon'||id.startsWith('entrophon:')?'Entrophon':id.startsWith('psylab:')?'Psy Lab':id.startsWith('schwebwerk:')?'Aetherloom':id.startsWith('holomorph:')?'Holomorph':id.startsWith('nodal:')?'Nodal':id.startsWith('sample:')?'Samples':'Classic';
   function describe(){const s=source();if(!s?.sounds)return '';const w=family(s.sounds.waveStarter),k=family(s.sounds.keyboard);
     if(w===k)return 'Wave Starter and Keyboard both use '+w+': one track.';
     return 'Wave Starter: '+w+' · Keyboard: '+k+': separate tracks.'}

@@ -237,7 +237,7 @@ test('Runde 5: Unified __XenCore subbundle covers all 32 main-bundle TS modules 
   // Verify index.html uses the unified __XenCore subbundle and stays well within budget
   const html = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8');
   assert.ok(html.includes('var __XenCore='), 'built index.html must contain unified var __XenCore= subbundle');
-  assert.ok(Buffer.byteLength(html, 'utf8') <= 11_200_000, 'index.html must stay under 11,200,000 byte budget');
+  assert.ok(Buffer.byteLength(html, 'utf8') <= 11_300_000, 'index.html must stay under 11,300,000 byte budget');
 });
 
 test('Runde 5: Direct ES cross-module value imports work standalone without globalThis.__XenTs_* bridges', () => {

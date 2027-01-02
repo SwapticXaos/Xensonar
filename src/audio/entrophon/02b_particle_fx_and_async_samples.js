@@ -242,7 +242,7 @@ function lwe(e, t, n) {
 }
 function cwe(e, t) {
   return __XenTs_particleTonePlanner.assembleParticleRuntimeRequest(e, t, {
-    getBodyProfile: kH,
+    getBodyProfile: (id, axes) => __XenClassicSounds.particleStrike(id, axes) ?? kH(id, axes),
     getTransientDemand: aAe
   });
 }
@@ -302,7 +302,8 @@ function xwe(e, t) {
   return __XenTs_particleTonePlanner.resolveParticleTonePlanningRequest(e, t, {
     resolveParticleSound: particleSound,
     getSynthPresetOf: synthPresetOf,
-    computeGradientAxes: rZ
+    computeGradientAxes: rZ,
+    ownTones: __XenClassicSounds.particleTones
   });
 }
 function Mwe(e) {
@@ -868,7 +869,7 @@ function Wwe(/** @type {Xen.Props<'transientRuntime'>} */ e, t) {
       d ||
         ((d = !0),
         e.triggerBodyExciter(
-          t.bodyProfile ?? kH(synthPresetOf(a), o),
+          t.bodyProfile ?? __XenClassicSounds.particleStrike(synthPresetOf(a), o) ?? kH(synthPresetOf(a), o),
           t.freq,
           t.volume * (1.68 + i * 0.08 + (1 - s) * 0.06),
           {

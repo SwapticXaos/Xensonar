@@ -615,7 +615,7 @@ const {
 const { readParticleSound, synthPresetOf } = __XenTs_particleSound;
 const particlePresetIds = new Set(gS.map((option) => option.value));
 const particleSoundCatalog = {
-  isPreset: (id) => particlePresetIds.has(id),
+  isPreset: (id) => particlePresetIds.has(id) || __XenClassicSounds.has(id),
   presetOf: (id) => LF(id)?.particlePresetId
 };
 const particleSound = (selectionId) => readParticleSound(selectionId, particleSoundCatalog);

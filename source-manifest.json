@@ -228,7 +228,9 @@
         "src/mix/01_pan.js",
         "src/mix/01b_synth_registry.js",
         "src/mix/02_performance_catalog.js",
+        "src/mix/01c_sound_panel.js",
         "src/mix/02b_schwebwerk.js",
+        "src/holomorph/00_provider.js",
         "src/nodal/01_instrument_model.js",
         "src/nodal/02_synthesis_kernel.js",
         "src/nodal/03_library.js",
@@ -410,6 +412,7 @@
         "src/audio/entrophon/02_worklet_and_voice_backend.js",
         "src/audio/entrophon/02b_particle_fx_and_async_samples.js",
         "src/audio/entrophon/02c_entrophon_sample_loader_and_voices.js",
+        "src/audio/05c_classic_sounds.js",
         "src/audio/entrophon/03_native_bridge.js",
         "src/audio/07_governor_and_drums.js",
         "src/audio/07b_live_voice_host.js",
@@ -1266,6 +1269,35 @@
         "src/ts/xenpolar/xenpolarContracts.ts",
         "src/ts/xenpolar/xenpolarMusicAndGridMath.ts",
         "src/post-oct/035-xen-room-xenpolar.js"
+      ]
+    },
+    {
+      "id": "js-041-xen-chunk-sound-panel",
+      "oct28_section": null,
+      "files": [
+        "src/soundpanel/01_window.js",
+        "src/soundpanel/02_holomorph.js",
+        "src/soundpanel/03_shared.js",
+        "src/soundpanel/04_classic.js",
+        "src/soundpanel/05_psylab.js",
+        "src/soundpanel/06_entrophon.js",
+        "src/soundpanel/07_nodal.js",
+        "src/soundpanel/08_samples.js",
+        "src/soundpanel/99_chunk_export.js"
+      ]
+    },
+    {
+      "id": "js-042-xen-chunk-holomorph",
+      "oct28_section": null,
+      "files": [
+        "src/holomorph/01_params.js",
+        "src/holomorph/02_kernel.js",
+        "src/holomorph/03_factory.js",
+        "src/holomorph/04_library.js",
+        "src/holomorph/05_tuning.js",
+        "src/holomorph/06_engine.js",
+        "src/holomorph/07_panel.js",
+        "src/holomorph/99_chunk_export.js"
       ]
     },
     {
