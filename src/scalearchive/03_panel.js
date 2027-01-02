@@ -89,6 +89,8 @@ const isImported = (/** @type {Map<string, string>} */ library, /** @type {impor
 const starterScales = starterRows().map((r) => describeScale(r, 'starter'));
 /** Kept while the page is open: opening the tab again costs nothing. @type {import('../ts/live/scaleArchive').ArchiveScale[] | null} */
 let archiveScales = null;
+/** Loading goes on when the window is closed; a window opened meanwhile waits for it. @type {Promise<void> | null} */
+let archiveWork = null;
 /** Where the list was when the window closed: "Use now" closes it, and the next scale is often a neighbour. */
 const left = { filter: /** @type {import('../ts/live/scaleArchive').ScaleFilter} */ ({ text: '', source: '', period: '', just: false, from: '', to: '', sort: 'name' }), selected: '', form: /** @type {'' | 'folded' | 'written'} */ (''), top: 0 };
 
@@ -102,7 +104,14 @@ function ScaleArchivePanel(/** @type {import('../ts/live/scaleArchive').ScaleArc
   const keep = (/** @type {import('../ts/live/scaleArchive').ArchiveRow[]} */ rows) => { archiveScales = rows.map((r) => describeScale(r, 'archive')); setArchive(archiveScales); };
   P.useEffect(() => {
     let open = true;
-    if (!archiveScales) readArchive().then((saved) => { if (open && !archiveScales) keep(saved ? archiveRows(saved.text) : []); }, (error) => { if (open) { setArchive([]); fail(error); } });
+    const show = async () => {
+      if (archiveWork) { setBusy(true); setMessage('Loading the archive…'); await archiveWork; if (open) { setBusy(false); setMessage(''); } }
+      if (!open) return;
+      if (archiveScales) { setArchive(archiveScales); return; }
+      const saved = await readArchive();
+      if (open && !archiveScales) keep(saved ? archiveRows(saved.text) : []);
+    };
+    show().catch((error) => { if (open) { setArchive([]); fail(error); } });
     return () => { open = false; scalePlayer.stop(); };
   }, []);
   P.useEffect(() => {
@@ -115,8 +124,16 @@ function ScaleArchivePanel(/** @type {import('../ts/live/scaleArchive').ScaleArc
   const change = (/** @type {Partial<import('../ts/live/scaleArchive').ScaleFilter>} */ next) => { setFilter({ ...filter, ...next }); setTop(0); if (listRef.current) listRef.current.scrollTop = 0; };
   const scale = all.find((s) => s.key === selected) ?? null;
   const choose = (/** @type {string} */ key) => { scalePlayer.stop(); setActive(-1); setForm(''); setSelected(key); };
+  /** @param {() => Promise<void>} job */
+  const work = (job) => {
+    const mine = job().finally(() => { if (archiveWork === mine) archiveWork = null; });
+    archiveWork = mine;
+    return mine;
+  };
   const load = async (/** @type {File[]} */ files) => {
-    if (!files.length || busy) return;
+    if (files.length && !busy) await work(() => add(files));
+  };
+  const add = async (/** @type {File[]} */ files) => {
     setBusy(true); setMessage('Reading…');
     try {
       const { added, skipped, rows } = await addToArchive(files);
@@ -125,13 +142,13 @@ function ScaleArchivePanel(/** @type {import('../ts/live/scaleArchive').ScaleArc
     } catch (error) { fail(error); }
     setBusy(false);
   };
-  const fetchAll = async () => {
+  const fetchAll = () => work(async () => {
     setBusy(true); setMessage('Loading the archive…');
     let /** @type {File | null} */ file = null;
     try { file = await fetchArchive(); } catch (error) { fail(error); }
     setBusy(false);
-    if (file) await load([file]);
-  };
+    if (file) await add([file]);
+  });
   const remove = async () => {
     if (!window.confirm('Remove the loaded archive from this browser? Grids you have imported stay in your library.')) return;
     try { await clearArchive(); keep([]); setMessage('Archive removed.'); } catch (error) { fail(error); }
@@ -207,7 +224,7 @@ function ScaleArchivePanel(/** @type {import('../ts/live/scaleArchive').ScaleArc
           select('sort', 'Order', [['name', 'By name'], ['tones', 'By tones']])
         ]
       }),
-      u.jsx('div', { className: 'xsa-note', role: 'status', children: found.length.toLocaleString('en') + ' of ' + all.length.toLocaleString('en') + ' scales · ↑ ↓ choose, Enter plays' }),
+      u.jsx('div', { className: 'xsa-note', role: 'status', children: found.length.toLocaleString('en') + ' of ' + all.length.toLocaleString('en') + ' scales · ' + (archive ? '↑ ↓ choose, Enter plays' : 'reading the loaded archive…') }),
       u.jsx('div', {
         ref: listRef, className: 'xsa-list', tabIndex: -1, 'aria-label': 'Scales', onScroll: (/** @type {any} */ e) => setTop(e.currentTarget.scrollTop), onWheelCapture: (/** @type {any} */ e) => e.stopPropagation(),
         children: u.jsx('div', {
@@ -229,12 +246,13 @@ function ScaleArchivePanel(/** @type {import('../ts/live/scaleArchive').ScaleArc
           u.jsx('span', { style: { flex: 1 }, children: archive.length.toLocaleString('en') + ' scales loaded' }),
           u.jsx('button', { type: 'button', disabled: busy, onClick: () => fileRef.current?.click(), children: 'Add files…' }),
           u.jsx('button', { type: 'button', disabled: busy, onClick: remove, children: 'Remove' })] })
+        : !archive ? u.jsx('div', { className: 'xsa-row', children: busy ? 'Loading the archive…' : 'Looking for your loaded archive…' })
         : u.jsxs(u.Fragment, { children: [
           u.jsx('b', { children: 'More than 5,000 scales: the Scala archive' }),
           u.jsx('p', { children: 'Collected by Manuel Op de Coul, published by the Huygens-Fokker Foundation. Loaded once (1.7 MB), it stays in this browser and works offline. Scala files of your own can be dropped here too.' }),
           u.jsxs('div', { className: 'xsa-row', style: { marginTop: 8 }, children: [
-            u.jsx('button', { type: 'button', className: 'xsa-main', disabled: busy || !archive, onClick: fetchAll, children: 'Load archive' }),
-            u.jsx('button', { type: 'button', disabled: busy || !archive, onClick: () => fileRef.current?.click(), children: 'Choose file…' }),
+            u.jsx('button', { type: 'button', className: 'xsa-main', disabled: busy, onClick: fetchAll, children: 'Load archive' }),
+            u.jsx('button', { type: 'button', disabled: busy, onClick: () => fileRef.current?.click(), children: 'Choose file…' }),
             u.jsx('a', { className: 'xsa-button', href: ARCHIVE_PAGE, target: '_blank', rel: 'noopener noreferrer', children: 'Its page' })] })] }),
       u.jsx('input', { ref: fileRef, type: 'file', multiple: true, accept: '.zip,.scl', 'aria-label': 'Scale files', style: { display: 'none' }, onChange: (/** @type {any} */ e) => { const files = [...e.target.files]; e.target.value = ''; void load(files); } })
     ]

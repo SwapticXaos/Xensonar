@@ -50,6 +50,13 @@ function zip(files){const parts=[],dir=[];let at=0;for(const [name,text] of file
  // one click: first nobody answers, then the file next to the web version
  const url='https://swapticxaos.github.io/Xensonar/scales/scales.zip';let online=false;await p.route(url,r=>online?r.fulfill({path:file,headers:{'access-control-allow-origin':'*'},contentType:'application/zip'}):r.fulfill({status:200,body:'<html>',headers:{'access-control-allow-origin':'*'}}));
  await press('Load archive');await said(/could not be fetched/);online=true;await press('Load archive');await box.getByRole('status').filter({hasText:/scales loaded/}).waitFor({timeout:30000});await box.getByText(n,{exact:true}).waitFor();
+ // the window is closed while the archive is on its way: the next window waits for it and shows all of it
+ p.once('dialog',d=>d.accept());await press('Remove');await said(/Archive removed/);await p.unroute(url);let send=()=>{};const sent=new Promise(r=>{send=r});
+ await p.route(url,async r=>{await sent;await r.fulfill({path:file,headers:{'access-control-allow-origin':'*'},contentType:'application/zip'})});
+ await press('Load archive');await p.getByRole('tab',{name:'Tunings'}).click();await box.waitFor({state:'detached'});await p.getByRole('tab',{name:'Scale Archive'}).click();await said(/Loading the archive/);send();await box.getByText(n,{exact:true}).waitFor({timeout:30000});
+ // after a reload the saved archive takes a moment to read: the window says so and does not offer to load it again
+ await p.addInitScript(()=>{const open=IDBFactory.prototype.open;IDBFactory.prototype.open=function(name,...v){const q=open.call(this,name,...v);if(name==='xensonar-scale-archive-v1')Object.defineProperty(q,'onsuccess',{set(f){q.addEventListener('success',e=>setTimeout(()=>f.call(q,e),2000))}});return q}});
+ await open();await said(/reading the loaded archive/);assert.equal(await box.getByRole('button',{name:'Load archive'}).count(),0);await box.getByText(n,{exact:true}).waitFor();assert.equal(await box.getByText(/reading the loaded archive/).count(),0);
  // the other tabs still work, and their text fields take spaces
  await p.getByRole('tab',{name:'Tunings'}).click();await p.locator('[data-xen-scala-import]').waitFor();
  assert.deepEqual(errors,[]);console.log('PASS scale archive');await b.close();

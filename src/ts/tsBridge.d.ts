@@ -62,6 +62,7 @@ declare global {
   var __XenTs_granularBridgeMath: typeof import('./runtime/granularBridgeMath');
   var __XenTs_harmonicXploreLens: typeof import('./runtime/harmonicXploreLens');
   var __XenTs_lifecycleRegistries: typeof import('./runtime/lifecycleRegistries');
+  var __XenTs_liveBuffer: typeof import('./runtime/liveBuffer');
   var __XenTs_localFieldCurves: typeof import('./runtime/localFieldCurves');
   var __XenTs_melodicLoopDomain: typeof import('./runtime/melodicLoopDomain');
   var __XenTs_melodicPhraseBuilders: typeof import('./runtime/melodicPhraseBuilders');

@@ -11,6 +11,7 @@ export * as wasmModule from './core/wasmModule';
 export * as roomBus from './runtime/roomBus';
 export * as coreContracts from './runtime/coreContracts';
 export * as versionedStore from './runtime/versionedStore';
+export * as liveBuffer from './runtime/liveBuffer';
 export * as forgeContracts from './forge/forgeContracts';
 export * as forgeStateReducers from './forge/forgeStateReducers';
 export * as carrierOutputRouting from './forge/carrierOutputRouting';

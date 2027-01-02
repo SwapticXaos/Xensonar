@@ -732,6 +732,27 @@ function __f447UseAudioCommit(context) {
     });
   };
 }
+/** LIVE-BUFFER-01: the chosen buffer, and the one the running sound was started with (null = no sound yet). */
+const __xenLiveBuffer = (() => {
+  const { createLiveBufferStore, latencyHint } = __XenTs_liveBuffer;
+  const store = createLiveBufferStore();
+  let chosen = store.read();
+  let started = /** @type {import('../../ts/runtime/liveBuffer').LiveBuffer | null} */ (null);
+  return {
+    chosen: () => chosen,
+    /** @param {import('../../ts/runtime/liveBuffer').LiveBuffer} ms @returns {boolean} false when the browser could not save it */
+    choose(ms) {
+      chosen = ms;
+      return store.write(ms).ok;
+    },
+    needsReload: () => started !== null && started !== chosen,
+    /** For a new AudioContext. */
+    hint() {
+      started = chosen;
+      return latencyHint(chosen);
+    }
+  };
+})();
 function Fee(/** @type {Xen.Props<'audioCtx'>} */ e) {
   const t = async () => {
       // This ref is stable across React renders; a closure-local promise is not.
@@ -773,7 +794,9 @@ function Fee(/** @type {Xen.Props<'audioCtx'>} */ e) {
           Number(bufCfg?.bufferFrames) >= 1024 &&
           Number(bufCfg?.activeLatencySec) > 0
             ? bufCfg.activeLatencySec
-            : "interactive";
+            : window.__XenDesktop?.isDesktop
+              ? "interactive"
+              : __xenLiveBuffer.hint();
         const ctx = new window.AudioContext({ latencyHint: liveHint });
         owner.__xenD3PendingContext = ctx;
         try {

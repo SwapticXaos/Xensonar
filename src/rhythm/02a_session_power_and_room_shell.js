@@ -1113,6 +1113,50 @@ function __XenQuietCorePower({ on, onToggle }) {
     ]
   });
 }
+/** LIVE-BUFFER-01: choice of the audio buffer, browser only; the desktop app has it in its own menu. */
+function __XenLiveBufferChoice() {
+  const [, redraw] = P.useReducer((/** @type {number} */ n) => n + 1, 0);
+  const [saved, setSaved] = P.useState(true);
+  if (window.__XenDesktop?.isDesktop) return null;
+  const reload = __xenLiveBuffer.needsReload();
+  return u.jsxs("div", {
+    "data-xen-live-buffer": "",
+    className: "absolute bottom-0 left-0 flex flex-wrap items-center gap-2 text-xs text-neutral-400",
+    title:
+      "Sound the browser keeps ready. If it crackles, take one step longer; keys and pointer are then heard later by about the same time.",
+    children: [
+      u.jsxs("label", {
+        className: "flex items-center gap-2",
+        children: [
+          "Audio buffer",
+          u.jsx("select", {
+            className: "border border-neutral-700 bg-black px-2 py-1 text-neutral-200",
+            value: __xenLiveBuffer.chosen(),
+            onChange: (/** @type {{ target: HTMLSelectElement }} */ ev) => {
+              const ms = __XenTs_liveBuffer.LIVE_BUFFERS.find((x) => x === Number(ev.target.value));
+              if (ms !== undefined) setSaved(__xenLiveBuffer.choose(ms));
+              ev.target.blur(); // the keys play notes again
+              redraw();
+            },
+            children: __XenTs_liveBuffer.LIVE_BUFFERS.map((ms) =>
+              u.jsx("option", { value: ms, children: ms ? ms + " ms" : "Shortest" }, ms)
+            )
+          })
+        ]
+      }),
+      !saved
+        ? u.jsx("span", { role: "status", children: "Could not be saved in this browser" })
+        : reload &&
+          u.jsx("button", {
+            type: "button",
+            className: "border border-purple-400 px-2 py-1 text-purple-200",
+            title: "The browser sets the buffer while the page loads, so this needs a reload. Takes that are not saved are lost.",
+            onClick: () => window.location.reload(),
+            children: "Reload page to apply"
+          })
+    ]
+  });
+}
 function Oce({
   nexusActive: e,
   resonanceInputIndicator: t,
@@ -1165,6 +1209,7 @@ function Oce({
           "relative mb-4 flex flex-col gap-3 md:flex-row md:items-center md:justify-between",
         children: [
           u.jsxs("div", {
+            className: "relative",
             children: [
               u.jsxs("div", {
                 className: "xta-live-wrap",
@@ -1196,7 +1241,8 @@ function Oce({
                   children:
                     "Move the mouse/touch or arrow keys as a focus vector through harmonic space. A click creates a resonance ripple. Thin crosshair = focus cursor, bright ball = Wave Starter ball. Reference-pitch keys: 1-0, Q-P (descending). Directed waves: Y left, X right, C up, V down."
                 }
-              )
+              ),
+              u.jsx(__XenLiveBufferChoice, {})
             ]
           }),
           u.jsxs("div", {

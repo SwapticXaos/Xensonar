@@ -190,6 +190,7 @@
         "src/ts/runtime/roomBus.ts",
         "src/ts/runtime/coreContracts.ts",
         "src/ts/runtime/versionedStore.ts",
+        "src/ts/runtime/liveBuffer.ts",
         "src/startup/01_shared_numeric.js",
         "src/startup/02_runtime_hygiene.js",
         "src/package_station/02_export_selection.js",

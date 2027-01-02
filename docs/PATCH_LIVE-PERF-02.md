@@ -61,11 +61,19 @@ der bisherigen höchstens 6e-8 ab.
 Snap und heruntergeladene Version zeigen dieselbe `index.html` in Chromium (Electron) und bekommen die Beschleunigung ohne eigene Arbeit. Gemessen wurde
 sie dort nicht. Der Tonpuffer ist dort wählbar (256 bis 2048, Vorgabe 512).
 
-## Offen
+## Tonpuffer im Browser (LIVE-BUFFER-01)
 
-- Der Browser bietet keine Wahl des Tonpuffers; der Live Room verlangt die kleinste Verzögerung (10 ms). Versuch mit Classic auf einem Kern:
+Im Kopf des Live Rooms steht im Browser „Audio buffer“ mit `Shortest` (Vorgabe, wie bisher), `20 ms` und `40 ms`. Ein längerer Puffer
+überbrückt verspätete Blöcke, dafür sind Tasten und Zeiger etwa um diese Zeit später zu hören. Der Browser legt den Puffer fest, wenn die App
+beim Laden ihren AudioContext anlegt. Eine Änderung gilt darum erst nach dem Neuladen (Knopf daneben). Die Wahl bleibt gespeichert
+(`xensonar.live-audio-buffer.v1`). Die Desktop-App zeigt sie nicht, sie hat ihre eigene im Desktop-Menü. Code: `src/ts/runtime/liveBuffer.ts`.
+
+- Messung mit Classic auf einem Kern:
   10 ms 138/186 Aussetzer, 20 ms 76/70, 40 ms 36/0. Die ausgefallene Zeit sank bei 20 ms kaum (1,4–1,9 s auf 1,4–1,5 s), bei 40 ms in einem
   von zwei Läufen auf 0.
+
+## Offen
+
 - Bei Aetherloom liegt der größte Rest in der Steuerung je 32 Samples (`emit`, `hear`, `colour`).
 
-Test: `tests/worklet_simd.test.cjs`. Messung: `node tools/bench_holomorph.cjs`.
+Tests: `tests/worklet_simd.test.cjs`, `tests/live_buffer.test.cjs`, `tests/e2e/live_buffer.cjs`. Messung: `node tools/bench_holomorph.cjs`.
