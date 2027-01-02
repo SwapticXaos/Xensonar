@@ -39,6 +39,8 @@ export interface EditorFileRequest extends RoomRequest {
   roundTripToken?: string;
   /** Layers and effects the clip was made with. */
   materialRecipeJson?: string | Record<string, any>;
+  /** Aborts the handoff while queued, decoding, or attaching to the Wave Editor. */
+  signal?: AbortSignal | null;
 }
 
 /** Another room sent the player here: scroll to `target`, once per `token`. */

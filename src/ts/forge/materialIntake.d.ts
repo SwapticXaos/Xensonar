@@ -139,7 +139,10 @@ export interface MaterialIntake {
   activeSourceAdapter: SourceAdapter | null;
   setSourceAdapterId(id: string): void;
   setReadMode(mode: IntakeReadMode): void;
-  loadSourceFromFile(file: File, options?: { fromEditor?: boolean }): Promise<boolean>;
+  loadSourceFromFile(
+    file: File,
+    options?: { fromEditor?: boolean; signal?: AbortSignal | null; isStillValid?: (() => boolean) | null }
+  ): Promise<boolean>;
   setDetailViewport(range: SecondsRange): void;
   setFineLoopRange(range: SecondsRange): void;
   setWaveSelection(selection: IntakeSelection | null): void;

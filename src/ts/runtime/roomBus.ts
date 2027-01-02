@@ -46,9 +46,13 @@ export interface RoomBusOptions {
   readonly onError?: (error: unknown, topic: string) => void;
 }
 
+type HandoffState = 'queued' | 'offering' | 'settled';
+type TerminalEventKind = 'consume' | 'drop' | 'expire';
+
 interface PendingHandoff {
   readonly detail: unknown;
-  readonly settle: (accepted: boolean) => void;
+  state: HandoffState;
+  readonly finish: (kind: TerminalEventKind, accepted: boolean) => boolean;
   timer: unknown;
 }
 
@@ -97,34 +101,45 @@ export function createRoomBus(options: RoomBusOptions = {}): RoomBus {
       if (!current.size) map.delete(topic);
     };
   };
-  /** Offers one handoff to the current consumers; true when one accepted it. */
-  const offer = (topic: string, detail: unknown): boolean => {
-    const set = consumers.get(topic);
-    if (!set) return false;
-    for (const consumer of [...set]) {
-      try {
-        if (consumer(detail) !== false) return true;
-      } catch (error) {
-        record('error', topic, set.size);
-        onError(error, topic);
-      }
+  const offer = (
+    topic: string,
+    detail: unknown,
+    list: readonly RoomBusConsumer[],
+    stop: () => boolean
+  ): boolean => {
+    for (const fn of list) {
+      if (stop()) return false;
+      if (!consumers.get(topic)?.has(fn)) continue;
+      let ok = false;
+      try { ok = fn(detail) !== false; }
+      catch (error) { record('error', topic, consumers.get(topic)?.size ?? 0); onError(error, topic); }
+      if (stop()) return false;
+      if (ok) return true;
     }
     return false;
   };
-  const removePending = (topic: string, entry: PendingHandoff): void => {
-    const queue = mailbox.get(topic);
-    if (!queue) return;
-    const index = queue.indexOf(entry);
-    if (index >= 0) queue.splice(index, 1);
-    if (!queue.length) mailbox.delete(topic);
+  const drop = (topic: string, e: PendingHandoff): void => {
+    const q = mailbox.get(topic);
+    if (!q) return;
+    const i = q.indexOf(e);
+    if (i >= 0) q.splice(i, 1);
+    if (!q.length) mailbox.delete(topic);
+  };
+  const done = (e: PendingHandoff): boolean => e.state === 'settled';
+  const requeue = (topic: string, list: PendingHandoff[]): void => {
+    const valid = list.filter(e => e.state === 'queued');
+    if (!valid.length) return;
+    const q = mailbox.get(topic);
+    if (q) q.unshift(...valid);
+    else mailbox.set(topic, valid);
   };
 
   function publish<T>(topic: string, detail: T): number {
     assertTopic(topic);
     const set = subscribers.get(topic);
     const handlers = set ? [...set] : [];
-    for (const handler of handlers) {
-      try { handler(detail); } catch (error) { record('error', topic, handlers.length); onError(error, topic); }
+    for (const h of handlers) {
+      try { h(detail); } catch (error) { record('error', topic, handlers.length); onError(error, topic); }
     }
     record('publish', topic, handlers.length);
     return handlers.length;
@@ -136,35 +151,40 @@ export function createRoomBus(options: RoomBusOptions = {}): RoomBus {
     return register(subscribers, topic, handler as RoomBusHandler);
   }
 
-  function deliver<T>(topic: string, detail: T, deliverOptions: RoomBusDeliverOptions = {}): Promise<boolean> {
+  function deliver<T>(topic: string, detail: T, opts: RoomBusDeliverOptions = {}): Promise<boolean> {
     assertTopic(topic);
-    if (offer(topic, detail)) { record('consume', topic, 1); return Promise.resolve(true); }
-    const ttl = clampTtl(deliverOptions.ttlMs);
-    const signal = deliverOptions.signal;
-    if (signal?.aborted) { record('drop', topic, 0); return Promise.resolve(false); }
+    const sig = opts.signal;
+    if (sig?.aborted) { record('drop', topic, 0); return Promise.resolve(false); }
+    const set = consumers.get(topic);
+    if (set && offer(topic, detail, [...set], () => !!sig?.aborted)) {
+      record('consume', topic, 1); return Promise.resolve(true);
+    }
+    if (sig?.aborted) { record('drop', topic, 0); return Promise.resolve(false); }
+    const ttl = clampTtl(opts.ttlMs);
     if (ttl === 0) { record('expire', topic, 0); return Promise.resolve(false); }
     return new Promise<boolean>(resolve => {
-      let queue = mailbox.get(topic);
-      if (!queue) { queue = []; mailbox.set(topic, queue); }
-      if (queue.length >= maxPending) {
-        const oldest = queue.shift();
-        if (oldest) { clearTimer(oldest.timer); record('drop', topic, 0); oldest.settle(false); }
-      }
-      let settled = false;
-      const abort = (): void => { clearTimer(entry.timer); removePending(topic, entry); record('drop', topic, 0); entry.settle(false); };
-      const entry: PendingHandoff = {
+      let q = mailbox.get(topic);
+      if (!q) { q = []; mailbox.set(topic, q); }
+      while (q.length >= maxPending) q.shift()?.finish('drop', false);
+      const onAbort = (): void => { e.finish('drop', false); };
+      const e: PendingHandoff = {
         detail,
-        settle: accepted => {
-          if (settled) return;
-          settled = true;
-          signal?.removeEventListener('abort', abort);
-          resolve(accepted);
+        state: 'queued',
+        finish(kind, ok) {
+          if (e.state === 'settled') return false;
+          e.state = 'settled';
+          if (e.timer !== null) { const h = e.timer; e.timer = null; clearTimer(h); }
+          sig?.removeEventListener('abort', onAbort);
+          drop(topic, e);
+          record(kind, topic, ok ? 1 : 0);
+          resolve(ok);
+          return true;
         },
         timer: null
       };
-      signal?.addEventListener('abort', abort, { once: true });
-      entry.timer = setTimer(() => { removePending(topic, entry); record('expire', topic, 0); entry.settle(false); }, ttl);
-      queue.push(entry);
+      sig?.addEventListener('abort', onAbort, { once: true });
+      e.timer = setTimer(() => { e.finish('expire', false); }, ttl);
+      q.push(e);
       record('deliver', topic, 0);
     });
   }
@@ -172,20 +192,37 @@ export function createRoomBus(options: RoomBusOptions = {}): RoomBus {
   function consume<T>(topic: string, consumer: RoomBusConsumer<T>): () => void {
     assertTopic(topic);
     if (typeof consumer !== 'function') throw new TypeError('Room-bus consumer must be a function');
-    const off = register(consumers, topic, consumer as RoomBusConsumer);
-    // Drain handoffs that arrived before this consumer mounted (FIFO, one consumer each).
-    const queue = mailbox.get(topic);
-    if (queue) {
-      for (const entry of [...queue]) {
-        let accepted = false;
-        try { accepted = (consumer as RoomBusConsumer)(entry.detail) !== false; }
-        catch (error) { record('error', topic, 1); onError(error, topic); }
-        if (!accepted) continue;
-        clearTimer(entry.timer);
-        removePending(topic, entry);
-        record('consume', topic, 1);
-        entry.settle(true);
+    const fn = consumer as RoomBusConsumer;
+    const off = register(consumers, topic, fn);
+    const q = mailbox.get(topic);
+    if (q?.length) {
+      const kept: Array<{ e: PendingHandoff; added: RoomBusConsumer[] }> = [];
+      for (const e of q.slice()) {
+        if (!consumers.get(topic)?.has(fn)) break;
+        if (e.state !== 'queued') continue;
+        drop(topic, e);
+        e.state = 'offering';
+        const before = new Set(consumers.get(topic));
+        const ok = offer(topic, e.detail, [fn], () => done(e));
+        if (done(e)) continue;
+        if (ok) e.finish('consume', true);
+        else {
+          e.state = 'queued';
+          const cur = consumers.get(topic);
+          kept.push({ e, added: cur ? [...cur].filter(c => !before.has(c)) : [] });
+        }
       }
+      const rest: PendingHandoff[] = [];
+      for (const { e, added } of kept) {
+        if (e.state !== 'queued') continue;
+        if (!added.length) { rest.push(e); continue; }
+        e.state = 'offering';
+        const ok = offer(topic, e.detail, added, () => done(e));
+        if (done(e)) continue;
+        if (ok) e.finish('consume', true);
+        else { e.state = 'queued'; rest.push(e); }
+      }
+      requeue(topic, rest);
     }
     return off;
   }

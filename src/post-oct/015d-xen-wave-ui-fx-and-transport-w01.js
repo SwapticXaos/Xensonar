@@ -1120,7 +1120,7 @@
   const hasActiveFx=activeNodes.length>0;
   let frames=channels[0]?.length||doc.frames;
   if(hasActiveFx){
-   const renderRange=(!fullRange&&hasSel)?this.range():{start:0,end:frames};
+   const rev=doc.revision,renderRange=(!fullRange&&hasSel)?this.range():{start:0,end:frames};
    const clampedRange={start:clamp(renderRange.start,0,Math.max(0,frames-1)),end:clamp(renderRange.end,1,frames)};
    const clonedNodes=JSON.parse(JSON.stringify(activeNodes)).map(n=>{
     const nr=n.targetRange;
@@ -1132,13 +1132,14 @@
    const result=await dsp().render({
     jobId:'w01-nd-'+(++serial),
     documentId:doc.id,
-    revision:doc.revision,
+    revision:rev,
     sampleRate:doc.sampleRate,
     channels,
     range:clampedRange,
     nodes:clonedNodes,
     tailMode:this.tailSelect?.value||'extend',
    });
+   if(this.doc!==doc||this.doc.revision!==rev)throw new DOMException('Outdated render discarded.','AbortError');
    if(Array.isArray(result?.channels)&&result.channels.length){
     channels=result.channels;
     frames=result.frames||channels[0]?.length||frames;
@@ -1739,33 +1740,31 @@
    }};
  }
  async render(){
-  // A caret is not a purple selection; never render an invisible old target.
   if(this.doc.selection.end<=this.doc.selection.start)throw Error('No active time range · select a purple region before Preview FX or Apply.');
   this.syncFxTargetsToSelection();
   this.abort('replace');
-  const token=++this.renderToken,controller=new AbortController();/** @type {AbortController | null} */ this.controller=controller;
-  const doc=this.doc,nodes=this.bypass?[]:this.offlineDSPNodes();
-  this.beginComputeFeedback(token);
+  const tok=++this.renderToken,c=new AbortController(),jid='w01-'+(++serial);/** @type {AbortController | null} */ this.controller=c;/** @type {string | null} */ this.activeJobId=jid;
+  const doc=this.doc,rev=doc.revision,nodes=this.bypass?[]:this.offlineDSPNodes(),ab=()=>new DOMException('Outdated render discarded.','AbortError');
+  this.beginComputeFeedback(tok);
   try{
    if(this.paint?.dirty&&!this.paint?.bypassPreview&&this.paint?.needsRender?.()){
     this.setStatus('Finishing spectral render before Offline FX…');
-    const spOk=await this.paint.ensureRendered();
-    if(controller.signal.aborted||token!==this.renderToken)throw new DOMException('Outdated render discarded.','AbortError');
-    if(!spOk&&this.paint?.dirty)throw Error('Spectral render failed before Offline FX preview.');
+    const ok=await this.paint.ensureRendered();
+    if(c.signal.aborted||tok!==this.renderToken||this.doc!==doc||doc.revision!==rev)throw ab();
+    if(!ok&&this.paint?.dirty)throw Error('Spectral render failed before Offline FX preview.');
    }
-   const scope=this.renderScope();
-   const srcChannels=(this.paint?.previewChannels?.())||doc.channels;
+   const sc=this.renderScope(),chs=(this.paint?.previewChannels?.())||doc.channels;
    this.setStatus('Offline rendering…');
-   const result=await dsp().render({jobId:'w01-'+(++serial),documentId:doc.id,revision:doc.revision,sampleRate:doc.sampleRate,channels:srcChannels,range:this.range(),nodes:JSON.parse(JSON.stringify(nodes)),tailMode:this.tailSelect?.value||'extend'},{signal:controller.signal,onProgress:p=>{
-    if(token!==this.renderToken||!this.progressElement||this.computeJob?.token!==token)return;
-    const n=typeof p==='number'?p:(p.progress||0);
-    this.progressElement.value=Math.max(0,Math.min(1,n));
+   const r=await dsp().render({jobId:jid,documentId:doc.id,revision:rev,sampleRate:doc.sampleRate,channels:chs,range:this.range(),nodes:JSON.parse(JSON.stringify(nodes)),tailMode:this.tailSelect?.value||'extend'},{signal:c.signal,onProgress:p=>{
+    if(tok!==this.renderToken||(p&&typeof p==='object'&&p.jobId&&p.jobId!==jid)||!this.progressElement||this.computeJob?.token!==tok)return;
+    this.progressElement.value=Math.max(0,Math.min(1,typeof p==='number'?p:(p.progress||0)));
    }});
-   if(controller.signal.aborted||!this.scopeMatches(scope))throw new DOMException('Outdated render discarded.','AbortError');
-   this.lastResult=result;this.lastResultScope=scope;this.setStatus('Offline render ready · '+result.frames+' frames.');return result;
+   if(c.signal.aborted||!this.scopeMatches(sc)||(r?.jobId&&r.jobId!==jid))throw ab();
+   this.lastResult=r;this.lastResultScope=sc;this.setStatus('Offline render ready · '+r.frames+' frames.');return r;
   }finally{
-   if(this.controller===controller)this.controller=null;
-   this.finishComputeFeedback(token);
+   if(this.controller===c)this.controller=null;
+   if(this.activeJobId===jid)this.activeJobId=null;
+   this.finishComputeFeedback(tok);
   }
  }
  canUndoDocument(){return !!this.paint?.canUndo()||!!this.doc?.history?.past?.length||!!this.maskUndo?.length}
@@ -1779,9 +1778,10 @@
    if(!this.nodes?.length){await this.paint.apply();return}
    if(!await this.commitPendingSpectral('Apply / Bake'))return;
   }
-  const result=this.cachedRender()||await this.render();
-  if(!this.cachedRender()||this.cachedRender()!==result)throw new DOMException('Selection or FX changed during rendering.','AbortError');
-  const next=core().commitRender(this.doc,result);
+  const d=this.doc,rev=d?.revision,s=d?.selection,s0=s?.start,s1=s?.end;
+  const r=this.cachedRender()||await this.render(),cur=this.doc,cs=cur?.selection;
+  if(!cur||cur!==d||cur.revision!==rev||!cs||cs.start!==s0||cs.end!==s1||this.cachedRender()!==r)throw new DOMException('Selection or FX changed during rendering.','AbortError');
+  const next=core().commitRender(cur,r);
   await this.publish(next,this.activeWorkspace==='scratch'?'Effect chain applied to scratchpad':'Effect chain applied to project',{consumeChain:true});
  }catch(error){if(error.name!=='AbortError')this.setStatus(error.message)}}
 

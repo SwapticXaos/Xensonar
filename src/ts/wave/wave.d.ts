@@ -274,6 +274,19 @@ export interface WaveDspCapabilities {
   readonly vstPlugin: boolean;
 }
 
+export interface WaveRenderProgress {
+  readonly jobId: string;
+  readonly documentId?: string;
+  readonly revision?: number;
+  readonly progress: number;
+}
+
+export interface WaveRenderOptions {
+  signal?: AbortSignal;
+  onProgress?: (progress: WaveRenderProgress) => void;
+  [option: string]: any;
+}
+
 export interface WaveDspApi {
   readonly version: string;
   readonly capabilities: WaveDspCapabilities;
@@ -283,9 +296,9 @@ export interface WaveDspApi {
   graphOptions(type: string, key: string): any;
   render(
     request: Record<string, any>,
-    options?: { signal?: AbortSignal; onProgress?: (progress: any) => void; [option: string]: any }
+    options?: WaveRenderOptions
   ): Promise<WaveRenderResult>;
-  cancel(jobId: string): void;
+  cancel(jobId: string): boolean;
   cancelDocument(docId: string): void;
   dispose(): void;
 }

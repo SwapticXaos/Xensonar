@@ -2783,8 +2783,7 @@
     )
       throw new RangeError("Invalid frame range.");
   }
-  /* FX-NET-01 · graph effects: devices of other rooms (Psy Lab worklet, Multitrack Web Audio buses) rendered offline on the main thread with the SAME
-     selection / tail / write-back rules as the worker effects (selection replaced, tail overlaid or extending the document, 20 ms tail fade). */
+  /* FX-NET-01 graph effects */
   const lazyRoom = (/** @type {string} */ name) => {
     try {
       return typeof __xenLoadDeferred === "function" ? __xenLoadDeferred(name) : null;
@@ -2897,7 +2896,7 @@
     const d = registry[type]?.params?.[key];
     return d?.options || null;
   }
-  /* FX-NET-04: the Mix of a room device follows its automation lane: the device renders fully wet, the Wave Editor mixes per sample (one place for all devices) */
+  /* FX-NET-04 */
   function laneEval(node, /** @type {string} */ key, def) {
     const lane = node.automation?.[key],
       d = registry[node.type]?.params?.[key],
@@ -2933,342 +2932,229 @@
     }
     return v;
   }
-  async function runGraphNode(channels, node, request, options) {
-    const g = GRAPH[node.type],
-      v = graphParams(node),
-      frames = channels[0].length,
-      range = node.targetRange || request.range,
-      start = Math.max(0, Math.min(range.start, frames)),
-      end = Math.max(start, Math.min(range.end, frames)),
-      length = end - start;
-    const wetAt = laneEval(node, "wet");
-    if (
-      !length ||
-      node.enabled === false ||
-      node.bypass === true ||
-      (!wetAt && v.wet !== undefined && v.wet <= 0) ||
-      (node.type === "vstPlugin" && !node.pluginId)
-    )
-      return { channels, report: { id: node.id, type: node.type, neutral: true } };
-    const idx =
-      channels.length === 2 && node.channels === "L"
-        ? [0]
-        : channels.length === 2 && node.channels === "R"
-          ? [1]
-          : channels.map((_, i) => i);
-    const maxTailSec = global.__XenDesktop?.isDesktop ? 60 : 20;
-    const mode = request.tailMode || "truncate";
-    let tail = 0,
-      size = length,
-      out;
+  async function runGraphNode(chs, node, req, opts) {
+    const g = GRAPH[node.type], v = graphParams(node), fr = chs[0].length,
+      rg = node.targetRange || req.range, s = Math.max(0, Math.min(rg.start, fr)),
+      e = Math.max(s, Math.min(rg.end, fr)), len = e - s, wetAt = laneEval(node, 'wet');
+    if (!len || node.enabled === false || node.bypass === true || (!wetAt && v.wet !== undefined && v.wet <= 0) || (node.type === 'vstPlugin' && !node.pluginId))
+      return { channels: chs, report: { id: node.id, type: node.type, neutral: true } };
+    const idx = chs.length === 2 && node.channels === 'L' ? [0] : chs.length === 2 && node.channels === 'R' ? [1] : chs.map((_, i) => i);
+    const maxT = global.__XenDesktop?.isDesktop ? 60 : 20, mode = req.tailMode || 'truncate', sr = req.sampleRate;
+    let tail = 0, sz = len, out;
     if (g.customTail) {
-      const drySlice = idx.map((c) => channels[c].subarray(start, end));
-      const full = await g.run(drySlice, request.sampleRate, { ...v, wet: 1 }, node, {
-        tailMode: mode,
-        maxTailSec,
-        signal: options?.signal
-      });
-      const outDbAt = laneEval(node, "outputDb"),
-        constGain = Math.pow(10, (v.outputDb || 0) / 20);
-      size =
-        mode === "truncate"
-          ? length
-          : Math.max(
-              length,
-              Math.min(
-                length + Math.ceil(maxTailSec * request.sampleRate),
-                full[0]?.length || length
-              )
-            );
-      tail = Math.max(0, size - length);
+      const dryS = idx.map((c) => chs[c].subarray(s, e));
+      const full = await g.run(dryS, sr, { ...v, wet: 1 }, node, { tailMode: mode, maxTailSec: maxT, signal: opts?.signal });
+      if (opts?.signal?.aborted || opts?.v?.() === false) throw abortError();
+      const dbAt = laneEval(node, 'outputDb'), cg = Math.pow(10, (v.outputDb || 0) / 20);
+      sz = mode === 'truncate' ? len : Math.max(len, Math.min(len + Math.ceil(maxT * sr), full[0]?.length || len));
+      tail = Math.max(0, sz - len);
       out = idx.map((_, k) => {
-        const dry = drySlice[k],
-          wetCh = full[k] || full[0],
-          y = new Float32Array(size);
-        for (let i = 0; i < size; i++) {
-          const w = wetAt ? wetAt(start + i) : (v.wet ?? 1),
-            og = outDbAt ? Math.pow(10, outDbAt(start + i) / 20) : constGain,
-            dVal = i < length ? dry[i] : 0,
-            wVal = wetCh && i < wetCh.length && Number.isFinite(wetCh[i]) ? wetCh[i] * og : 0;
-          y[i] = dVal * (1 - w) + wVal * w;
+        const d = dryS[k], wc = full[k] || full[0], y = new Float32Array(sz);
+        for (let i = 0; i < sz; i++) {
+          const w = wetAt ? wetAt(s + i) : (v.wet ?? 1), og = dbAt ? Math.pow(10, dbAt(s + i) / 20) : cg;
+          const dv = i < len ? d[i] : 0, wv = wc && i < wc.length && Number.isFinite(wc[i]) ? wc[i] * og : 0;
+          y[i] = dv * (1 - w) + wv * w;
         }
         return y;
       });
     } else {
-      tail =
-        mode === "truncate" ? 0 : Math.ceil(Math.min(maxTailSec, g.tail(v)) * request.sampleRate);
-      size = length + tail;
-      const input = idx.map((c) => {
-        const a = new Float32Array(size);
-        a.set(channels[c].subarray(start, end));
-        return a;
-      });
-      const full = await g.run(input, request.sampleRate, { ...v, wet: 1 }, node, {
-        tailMode: mode,
-        maxTailSec,
-        signal: options?.signal
-      });
-      out = full.map((ch, k) => {
-        const x = input[k],
-          y = new Float32Array(size);
-        for (let i = 0; i < size; i++) {
-          const w = wetAt ? wetAt(start + i) : (v.wet ?? 1);
-          y[i] = x[i] * (1 - w) + ch[i] * w;
-        }
+      tail = mode === 'truncate' ? 0 : Math.ceil(Math.min(maxT, g.tail(v)) * sr);
+      sz = len + tail;
+      const inp = idx.map((c) => { const a = new Float32Array(sz); a.set(chs[c].subarray(s, e)); return a; });
+      const full = await g.run(inp, sr, { ...v, wet: 1 }, node, { tailMode: mode, maxTailSec: maxT, signal: opts?.signal });
+      if (opts?.signal?.aborted || opts?.v?.() === false) throw abortError();
+      out = full.map((c, k) => {
+        const x = inp[k], y = new Float32Array(sz);
+        for (let i = 0; i < sz; i++) { const w = wetAt ? wetAt(s + i) : (v.wet ?? 1); y[i] = x[i] * (1 - w) + c[i] * w; }
         return y;
       });
     }
     if (tail) {
-      const fade = Math.min(tail, Math.ceil(request.sampleRate * 0.02));
-      for (const ch of out)
-        for (let i = 0; i < fade; i++)
-          ch[size - fade + i] *= (fade - 1 - i) / Math.max(1, fade - 1);
+      const fd = Math.min(tail, Math.ceil(sr * 0.02));
+      for (const c of out) for (let i = 0; i < fd; i++) c[sz - fd + i] *= (fd - 1 - i) / Math.max(1, fd - 1);
     }
-    const resultFrames = mode === "extend" ? Math.max(frames, start + size) : frames;
-    let next = channels.map((c) => {
-      const a = new Float32Array(resultFrames);
-      a.set(c);
-      return a;
-    });
+    const rf = mode === 'extend' ? Math.max(fr, s + sz) : fr;
+    const nxt = chs.map((c) => { const a = new Float32Array(rf); a.set(c); return a; });
     for (let k = 0; k < idx.length; k++) {
-      const t = next[idx[k]],
-        o = out[k];
-      for (let i = 0; i < length; i++) t[start + i] = Number.isFinite(o[i]) ? o[i] : 0;
-      for (let i = length; i < size && start + i < t.length; i++)
-        if (Number.isFinite(o[i])) t[start + i] += o[i];
+      const t = nxt[idx[k]], o = out[k];
+      for (let i = 0; i < len; i++) t[s + i] = Number.isFinite(o[i]) ? o[i] : 0;
+      for (let i = len; i < sz && s + i < t.length; i++) if (Number.isFinite(o[i])) t[s + i] += o[i];
     }
     return {
-      channels: next,
-      report: {
-        id: node.id,
-        type: node.type,
-        start,
-        end,
-        tailFrames: tail,
-        engine: node.type === "vstPlugin" ? "native-vst" : "graph"
-      }
+      channels: nxt,
+      report: { id: node.id, type: node.type, start: s, end: e, tailFrames: tail, engine: node.type === 'vstPlugin' ? 'native-vst' : 'graph' }
     };
   }
-  /* the public render: worker nodes in runs, graph nodes in between; a final worker pass (also with no nodes) measures peaks and clips as before */
-  /* FX-NET-03: a Tuning Resonator on the Live Room grid gets the grid's open degrees (Hz) with its node; the worker never reads the grid itself */
-  const withGrid = (node) =>
-    node?.type === "tuningResonator" && Math.round(Number(node.params?.set)) === 5
-      ? { ...node, gridHz: lazyRoom("psylab")?.gridHz?.() || [] }
-      : node;
-  async function renderStaged(request, options) {
-    options = options || {};
-    if (Array.isArray(request?.nodes) && request.nodes.some((n) => n?.type === "tuningResonator"))
-      request = { ...request, nodes: request.nodes.map(withGrid) };
-    const nodes = Array.isArray(request?.nodes) ? request.nodes : [];
-    if (!nodes.some((n) => registry[n?.type]?.engine === "graph"))
-      return renderWorker(request, options);
-    let channels = request.channels.map((c) => new Float32Array(c)),
-      run = [];
-    const effects = [],
-      base = request.jobId === undefined ? "w01-g" + ++serial : request.jobId;
-    let step = 0;
-    const flush = async (/** @type {boolean} */ last) => {
-      if (!run.length && !last) return;
-      const r = await renderWorker(
-        { ...request, jobId: base + "-" + step++, channels, nodes: run },
-        options
-      );
-      run = [];
-      channels = r.channels;
-      effects.push(...(r.metrics?.effects || []));
-      return r;
-    };
-    for (const node of nodes) {
-      if (registry[node?.type]?.engine !== "graph") {
-        run.push(node);
-        continue;
-      }
-      await flush(false);
-      if (options.signal?.aborted) throw abortError();
-      const g = await runGraphNode(channels, node, request, options);
-      channels = g.channels;
-      effects.push(g.report);
-      try {
-        options.onProgress?.({
-          jobId: base,
-          documentId: request.documentId,
-          revision: request.revision,
-          progress: Math.min(0.95, effects.length / nodes.length)
-        });
-      } catch {}
+  const withGrid = (n) =>
+    n?.type === 'tuningResonator' && Math.round(Number(n.params?.set)) === 5
+      ? { ...n, gridHz: lazyRoom('psylab')?.gridHz?.() || [] }
+      : n;
+  function validateReq(q, o) {
+    const te = (m) => { throw new TypeError(m); };
+    if (!q || typeof q !== 'object') te('Render job is missing.');
+    if (!Number.isFinite(q.sampleRate) || q.sampleRate < 8000 || q.sampleRate > 384000)
+      throw new RangeError('Sample rate outside 8000–384000 Hz.');
+    if (!Array.isArray(q.channels) || q.channels.length < 1 || q.channels.length > 2)
+      te('W01 needs one or two PCM channels.');
+    const fr = q.channels[0].length;
+    for (const c of q.channels)
+      if (!(c instanceof Float32Array) || c.length !== fr) te('PCM channels must be Float32Arrays of equal length.');
+    const mMiB = global.__XenDesktop?.isDesktop ? 1024 : 512;
+    if (fr * q.channels.length * 4 > mMiB * 1024 * 1024)
+      throw new RangeError('The project exceeds the W01 render limit of ' + mMiB + ' MiB PCM.');
+    validateRange(q.range, fr);
+    if (!Array.isArray(q.nodes)) te('The effect chain must be an array.');
+    if (!['truncate', 'overlay', 'extend'].includes(q.tailMode || 'truncate')) te('Unknown tail mode.');
+    for (const n of q.nodes) {
+      if (!n || typeof n !== 'object') te('Invalid effect node.');
+      if (n.targetRange) validateRange(n.targetRange, fr);
+      if (n.channels !== undefined && !['all', 'L', 'R'].includes(n.channels)) te('Invalid channel selection.');
     }
-    const r = await flush(true);
-    r.metrics = { ...r.metrics, effects };
-    r.jobId = base;
-    return r;
+    if (o.signal?.aborted) throw abortError();
+    if (typeof Worker === 'undefined' || typeof Blob === 'undefined' || !global.URL?.createObjectURL)
+      throw new Error('This browser does not support local blob workers. The DSP is not available in the audio hot path.');
   }
-  function renderWorker(request, options) {
-    options = options || {};
-    return new Promise((resolve, reject) => {
-      let job;
-      try {
-        if (!request || typeof request !== "object") throw new TypeError("Render job is missing.");
-        if (
-          !Number.isFinite(request.sampleRate) ||
-          request.sampleRate < 8000 ||
-          request.sampleRate > 384000
-        )
-          throw new RangeError("Sample rate outside 8000–384000 Hz.");
-        if (
-          !Array.isArray(request.channels) ||
-          request.channels.length < 1 ||
-          request.channels.length > 2
-        )
-          throw new TypeError("W01 needs one or two PCM channels.");
-        const frames = request.channels[0].length;
-        request.channels.forEach((channel) => {
-          if (!(channel instanceof Float32Array) || channel.length !== frames)
-            throw new TypeError("PCM channels must be Float32Arrays of equal length.");
-        });
-        const maxPcmMiB = global.__XenDesktop?.isDesktop ? 1024 : 512;
-        if (frames * request.channels.length * 4 > maxPcmMiB * 1024 * 1024)
-          throw new RangeError(
-            "The project exceeds the W01 render limit of " + maxPcmMiB + " MiB PCM."
-          );
-        validateRange(request.range, frames);
-        if (!Array.isArray(request.nodes)) throw new TypeError("The effect chain must be an array.");
-        if (!["truncate", "overlay", "extend"].includes(request.tailMode || "truncate"))
-          throw new TypeError("Unknown tail mode.");
-        request.nodes.forEach((node) => {
-          if (!node || typeof node !== "object") throw new TypeError("Invalid effect node.");
-          if (node.targetRange) validateRange(node.targetRange, frames);
-          if (node.channels !== undefined && !["all", "L", "R"].includes(node.channels))
-            throw new TypeError("Invalid channel selection.");
-        });
-        if (options.signal && options.signal.aborted) throw abortError();
-        if (
-          typeof Worker === "undefined" ||
-          typeof Blob === "undefined" ||
-          !global.URL ||
-          !global.URL.createObjectURL
-        )
-          throw new Error(
-            "This browser does not support local blob workers. The DSP is not available in the audio hot path."
-          );
-        job = {
-          jobId: request.jobId === undefined ? "w01-" + ++serial : request.jobId,
-          documentId: request.documentId,
-          revision: request.revision,
-          sampleRate: request.sampleRate,
-          range: { start: request.range.start, end: request.range.end },
-          tailMode: request.tailMode || "truncate",
-          nodes: request.nodes.map((node) => JSON.parse(JSON.stringify(node))),
-          channels: request.channels.map((channel) => new Float32Array(channel))
-        };
-      } catch (error) {
-        reject(error);
-        return;
-      }
-      if (jobs.has(job.jobId)) jobs.get(job.jobId).cancel("Replaced by a render job with the same name.");
-      if (!workerURL) {
-        const desktopPrelude = global.__XenDesktop?.isDesktop
-          ? "globalThis.__xenDesktopHiRes=true;\n"
-          : "";
-        const fftPrelude =
-          desktopPrelude +
-          (typeof global.__XenFFT?.workerSource === "function"
-            ? global.__XenFFT.workerSource() + "\n"
-            : "") +
-          (typeof global.__XenWaveRepairDSP?.workerSource === "function"
-            ? global.__XenWaveRepairDSP.workerSource() + "\n"
-            : "");
-        const source =
-          "'use strict';" +
-          fftPrelude +
-          "const registry=(" +
-          makeRegistry.toString() +
-          ")();const engine=(" +
-          workerEngine.toString() +
-          ")(registry);self.onmessage=function(event){try{const result=engine.execute(event.data,function(progress){self.postMessage({kind:'progress',progress:progress});});self.postMessage({kind:'result',result:result},result.channels.map(function(c){return c.buffer;}));}catch(error){self.postMessage({kind:'error',name:error.name,message:error.message,stack:error.stack});}};";
-        workerURL = global.URL.createObjectURL(
-          new Blob([source], { type: "application/javascript" })
-        );
-        global.__XenWorker?.trackUrl?.(workerURL);
-      }
-      let /** @type {Worker} */ worker;
-      try {
-        worker = new Worker(workerURL);
-      } catch (error) {
-        reject(error);
-        return;
-      }
-      let settled = false;
-      function cleanup() {
-        worker.terminate();
-        jobs.delete(job.jobId);
-        if (options.signal) options.signal.removeEventListener("abort", onAbort);
-      }
-      function finish(/** @type {Error | null} */ error, result) {
-        if (settled) return;
-        settled = true;
-        cleanup();
-        if (error) reject(error);
-        else resolve(result);
-      }
-      function onAbort() {
-        finish(abortError());
-      }
-      jobs.set(job.jobId, {
-        documentId: job.documentId,
-        revision: job.revision,
-        cancel: (message) => finish(abortError(message))
-      });
-      if (options.signal) options.signal.addEventListener("abort", onAbort, { once: true });
-      worker.onmessage = (event) => {
-        if (settled) return;
-        const message = event.data;
-        if (message.kind === "progress") {
-          if (options.onProgress) {
-            try {
-              options.onProgress({
-                jobId: job.jobId,
-                documentId: job.documentId,
-                revision: job.revision,
-                progress: message.progress
-              });
-            } catch (error) {
-              /* Observer errors do not corrupt PCM work. */
-            }
-          }
-        } else if (message.kind === "error") {
-          const error = new Error(message.message);
-          error.name = message.name || "Error";
-          finish(error);
-        } else if (message.kind === "result") finish(null, message.result);
-      };
-      worker.onerror = (event) =>
-        finish(new Error(event.message || "The DSP worker could not be run."));
-      try {
-        worker.postMessage(
-          job,
-          job.channels.map((channel) => channel.buffer)
-        );
-      } catch (error) {
-        finish(error);
-      }
-    });
+  function getWorkerURL() {
+    if (workerURL) return workerURL;
+    const pre =
+      (global.__XenDesktop?.isDesktop ? 'globalThis.__xenDesktopHiRes=true;\n' : '') +
+      (typeof global.__XenFFT?.workerSource === 'function' ? global.__XenFFT.workerSource() + '\n' : '') +
+      (typeof global.__XenWaveRepairDSP?.workerSource === 'function' ? global.__XenWaveRepairDSP.workerSource() + '\n' : '');
+    const src =
+      "'use strict';" + pre + 'const registry=(' + makeRegistry.toString() + ')();const engine=(' +
+      workerEngine.toString() + ')(registry);self.onmessage=function(e){try{const r=engine.execute(e.data,' +
+      'function(p){self.postMessage({kind:"progress",progress:p});});self.postMessage({kind:"result",result:r},' +
+      'r.channels.map(function(c){return c.buffer;}));}catch(x){self.postMessage({kind:"error",name:x.name,' +
+      'message:x.message,stack:x.stack});}};';
+    workerURL = global.URL.createObjectURL(new Blob([src], { type: 'application/javascript' }));
+    global.__XenWorker?.trackUrl?.(workerURL);
+    return workerURL;
   }
-  function cancel(jobId) {
-    const job = jobs.get(jobId);
-    if (job) {
-      job.cancel();
+  async function renderStaged(req, opts) {
+    opts = opts || {};
+    if (Array.isArray(req?.nodes) && req.nodes.some((n) => n?.type === 'tuningResonator'))
+      req = { ...req, nodes: req.nodes.map(withGrid) };
+    validateReq(req, opts);
+    const id = req.jobId === undefined ? 'w01-' + ++serial : req.jobId;
+    const ac = typeof AbortController === 'function' ? new AbortController() : null;
+    const sig = ac ? ac.signal : opts.signal, docId = req.documentId, rev = req.revision;
+    let on = true, err = null, sub = null, rc = null;
+    const cp = new Promise((_, rej) => { rc = rej; });
+    cp.catch(() => {});
+    const onAb = () => stop();
+    const det = () => {
+      if (jobs.get(id) === ent) jobs.delete(id);
+      opts.signal?.removeEventListener?.('abort', onAb);
+    };
+    const ok = () => on && jobs.get(id) === ent && !opts.signal?.aborted;
+    const ab = () => err || abortError();
+    const chk = () => { if (!ok()) throw ab(); };
+    const emit = (p) => {
+      if (!ok() || !opts.onProgress) return;
+      try { opts.onProgress({ jobId: id, documentId: docId, revision: rev, progress: p }); } catch {}
+    };
+    const stop = (msg) => {
+      if (!on) return false;
+      on = false;
+      err = abortError(msg);
+      det();
+      try { ac?.abort(err); } catch {}
+      const s = sub;
+      sub = null;
+      if (s) try { s(err); } catch {}
+      rc?.(err);
       return true;
+    };
+    const ent = { d: docId, c: stop };
+    if (jobs.has(id)) jobs.get(id).c('Replaced by a render job with the same name.');
+    jobs.set(id, ent);
+    opts.signal?.addEventListener?.('abort', onAb, { once: true });
+    const runSt = (q) => new Promise((res, rej) => {
+      if (!ok()) return rej(ab());
+      let job, /** @type {Worker} */ w;
+      try {
+        job = {
+          jobId: id, documentId: docId, revision: rev, sampleRate: q.sampleRate,
+          range: { start: q.range.start, end: q.range.end }, tailMode: q.tailMode || 'truncate',
+          nodes: q.nodes.map((n) => JSON.parse(JSON.stringify(n))),
+          channels: q.channels.map((c) => new Float32Array(c))
+        };
+        w = new Worker(getWorkerURL());
+      } catch (e) { return rej(e); }
+      if (!ok()) { w.terminate(); return rej(ab()); }
+      let dn = false;
+      const st = (e) => fin(e || ab());
+      const fin = (/** @type {Error | null} */ e, r) => {
+        if (dn) return;
+        dn = true;
+        w.onmessage = w.onerror = null;
+        w.terminate();
+        if (sub === st) sub = null;
+        if (e) rej(e); else res(r);
+      };
+      sub = st;
+      w.onmessage = (ev) => {
+        if (dn || !ok()) return;
+        const m = ev.data;
+        if (m.kind === 'progress') emit(m.progress);
+        else if (m.kind === 'error') { const e = new Error(m.message); e.name = m.name || 'Error'; fin(e); }
+        else if (m.kind === 'result') fin(ok() ? null : ab(), m.result);
+      };
+      w.onerror = (ev) => fin(new Error(ev.message || 'The DSP worker could not be run.'));
+      try { w.postMessage(job, job.channels.map((c) => c.buffer)); } catch (e) { fin(e); }
+    });
+    const nodes = req.nodes;
+    try {
+      if (!nodes.some((n) => registry[n?.type]?.engine === 'graph')) {
+        chk();
+        const r = await runSt(req);
+        chk();
+        r.jobId = id;
+        return r;
+      }
+      let chs = req.channels.map((c) => new Float32Array(c)), run = [];
+      const fx = [], gOpts = { ...opts, signal: sig, v: ok };
+      const fl = async (/** @type {boolean} */ last) => {
+        if (!run.length && !last) return;
+        chk();
+        const r = await runSt({ ...req, channels: chs, nodes: run });
+        chk();
+        run = [];
+        chs = r.channels;
+        fx.push(...(r.metrics?.effects || []));
+        return r;
+      };
+      for (const n of nodes) {
+        chk();
+        if (registry[n?.type]?.engine !== 'graph') { run.push(n); continue; }
+        await fl(false);
+        chk();
+        const gt = runGraphNode(chs, n, req, gOpts);
+        gt.catch(() => {});
+        const g = await Promise.race([gt, cp]);
+        chk();
+        chs = g.channels;
+        fx.push(g.report);
+        emit(Math.min(0.95, fx.length / nodes.length));
+      }
+      chk();
+      const r = await fl(true);
+      chk();
+      r.metrics = { ...r.metrics, effects: fx };
+      r.jobId = id;
+      return r;
+    } finally {
+      on = false;
+      sub = null;
+      det();
     }
-    return false;
   }
-  function cancelDocument(documentId) {
-    for (const job of Array.from(jobs.values())) if (job.documentId === documentId) job.cancel();
-  }
+  const cancel = (id) => { const o = jobs.get(id); return o ? o.c() : false; };
+  const cancelDocument = (d) => { for (const o of Array.from(jobs.values())) if (o.d === d) o.c(); };
   function dispose() {
-    for (const job of Array.from(jobs.values())) job.cancel();
+    for (const o of Array.from(jobs.values())) o.c();
     if (workerURL) {
-      if (typeof global.__XenWorker?.revokeUrl === "function")
-        global.__XenWorker.revokeUrl(workerURL);
+      if (typeof global.__XenWorker?.revokeUrl === 'function') global.__XenWorker.revokeUrl(workerURL);
       else global.URL.revokeObjectURL(workerURL);
       workerURL = null;
     }

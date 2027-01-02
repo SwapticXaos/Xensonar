@@ -347,136 +347,95 @@ function __CGeHydrated({
     runActionWithFeedback: le
   }); /* W06 — file handoff is handled only by the mounted Material Intake owner.
    Use its canonical file decoder and its already attached Wave Editor instance. */
+  const __editorIntakeGen = P.useRef(0);
+  const __edLoad = P.useRef(U);
+  __edLoad.current = U;
   P.useEffect(() => {
     if (c !== "spectral-forge3") return;
-    const handleRequest = (/** @type {import('../ts/forge/labState').EditorFileRequest} */ request) => {
-      if (!request?.file || request.claimed) return false;
-      request.claimed = true;
+    let live = true;
+    const aborted = () => Error("Editor handoff was cancelled.");
+    const dead = (/** @type {import('../ts/forge/labState').EditorFileRequest} */ r) =>
+      Boolean(r.signal?.aborted || (r.roundTripToken && globalThis.__XenMultitrackRoundTrip?.isTokenActive?.(r.roundTripToken) === false));
+    const handleRequest = (/** @type {import('../ts/forge/labState').EditorFileRequest} */ req) => {
+      if (!live || !req?.file || req.claimed) return false;
+      if (dead(req)) { req.claimed = true; req.reject?.(aborted()); return false; }
+      req.claimed = true;
       (async () => {
         const wave = globalThis.__XenWaveUIW01;
         if (!wave?.getEditor) throw Error("Stereo Wave Editor is unavailable.");
-        /** @type {() => any[]} import('../ts/wave/editorAndPaint').RoomWaveEditor of every canvas of this room */
-        const editors = () =>
-          [...(I.current?.querySelectorAll("canvas") || [])]
-            .map((node) => wave.getEditor(node))
-            .filter(Boolean);
-        const previousIds = new Set(editors().map((instance) => instance.doc?.id));
-        /* ROOM4-03d: never silently replace unsaved Wave Editor work with a Multitrack clip. */
-        if (
-          request.confirmUnsaved &&
-          !request.roundTripToken &&
-          editors().some((instance) => instance.hasUnsavedWork?.()) &&
-          !globalThis.confirm(
-            "The Wave Editor holds unsaved edits. Sending this recording replaces them.\n\nOK = replace them and open the recording\nCancel = keep your work"
-          )
-        )
+        const editors = () => [...(I.current?.querySelectorAll("canvas") || [])].map((n) => wave.getEditor(n)).filter(Boolean);
+        const prevIds = new Set(editors().map((e) => e.doc?.id));
+        const dirty = () => editors().some((e) => e.hasUnsavedWork?.());
+        if (req.confirmUnsaved && !req.roundTripToken && dirty() && !globalThis.confirm("The Wave Editor holds unsaved edits. Sending this recording replaces them.\n\nOK = replace them and open the recording\nCancel = keep your work"))
           throw Error("Send cancelled: your unsaved Wave Editor edits were kept.");
-        if (
-          request.roundTripToken &&
-          editors().some((instance) => instance.hasUnsavedWork?.()) &&
-          !globalThis.confirm(
-            "The Wave Editor holds unsaved edits. Opening this Multitrack clip replaces them.\n\nOK = replace them and open the clip\nCancel = keep your work"
-          )
-        )
+        if (req.roundTripToken && dirty() && !globalThis.confirm("The Wave Editor holds unsaved edits. Opening this Multitrack clip replaces them.\n\nOK = replace them and open the clip\nCancel = keep your work"))
           throw Error("Clip edit cancelled: your unsaved Wave Editor work was kept.");
-        const success = await U(request.file, { fromEditor: true });
-        if (!success)
-          throw Error(
-            "Material Intake could not decode the editor audio. The previous source was preserved."
-          );
+        if (!live || dead(req)) throw aborted();
+        const gen = ++__editorIntakeGen.current;
+        const ok = () => live && __editorIntakeGen.current === gen && !dead(req);
+        const loaded = await __edLoad.current(req.file, { fromEditor: true, signal: req.signal ?? null, isStillValid: ok });
+        if (!ok()) throw aborted();
+        if (!loaded) throw Error("Material Intake could not decode the editor audio. The previous source was preserved.");
         await /** @type {Promise<void>} */ (new Promise((resolve, reject) => {
-          let frames = 0;
+          let frames = 0, raf = 0, settled = false;
+          const end = (/** @type {any} */ err) => {
+            if (settled) return;
+            settled = true;
+            if (raf) cancelAnimationFrame(raf);
+            req.signal?.removeEventListener?.("abort", onAbort);
+            err ? reject(err) : resolve();
+          };
+          const onAbort = () => end(aborted());
+          req.signal?.addEventListener?.("abort", onAbort, { once: true });
           const find = () => {
-            const editor = editors().find(
-              (instance) => instance.doc && !previousIds.has(instance.doc.id)
-            );
-            if (editor) {
-              editor.open();
-              if (editor.overlay) {
-                if (
-                  request.roundTripToken &&
-                  !globalThis.__XenMultitrackRoundTrip?.bind(editor, request.roundTripToken)
-                ) {
-                  reject(
-                    Error("The Wave Editor source did not match the requested Multitrack clip.")
-                  );
-                  return;
-                }
-                if (request.materialRecipeJson) {
+            raf = 0;
+            if (!ok()) return end(aborted());
+            const ed = editors().find((e) => e.doc && !prevIds.has(e.doc.id));
+            if (ed) {
+              if (!ok()) return end(aborted());
+              ed.open();
+              if (ed.overlay) {
+                if (req.roundTripToken && !globalThis.__XenMultitrackRoundTrip?.bind(ed, req.roundTripToken))
+                  return end(Error("The Wave Editor source did not match the requested Multitrack clip."));
+                if (req.materialRecipeJson) {
                   try {
-                    const parsed =
-                      typeof request.materialRecipeJson === "string"
-                        ? JSON.parse(request.materialRecipeJson)
-                        : request.materialRecipeJson;
-                    const layerCnt = Array.isArray(parsed?.layers?.items)
-                      ? parsed.layers.items.length
-                      : 0;
-                    const fxCnt = Array.isArray(parsed?.fxChain)
-                      ? parsed.fxChain.length
-                      : Array.isArray(parsed?.fxChain?.stages)
-                        ? parsed.fxChain.stages.length
-                        : 0;
-                    if (layerCnt > 0) editor.setViewMode?.("spectral");
-                    const parts = [];
-                    if (layerCnt > 0)
-                      parts.push(`${layerCnt} Spectral Layer${layerCnt === 1 ? "" : "s"}`);
-                    if (fxCnt > 0) parts.push(`${fxCnt} Post-FX`);
-                    const msg = `Restored linked non-destructive Material Graph (${parts.join(" + ") || "recipe"}) from Multitrack clip.`;
-                    if (editor.paint?.importRecipeJson) {
-                      editor.paint.importRecipeJson(request.materialRecipeJson, {
-                        silentUndo: true,
-                        openDock: layerCnt > 0,
-                        skipAutoSave: true,
-                        statusText: msg
-                      });
-                    } else if (fxCnt > 0) {
-                      editor.restoreFxChainFromRecipe?.(parsed.fxChain, { silent: true });
-                      editor.setStatus?.(msg);
-                    }
-                  } catch (err) {
-                    console.warn("[Wave Editor] linked material recipe restore failed:", err);
-                  }
+                    const p = typeof req.materialRecipeJson === "string" ? JSON.parse(req.materialRecipeJson) : req.materialRecipeJson;
+                    const lc = Array.isArray(p?.layers?.items) ? p.layers.items.length : 0;
+                    const fc = Array.isArray(p?.fxChain) ? p.fxChain.length : Array.isArray(p?.fxChain?.stages) ? p.fxChain.stages.length : 0;
+                    if (lc > 0) ed.setViewMode?.("spectral");
+                    const pts = [];
+                    if (lc > 0) pts.push(`${lc} Spectral Layer${lc === 1 ? "" : "s"}`);
+                    if (fc > 0) pts.push(`${fc} Post-FX`);
+                    const msg = `Restored linked non-destructive Material Graph (${pts.join(" + ") || "recipe"}) from Multitrack clip.`;
+                    if (ed.paint?.importRecipeJson) ed.paint.importRecipeJson(req.materialRecipeJson, { silentUndo: true, openDock: lc > 0, skipAutoSave: true, statusText: msg });
+                    else if (fc > 0) { ed.restoreFxChainFromRecipe?.(p.fxChain, { silent: true }); ed.setStatus?.(msg); }
+                  } catch (err) { console.warn("[Wave Editor] linked material recipe restore failed:", err); }
                 }
-                if (request.roundTripToken && !request.materialRecipeJson)
-                  void editor.paint?.tryAutoRestoreClipDraft?.();
-                // ROOM4-03c: arrive with the blue mask bar at the top edge (the 'Wave Editor / Source options' row scrolls out).
-                if (request.roundTripToken || request.scrollToEditor) {
-                  const top = () => {
-                    const /** @type {HTMLElement} */ c = editor.options?.overviewCanvas || editor.options?.detailCanvas;
-                    if (!c?.isConnected) return;
-                    window.scrollBy({ top: c.getBoundingClientRect().top - 2, behavior: "auto" });
-                  };
+                if (req.roundTripToken && !req.materialRecipeJson) void ed.paint?.tryAutoRestoreClipDraft?.();
+                if (req.roundTripToken || req.scrollToEditor) {
+                  const top = () => { const el = ed.options?.overviewCanvas || ed.options?.detailCanvas; if (el?.isConnected) window.scrollBy({ top: el.getBoundingClientRect().top - 2, behavior: "auto" }); };
                   requestAnimationFrame(() => requestAnimationFrame(top));
                   setTimeout(top, 350);
                 }
-                resolve();
-                return;
+                return end();
               }
-              reject(Error("Stereo Wave Editor could not be opened."));
-              return;
+              return end(Error("Stereo Wave Editor could not be opened."));
             }
-            if (++frames >= 180) {
-              reject(Error("Wave Editor did not attach to the newly loaded audio."));
-              return;
-            }
-            requestAnimationFrame(find);
+            if (++frames >= 180) return end(Error("Wave Editor did not attach to the newly loaded audio."));
+            raf = requestAnimationFrame(find);
           };
-          requestAnimationFrame(find);
+          raf = requestAnimationFrame(find);
         }));
-        request.resolve?.();
-      })().catch((error) => request.reject?.(error));
+        if (!ok()) throw aborted();
+        req.resolve?.();
+      })().catch((err) => req.reject?.(err));
       return true;
     };
-    const receive = (/** @type {any} */ event) => {
-      handleRequest(event.detail);
-    };
-    window.addEventListener("xensonar:forge:send-to-editor-file", receive);
+    const rx = (/** @type {any} */ ev) => { handleRequest(ev.detail); };
+    window.addEventListener("xensonar:forge:send-to-editor-file", rx);
     const offBus = globalThis.__XenRoomBus?.consume?.("forge:send-to-editor-file", handleRequest);
-    return () => {
-      window.removeEventListener("xensonar:forge:send-to-editor-file", receive);
-      offBus?.();
-    };
-  }, [c, U]);
+    return () => { live = false; __editorIntakeGen.current++; window.removeEventListener("xensonar:forge:send-to-editor-file", rx); offBus?.(); };
+  }, [c]);
   const __forgeInputSeenF323 = P.useRef(/** @type {{ source: Xen.SourceAsset | null; start: number; duration: number } | null} */ (null));
   P.useEffect(() => {
     const next = {

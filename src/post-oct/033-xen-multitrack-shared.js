@@ -21,33 +21,40 @@ const __xenNavigateRoom=(room,source)=>{
  window.dispatchEvent(new CustomEvent('xensonar:multitrack:roundtrip-navigate',{detail:request}));
  return request.outcome;
 };
-/* SEND-WAVE: ONE hand-off of an audio file to the Wave Editor of the Material Forge for rooms that are not the Forge (the Live Room recording rack).
-   Opens the room, waits until the Forge has mounted its editor (it is lazy), lets the editor's own file receiver load the audio (same path as "Send to Editor"
-   in the Forge and the Multitrack clip edit) and scrolls to the editor. Cold: nothing runs until used. */
+/* SEND-WAVE: single hand-off of an audio file to the Forge Wave Editor (RoomBus + DOM fallback). */
+/** @param {AbortSignal | null | undefined} sig */
+const __xenSleepAbort=sig=>new Promise(ok=>{const t=setTimeout(()=>{sig?.removeEventListener?.('abort',w);ok(undefined)},80);const w=()=>{clearTimeout(t);ok(undefined)};sig?.addEventListener?.('abort',w,{once:true})});
+/** @param {any} req @param {AbortSignal | null} sig @param {() => boolean} stop @returns {Promise<boolean>} */
+async function __xenDeliverEditorRequest(req,sig,stop){
+ const bus=globalThis.__XenRoomBus;
+ if(bus?.deliver){const ok=await bus.deliver('forge:send-to-editor-file',req,{ttlMs:14400,signal:sig||undefined});return !stop()&&ok}
+ for(let a=0;a<180;a++){
+  if(stop())return false;
+  window.dispatchEvent(new CustomEvent('xensonar:forge:send-to-editor-file',{detail:req}));
+  if(req.claimed)return true;
+  await __xenSleepAbort(sig);
+ }
+ return false;
+}
 const __XenSendToWaveEditor=(()=>{
- /** @param {string} room */
- const navigate=room=>__xenNavigateRoom(room,'send-to-wave-editor');
- /** @param {Blob} file @returns {Promise<boolean>} */
- async function send(file){
+ const navigate=(/** @type {string} */ r)=>__xenNavigateRoom(r,'send-to-wave-editor');
+ /** @param {Blob} file @param {{ signal?: AbortSignal | null }} [opts] @returns {Promise<boolean>} */
+ async function send(file,opts={}){
+  const sig=opts?.signal||null,cancelMsg='Send to Wave Editor was cancelled.';
   if(!(file instanceof Blob)||!file.size)throw Error('No audio to send.');
+  if(sig?.aborted)throw Error(cancelMsg);
   if(navigate('L3LAB')==='stayed')throw Error('Not sent: you stayed in this room because a recording is running.');
-  /** @type {((v?: any) => void) | undefined} */
-  let resolve;
-  /** @type {((reason?: any) => void) | undefined} */
-  let reject;
-  const accepted=new Promise((yes,no)=>{resolve=yes;reject=no});
-  const request={file,claimed:false,scrollToEditor:true,confirmUnsaved:true,resolve,reject};
-  const bus=globalThis.__XenRoomBus;
-  if(bus?.deliver){
-   const delivered=await bus.deliver('forge:send-to-editor-file',request,{ttlMs:14400});
+  /** @type {any} */ let resolve;
+  /** @type {any} */ let reject;
+  const accepted=new Promise((y,n)=>{resolve=y;reject=n});accepted.catch(()=>{});
+  const onAbort=()=>reject?.(Error(cancelMsg));
+  sig?.addEventListener?.('abort',onAbort,{once:true});
+  const req={file,claimed:false,scrollToEditor:true,confirmUnsaved:true,signal:sig,resolve,reject};
+  try{
+   const delivered=await __xenDeliverEditorRequest(req,sig,()=>!!sig?.aborted);
+   if(sig?.aborted)throw Error(cancelMsg);
    if(delivered){await accepted;return true}
-  }else{
-   for(let attempt=0;attempt<180;attempt++){
-    window.dispatchEvent(new CustomEvent('xensonar:forge:send-to-editor-file',{detail:request}));
-    if(request.claimed){await accepted;return true}
-    await new Promise(ok=>setTimeout(ok,80));
-   }
-  }
+  }finally{sig?.removeEventListener?.('abort',onAbort)}
   navigate('RESONANCE');
   throw Error('The Wave Editor did not become ready. Open Material Forge / Spectral Forge and retry.');
  }
@@ -183,7 +190,9 @@ const __XenMultitrackRoundTrip=(()=>{
  /** @param {string} room */
  const navigate=room=>__xenNavigateRoom(room,'multitrack-roundtrip');
  /** @param {string} [reason] @param {string | null} [token] @returns {boolean} */
- const cancel=(reason='',token=null)=>{if(token&&active?.token!==token)return false;const prev=active;active=null;try{prev?.abortController?.abort()}catch{}if(reason)lastError=reason;emit();return true};
+ const cancel=(reason='',token=null)=>{if(token&&active?.token!==token)return false;const prev=active;active=null;try{prev?.abortController?.abort()}catch{}try{prev?.abortAccept?.(Error(reason||'Clip edit was cancelled.'))}catch{}if(reason)lastError=reason;emit();return true};
+ /** @param {string | null | undefined} token @returns {boolean} */
+ const isTokenActive=token=>!!(token&&active&&active.token===token&&!active.abortController?.signal?.aborted);
  /** @param {any} editor @returns {boolean} */
  const bound=editor=>!!(active&&active.phase==='editing'&&editor?.doc?.id===active.editorDocId&&editor.activeWorkspace==='project');
  const pending=()=>!!(active&&active.phase==='opening');
@@ -192,38 +201,24 @@ const __XenMultitrackRoundTrip=(()=>{
   ?['multitrack',active.trackId,active.clipId,active.materialId]
   :null;
  /** @param {any} editor @param {string} token @returns {boolean} */
- function bind(editor,token){if(!active||active.token!==token||active.phase!=='opening'||!editor?.doc?.id)return false;
-  active.editorDocId=editor.doc.id;active.phase='editing';lastError='';emit();editor.refreshRoundTripButton?.();return true}
+ function bind(editor,token){if(!active||active.token!==token||active.phase!=='opening'||active.abortController?.signal?.aborted||!editor?.doc?.id)return false;
+  active.editorDocId=editor.doc.id;active.phase='editing';active.abortAccept=null;lastError='';emit();editor.refreshRoundTripButton?.();return true}
  /** @param {Blob} file @param {any} meta @returns {Promise<boolean>} */
  async function open(file,meta){
   if(active)throw Error('A Multitrack-to-Wave-Editor edit is already open. Apply or close it first.');
   if(!file||!meta?.clipId||!meta?.trackId||!meta?.materialId)throw Error('Missing clip edit context.');
   const token=uuid(),abortController=typeof AbortController==='function'?new AbortController():null;
-  active={...meta,token,phase:'opening',editorDocId:null,abortController};lastError='';emit();navigate('L3LAB');
+  /** @type {any} */ let resolve;
+  /** @type {any} */ let reject;
+  const accepted=new Promise((y,n)=>{resolve=y;reject=n});accepted.catch(()=>{});
+  active={...meta,token,phase:'opening',editorDocId:null,abortController,abortAccept:reject};lastError='';emit();navigate('L3LAB');
   try{
-   // The Forge is lazily mounted. Reuse its canonical decoded-file handoff; never
-   // create an alternate Wave Editor or hidden scratch document.
-   /** @type {((v?: any) => void) | undefined} */
-   let resolve;
-   /** @type {((reason?: any) => void) | undefined} */
-   let reject;
-   const accepted=new Promise((yes,no)=>{resolve=yes;reject=no});
-   const request={file,claimed:false,roundTripToken:token,materialRecipeJson:meta.materialRecipeJson||null,resolve,reject};
-   const bus=globalThis.__XenRoomBus;
-   if(bus?.deliver){
-    const delivered=await bus.deliver('forge:send-to-editor-file',request,{ttlMs:14400,signal:abortController?.signal});
-    if(!active||active.token!==token)throw Error('Clip edit was cancelled.');
-    if(delivered){await accepted;if(active?.token!==token||active.phase!=='editing')throw Error('Wave Editor did not bind to the selected clip.');return true}
-   }else{
-    for(let attempt=0;attempt<180;attempt++){
-     if(!active||active.token!==token)throw Error('Clip edit was cancelled.');
-     window.dispatchEvent(new CustomEvent('xensonar:forge:send-to-editor-file',{detail:request}));
-     if(request.claimed){await accepted;if(active?.token!==token||active.phase!=='editing')throw Error('Wave Editor did not bind to the selected clip.');return true}
-     await new Promise(ok=>setTimeout(ok,80));
-    }
-   }
+   const sig=abortController?.signal||null,req={file,claimed:false,roundTripToken:token,materialRecipeJson:meta.materialRecipeJson||null,signal:sig,resolve,reject};
+   const delivered=await __xenDeliverEditorRequest(req,sig,()=>!active||active.token!==token);
+   if(!active||active.token!==token)throw Error('Clip edit was cancelled.');
+   if(delivered){await accepted;if(active?.token!==token||active.phase!=='editing')throw Error('Wave Editor did not bind to the selected clip.');return true}
    throw Error('The Wave Editor did not become ready. Open Material Forge / Spectral Forge and retry.');
-  }catch(error){cancel(String((/** @type {any} */ (error))?.message||error),token);navigate('MULTITRACK');throw error}
+  }catch(error){const stillMine=cancel(String((/** @type {any} */ (error))?.message||error),token);if(stillMine||!active)navigate('MULTITRACK');throw error}
  }
  /** @param {any} editor */
  async function apply(editor){
@@ -311,7 +306,7 @@ const __XenMultitrackRoundTrip=(()=>{
  function incomingSongParts(){return active&&(active.phase==='opening'||active.phase==='editing')&&active.songParts?{...active.songParts,bpm:active.bpm,startBeat:active.startBeat,beatsPerBar:active.beatsPerBar}:null}
  function takeReceipt(){const r=receipt;receipt=null;return r}
  function takeError(){const e=lastError;lastError='';return e}
- const api=Object.freeze({status,pending,bound,draftScope,bind,open,apply,cancel,takeReceipt,takeError,clipIdentity,incomingSongParts});
+ const api=Object.freeze({status,pending,bound,isTokenActive,draftScope,bind,open,apply,cancel,takeReceipt,takeError,clipIdentity,incomingSongParts});
  try{(/** @type {any} */ (globalThis)).__XenMultitrackRoundTrip=api}catch{}
  return api;
 })();

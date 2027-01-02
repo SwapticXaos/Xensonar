@@ -1025,8 +1025,11 @@
       this.structureCache = null;
       this.renderToken++;
       const controller = this.controller;
+      const activeJobId = this.activeJobId;
       const job = this.computeJob;
       this.controller = null;
+      this.activeJobId = null;
+      if (activeJobId) dsp()?.cancel?.(activeJobId);
       if (controller && !controller.signal.aborted) controller.abort();
       if (job) this.finishComputeFeedback(job.token, reason === "choice" || reason === "manual");
     }

@@ -1232,49 +1232,32 @@ function lGe({
       [s]
     ),
     O = P.useCallback(
-      async (/** @type {File} */ J, { fromEditor = false } = {}) => {
+      async (/** @type {File} */ J, { fromEditor = false, signal = null, isStillValid = null } = {}) => {
+        const stale = () => Boolean(signal?.aborted || (isStillValid && !isStillValid()));
+        if (stale()) return !1;
         __ForgeDonorRoutingF317.cancel();
         const sourceAdapter = fromEditor ? rVe : F;
-        if (!sourceAdapter?.loadFromFile)
-          return (
-            k(sourceAdapter?.unavailableReason ?? "This source cannot load files in this build."),
-            !1
-          );
+        if (!sourceAdapter?.loadFromFile) return (k(sourceAdapter?.unavailableReason ?? "This source cannot load files in this build."), !1);
         const epoch = ++__fileLoadSerial.current;
         __fileLoadPending.current = true;
+        const onAbort = () => { if (epoch === __fileLoadSerial.current) { __fileLoadPending.current = false; w(!1); } };
+        signal?.addEventListener?.("abort", onAbort, { once: true });
         (w(!0), k(`Loading ${J.name} …`));
         try {
           const Z = await sourceAdapter.loadFromFile(J);
-          if (epoch !== __fileLoadSerial.current) return !1;
+          if (epoch !== __fileLoadSerial.current || stale()) return !1;
           if (fromEditor) f("local-file");
           const te = __ForgeF33.resolveMaterialIntakeSelection(o, Z) ?? tGe(Z);
           Id.stop();
           globalThis.__XenWaveUIW01?.stopAllAudio?.();
-          return (
-            l(Z),
-            d(te),
-            x(null),
-            M(null),
-            E(!1),
-            r?.({ name: eGe(Z.label) }),
-            k(
-              `${Z.label} loaded. The middle shows the full WAV; the lower view shows the precise loop.`
-            ),
-            !0
-          );
+          return (l(Z), d(te), x(null), M(null), E(!1), r?.({ name: eGe(Z.label) }), k(`${Z.label} loaded. The middle shows the full WAV; the lower view shows the precise loop.`), !0);
         } catch (Z) {
-          if (epoch !== __fileLoadSerial.current) return !1;
+          if (epoch !== __fileLoadSerial.current || stale()) return !1;
           const msg = Z instanceof Error && Z.message ? ` (${Z.message})` : "";
-          return (
-            console.error("[xensonar][material-intake][load]", Z),
-            k(`Source could not be loaded${msg}.`),
-            !1
-          );
+          return (console.error("[xensonar][material-intake][load]", Z), k(`Source could not be loaded${msg}.`), !1);
         } finally {
-          if (epoch === __fileLoadSerial.current) {
-            __fileLoadPending.current = false;
-            w(!1);
-          }
+          signal?.removeEventListener?.("abort", onAbort);
+          if (epoch === __fileLoadSerial.current) { __fileLoadPending.current = false; w(!1); }
         }
       },
       [F, r]
