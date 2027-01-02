@@ -598,7 +598,6 @@ function hhe(/** @type {Xen.Props<'nexusRefs' | 'nexusParamsRef'>} */ {
 // TS-MOD-34: when a particle sounds, and how many at once -> src/ts/runtime/particleTraffic.ts
 const {
   FIELD_STEP_MOTION,
-  PARTICLE_REFERENCE_VOLUME,
   createFieldClock,
   advanceFieldClock,
   trafficPressure,
@@ -811,9 +810,10 @@ function Whe(/** @type {Xen.Props<'audioCtx'> & { refs: import('../ts/live/toneP
         }
         p.length = b;
         const strength = (/** @type {import('../ts/live/tonePath').WaitingHit} */ hit) =>
-          hit.excitation !== undefined && (hit.preset.startsWith("schwebwerk:") || hit.preset.startsWith("holomorph:"))
-            ? hit.excitation * PARTICLE_REFERENCE_VOLUME
-            : hit.amp;
+          __XenTs_directSynthAdapter.particleLevel(
+            { volume: hit.amp, excitation: hit.excitation },
+            __XenSynthRegistry.getCapabilities(hit.preset)?.gainMode === "lane-gain"
+          );
         f.sort((v, w) => strength(w) - strength(v));
         const x = flushLimits(
           trafficPressure({

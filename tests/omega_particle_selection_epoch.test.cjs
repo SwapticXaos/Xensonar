@@ -210,7 +210,9 @@ function buildBackendRuntime({ disableGenerationGuard = false } = {}) {
     __XenAudioProbe: undefined,
     window: { clearTimeout() {}, setTimeout: () => 1 },
   };
+  scope.__XenSynthRegistry = { getCapabilities: () => null, isDirectProvider: () => false };
   vm.createContext(scope);
+  vm.runInContext(require('./helpers/direct_synth_adapter.cjs').DIRECT_SYNTH_ADAPTER, scope);
   vm.runInContext(VOICE_LEASE_SRC, scope);
   vm.runInContext(code, scope);
 

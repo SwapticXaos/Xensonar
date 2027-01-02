@@ -62,9 +62,7 @@ const __XenHolomorph = (() => {
   }
   // Lane gain is independent of gesture strength, including held notes and effect tails.
   function syncGain(/** @type {string} */ lane, now = false) {
-    const v = cursor?.laneVolume?.(lane);
-    const scale = typeof v === 'number' && Number.isFinite(v) ? Math.max(0, Math.min(1, v)) / (lane === 'particle' ? 0.165 : 0.3) : 1;
-    loaded()?.gain(lane, scale * (lane === 'keyboard' ? exprLast : 1), now);
+    loaded()?.gain(lane, __XenTs_directSynthAdapter.laneGain(lane, cursor?.laneVolume?.(lane)) * (lane === 'keyboard' ? exprLast : 1), now);
   }
   function syncVolumes() {
     if (!loaded()) return;
@@ -117,18 +115,12 @@ const __XenHolomorph = (() => {
   function unpoint(/** @type {string} */ key) { const end = pointerCleanups.get(key); if (end) { pointerCleanups.delete(key); end(); } }
 
   // ---- notes ----
-  function trigger(/** @type {import('../ts/live/synthRegistry').DirectTrigger} */ req) {
-    const rawLane = req.lane || 'wave';
-    const lane = rawLane === 'klaviatur' ? 'keyboard' : rawLane === 'wellenstart' ? 'wave' : rawLane;
-    const hz = Number(req.hz);
-    if (!(hz > 0) || !Number.isFinite(hz)) return false;
+  function trigger(/** @type {import('../ts/live/synthRegistry').NormalizedTrigger} */ req) {
+    const { lane, hz, lengthMs } = req;
     const host = load().host, particle = lane === 'particle', preview = req.isPreview === true;
-    const hasGate = Number.isFinite(req.gateMs) && /** @type {number} */ (req.gateMs) > 0;
-    const gated = preview || particle || req.isHoldPulse === true || hasGate;
     const keyId = req.keyId || (preview ? 'prev' : 'n' + ++serial % 64), key = keyOf(lane, keyId);
     const hasLaneGain = !!cursor?.laneVolume;
-    const velocity = hasLaneGain && typeof req.rawVelocity === 'number' && Number.isFinite(req.rawVelocity)
-      ? Math.max(0, Math.min(1.2, req.rawVelocity)) : req.velocity ?? 0.8;
+    const velocity = hasLaneGain ? req.rawVelocity : req.velocity;
     if (!hasLaneGain && velocity <= 0) return false;
     unpoint(key); deferred.delete(key); unfollow(key);
     if (lane === 'keyboard') exprLast = preview ? 1 : expression();
@@ -139,19 +131,16 @@ const __XenHolomorph = (() => {
     };
     if (!followers.size) octPos = octaveKey();
     const raised = particle || preview ? hz : hz * Math.pow(2, octPos);
-    if (gated) {
-      const beat = Number(req.holdIntervalMs) || 0;
-      const gateMs = hasGate ? /** @type {number} */ (req.gateMs) : preview ? 520 : particle ? 220 : Math.max(40, Math.min((beat || 240) * 0.72, 420));
+    if (lengthMs !== null) {
       // pulses may ring into the next one, never pile up; swarms stay light
-      const cap = particle ? 1.4 : req.isHoldPulse ? Math.max(0.25, Math.min(2.5, (beat || 400) / 500)) : undefined;
-      return start(raised, { gateMs, cap, lite: particle, when: req.when, impact: req.impact });
+      const cap = particle ? 1.4 : req.isHoldPulse ? Math.max(0.25, Math.min(2.5, (req.holdIntervalMs || 400) / 500)) : undefined;
+      return start(raised, { gateMs: lengthMs, cap, lite: particle, when: req.when, impact: req.impact });
     }
     if (lane === 'keyboard') {
       if (!start(raised)) return false;
       follow(lane, keyId, hz, raised, 'wheel');
       return true;
     }
-    if (!req.pointer) return start(raised, { gateMs: 600, when: req.when, impact: req.impact });
     // the mouse: without Snap the note begins on the grid tone under the pointer and glides from there
     const begin = cursor?.snap?.() === true ? hz : host.land(lane, hz, req.id), sounding = begin * Math.pow(2, octPos);
     if (!start(sounding)) return false;
@@ -194,7 +183,7 @@ const __XenHolomorph = (() => {
   /** @type {import('../ts/live/synthRegistry').SynthProviderSpec} */
   const provider = {
     id: 'holomorph', label: 'Holomorph', order: 35, prefix: PREFIX, builtin: true, directDispatch: true,
-    capabilities: { envelope: 'sustained', pitchMode: 'hz', targets: ['wave', 'keyboard', 'particle'], supportsHoldPattern: true, supportsGlide: true, supportsPan: false, maxParticleVoices: 8, gainMode: 'lane-gain', supportsScheduledWhen: true },
+    capabilities: { envelope: 'sustained', pitchMode: 'hz', targets: ['wave', 'keyboard', 'particle'], supportsHoldPattern: true, supportsGlide: true, supportsPan: false, maxParticleVoices: 8, gainMode: 'lane-gain' },
     entries,
     warm(lane, id) {
       if (!isId(id)) return false;

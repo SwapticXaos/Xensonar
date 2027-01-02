@@ -854,49 +854,18 @@ const $q = (e) => Qp(e.target) || ng(e.target) || kSe(e.target),
 /* MOD-SYNTH-01: Thunder Mode & Hold-Pattern-Plan availability comes from __XenSynthRegistry (now enabled for Psy Lab via rhythmic gate-chopping, Desktop VST3/MPE, and custom synths). */
 const __xenDirectSynthKeyCtx = { code: /** @type {string | null} */ (null), seq: 0, pointer: false };
 const __xenPsyLabKeyCtx = __xenDirectSynthKeyCtx;
-const __XEN_PSYLAB_GATE_MS = 600;
-function __xenDirectSynthNote(keyboard, hz, sound, volume, /** @type {{ x: number; width: number; tOn: boolean; tMode: any; vOn: boolean; vMode: any } | null | undefined} */ shape, /** @type {(Xen.WaveAttackOptions & { isPreview?: boolean }) | null | undefined} */ opts) {
-  const input = __XenTs_directSynthAdapter.isDirectTriggerRequestObject(keyboard)
-    ? keyboard
-    : { keyboard: !!keyboard, hz, sound, volume, shape, opts };
-  const req = __XenTs_directSynthAdapter.adaptDirectSynthNoteInput(input, {
-    keyCtx: __xenDirectSynthKeyCtx,
+/** A note of the keyboard or the Wave Starter for a synth that plays by itself. What its levels and its length are: src/ts/live/directSynthAdapter.ts
+ @param {import('../ts/live/directSynthAdapter').DirectNote} note */
+function __xenDirectSynthNote(note) {
+  const req = __XenTs_directSynthAdapter.adaptDirectSynthNote(note, {
+    key: __xenDirectSynthKeyCtx,
     nextSeq: () => ++__xenDirectSynthKeyCtx.seq,
-    evalVolumeGradient: (x, on, mode) => iZ(x, on, mode),
-    evalTimbreTint: (x, on, mode) => oZ(x, on, mode),
-    evalMacro: (on, mode, u) => (typeof __XenPsyLab !== "undefined" ? __XenPsyLab.law(on, mode, u) : null),
-    evalTouchGain: (k) => __XenHwKeyboard.gainFor(k)
+    volumeGradient: iZ,
+    tint: oZ,
+    macro: __XenPsyLab.law,
+    touchGain: __XenHwKeyboard.gainFor
   });
-  if (!req) return false;
-  if (
-    typeof __XenSynthRegistry !== "undefined" &&
-    __XenSynthRegistry.isDirectProvider(req.id, req.lane)
-  ) {
-    return __XenSynthRegistry.trigger(req);
-  }
-  if (req.velocity <= 0) return false;
-  if (req.lane === "keyboard") {
-    const ok = __XenPsyLab.start("keyboard", req.keyId, req.id, req.hz, req.velocity, req.macro);
-    if (ok) __XenPsyLab.glide("keyboard", req.keyId, req.hz, "wheel");
-    return ok;
-  }
-  if (req.pointer) {
-    const ok = __XenPsyLab.start("wave", req.keyId, req.id, req.hz, req.velocity, req.macro);
-    if (ok) {
-      __XenPsyLab.glide("wave", req.keyId, req.hz, "cursor");
-      const end = (/** @type {MouseEvent | FocusEvent} */ event) => {
-        window.removeEventListener("mouseup", end, true);
-        window.removeEventListener("blur", end);
-        __XenPsyLab.stop("wave", req.keyId, false, event.type === "mouseup");
-      };
-      window.addEventListener("mouseup", end, true);
-      window.addEventListener("blur", end);
-    }
-    return ok;
-  }
-  const ok = __XenPsyLab.start("wave", req.keyId, req.id, req.hz, req.velocity, req.macro);
-  if (ok) setTimeout(() => __XenPsyLab.stop("wave", req.keyId), req.gateMs ?? __XEN_PSYLAB_GATE_MS);
-  return ok;
+  return !!req && __XenSynthRegistry.isDirectProvider(req.id, req.lane) && __XenSynthRegistry.trigger(req);
 }
 function __xenThunderLane(/** @type {Xen.LiveParams} */ p, /** @type {string} */ lane) {
   const snd = lane === "klaviatur" ? p?.keyboardHoldSoundPreset : p?.waveStarterHoldSoundPreset;

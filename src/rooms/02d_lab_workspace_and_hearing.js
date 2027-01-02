@@ -363,7 +363,7 @@ function __CGeHydrated({
       (async () => {
         const wave = globalThis.__XenWaveUIW01;
         if (!wave?.getEditor) throw Error("Stereo Wave Editor is unavailable.");
-        const editors = () => [...(I.current?.querySelectorAll("canvas") || [])].map((n) => wave.getEditor(n)).filter(Boolean);
+        const editors = () => [...(I.current?.querySelectorAll("canvas") || [])].flatMap((n) => wave.getEditor(n) ?? []);
         const prevIds = new Set(editors().map((e) => e.doc?.id));
         const dirty = () => editors().some((e) => e.hasUnsavedWork?.());
         if (req.confirmUnsaved && !req.roundTripToken && dirty() && !globalThis.confirm("The Wave Editor holds unsaved edits. Sending this recording replaces them.\n\nOK = replace them and open the recording\nCancel = keep your work"))

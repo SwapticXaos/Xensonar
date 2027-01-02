@@ -3,6 +3,7 @@
 const test=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path'),vm=require('node:vm');
 const {readSection}=require('./helpers/load_section.cjs');
 const {compileOne}=require('../tools/ts_module.cjs');
+const { DIRECT_SYNTH_ADAPTER } = require('./helpers/direct_synth_adapter.cjs');
 const ROOT=path.resolve(__dirname,'..'),read=f=>fs.readFileSync(path.join(ROOT,f),'utf8');
 const near=(a,b,tol,what)=>assert.ok(Math.abs(a-b)<=tol,`${what}: ${a}, expected ${b}`);
 
@@ -19,6 +20,7 @@ function room(stored){
   AudioWorkletNode:class{constructor(c,n,o){box.nodeOptions=o;this.port={postMessage:m=>posted.push(m)};box.port=this.port}connect(){}disconnect(){}}};
  const lanes=[];box.window=box;box.globalThis=box;vm.createContext(box);
  let loads=0;box.__xenLoadChunk=key=>{assert.equal(key,'schwebwerk');loads++;return vm.runInContext(readSection('js-040-xen-chunk-schwebwerk'),box)};
+ vm.runInContext(DIRECT_SYNTH_ADAPTER,box);
  vm.runInContext(read('src/mix/01b_synth_registry.js')+'\n'+read('src/mix/02b_schwebwerk.js')+'\n;globalThis.out={reg:__XenSynthRegistry,sw:__XenSchwebwerk}',box);
  return {...box.out,box,store,posted,lanes,listeners,loads:()=>loads,settle:()=>new Promise(r=>setImmediate(r))};
 }

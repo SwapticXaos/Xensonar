@@ -8,6 +8,9 @@
    claims is Classic. */
 
 import type { MpePitchOutput, PitchSpec } from '../runtime/coreContracts';
+import type { AudioSeconds, Milliseconds } from '../core/units';
+import type { WaveAttackOptions } from './waveStarterVoice';
+import type { DirectLane, GestureLevel, LaneLevel } from './directSynthAdapter';
 
 export type { MpePitchOutput, PitchSpec };
 
@@ -23,10 +26,8 @@ export interface SynthCapabilities {
   supportsPan?: boolean | ((lane: string, soundId: string) => boolean);
   /** 0 = no limit of its own. */
   maxParticleVoices: number;
-  /** 'velocity' scales note velocity by lane slider; 'lane-gain' applies lane volume on its bus and reads rawVelocity. */
+  /** `velocity`: the lane's Volume slider is part of the note velocity. `lane-gain`: the synth applies the slider on its own lane bus and reads `rawVelocity`. */
   gainMode?: 'velocity' | 'lane-gain';
-  /** True when the provider honors future AudioContext timestamps (`when`) sample-accurately. */
-  supportsScheduledWhen?: boolean;
 }
 
 /** A sound in the lists. */
@@ -39,6 +40,13 @@ export interface SynthEntry {
   [detail: string]: any;
 }
 
+/** The two colours the Timbre Gradient mixes, each 0…1. */
+export interface LaneTint {
+  wire: number;
+  shine: number;
+}
+
+/** A note for a direct synth. Built by src/ts/live/directSynthAdapter.ts; no field may be added without adding it here. */
 export interface DirectTrigger {
   /** Id of the sound. */
   id: string;
@@ -49,34 +57,35 @@ export interface DirectTrigger {
   hz: number;
   /** Counts instead of `hz` for Classic. */
   pitchSpec?: PitchSpec;
-  /** 0…1 */
-  velocity?: number;
-  /** Expression/gesture velocity decoupled from the lane Volume slider (used by exciter-capable synths). */
-  rawVelocity?: number;
+  /** Gesture times Volume slider, 0…1.2. 0 = silent. */
+  velocity?: LaneLevel;
+  /** Gesture alone, for synths with `gainMode: 'lane-gain'`. */
+  rawVelocity?: GestureLevel;
   /** Position between the two sounds of a gradient, 0…1. */
   macro?: number | null;
-  /** The two colours the Timbre Gradient mixes at this position, each 0…1. */
-  tint?: { wire: number; shine: number } | null;
-  /** Particle collision time in AudioContext seconds and its two timbre gradients. */
-  when?: number;
+  tint?: LaneTint | null;
+  /** Collision time on the audio clock; missing = now. */
+  when?: AudioSeconds;
+  /** Where a particle struck, as its two timbre gradients. */
   impact?: { brightness: number; attackHardness: number };
   /** Ends after this time. Otherwise a key sounds until it is released. */
-  gateMs?: number;
+  gateMs?: Milliseconds;
   isPreview?: boolean;
   isHoldPulse?: boolean;
-  holdIntervalMs?: number;
+  holdIntervalMs?: Milliseconds;
   /** Started with the mouse: sounds until the button is released and follows the pointer. */
   pointer?: boolean;
-  /** Normalized lane volume slider value (0…1) and nominal scale factor. */
-  laneVolume?: number;
-  laneGain?: number;
-  /** Canonical resolved timing semantics (mode, gateMs, when). */
-  timing?: {
-    readonly mode: 'gated' | 'sustained';
-    readonly gateMs: number | undefined;
-    readonly when: number | undefined;
-  };
-  [detail: string]: any;
+  /** Options of the Wave Starter attack, for Classic only. */
+  opts?: WaveAttackOptions | null;
+}
+
+/** What a family receives: lane, levels and length are settled. */
+export interface NormalizedTrigger extends DirectTrigger {
+  lane: DirectLane;
+  velocity: LaneLevel;
+  rawVelocity: GestureLevel;
+  /** How long it sounds; null = until it is released. Includes the default where the caller gave no `gateMs`. */
+  lengthMs: Milliseconds | null;
 }
 
 /** What a family can do. The registry swallows an error in one of them, so that no family can silence another. */
@@ -85,7 +94,7 @@ export interface SynthOperations {
   /** Prepares a sound that was chosen. */
   warm(lane: string, soundId: string): unknown;
   /** Falsy = it does not play. */
-  trigger(request: DirectTrigger): unknown;
+  trigger(request: NormalizedTrigger): unknown;
   bend(lane: string, keyId: string, hz: number): void;
   macro(lane: string, value: number): void;
   sustain(on: boolean): void;

@@ -111,7 +111,6 @@ const __XenSynthRegistry=(()=>{
     envelope:caps.envelope==='sustained'||caps.envelope==='gated'?'sustained'===caps.envelope?'sustained':'gated':'oneshot',
     pitchMode:caps.pitchMode==='mpe'?'mpe':'hz',
     gainMode:caps.gainMode==='lane-gain'?'lane-gain':'velocity',
-    supportsScheduledWhen:caps.supportsScheduledWhen===true,
     targets,
     supportsHoldPattern:caps.supportsHoldPattern!==false,
     supportsGlide:caps.supportsGlide===true,
@@ -141,7 +140,7 @@ const __XenSynthRegistry=(()=>{
  /** @param {SynthProviderSpec} spec */
  function register(spec){
   const p=normalizeProvider(spec);
-  providers.set(p.id,p);
+  providers.set(p.id,p);sorted=null;
   if(cursorApi&&p.bindCursor){try{p.bindCursor(cursorApi)}catch{}}
   notify();
   return ()=>unregister(p.id);
@@ -152,13 +151,15 @@ const __XenSynthRegistry=(()=>{
   const existing=providers.get(id);
   if(!existing)return false;
   try{existing.panic?.()}catch{}
-  providers.delete(id);
+  providers.delete(id);sorted=null;
   notify();
   return true;
  }
 
+ /* asked for every particle hit, so it is sorted only when a family comes or goes */
+ let /** @type {SynthProvider[] | null} */ sorted=null;
  function listProviders(){
-  return [...providers.values()].sort((a,b)=>a.order-b.order||a.label.localeCompare(b.label));
+  return sorted??=[...providers.values()].sort((a,b)=>a.order-b.order||a.label.localeCompare(b.label));
  }
 
  /** Family that plays a sound. Classic if nobody claims it.
@@ -311,10 +312,9 @@ const __XenSynthRegistry=(()=>{
    }
   }
   if(!p||!p.trigger)return false;
-  const norm=typeof __XenTs_directSynthAdapter!=='undefined'
-   ?__XenTs_directSynthAdapter.normalizeRegistryTrigger(req,p.capabilities)
-   :{...req,lane:normalizeLane(req.lane||'wave')};
-  try{return !!p.trigger(norm)}catch{return false}
+  const note=__XenTs_directSynthAdapter.normalizeTrigger(req);
+  if(!note)return false;
+  try{return !!p.trigger(note)}catch{return false}
  }
 
  /** @param {string} lane @param {string} keyId @param {number} hz @param {string} [soundId] without it: all families */

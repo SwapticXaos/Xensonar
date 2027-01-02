@@ -21,6 +21,7 @@ declare global {
   var __XenTs_spectralForgeCanvas: typeof import('./forge/spectralForgeCanvas');
   var __XenTs_spektralSynthese: typeof import('./forge/spektralSynthese');
   var __XenTs_workshopSelectionAndSessionMath: typeof import('./forge/workshopSelectionAndSessionMath');
+  var __XenTs_directSynthAdapter: typeof import('./live/directSynthAdapter');
   var __XenTs_djMixDeckAndCrateMath: typeof import('./live/djMixDeckAndCrateMath');
   var __XenTs_djMixStageMath: typeof import('./live/djMixStageMath');
   var __XenTs_drumBodyCompiler: typeof import('./live/drumBodyCompiler');
@@ -101,6 +102,7 @@ declare global {
   var __XenTs_spectralPaintWarpAndTimbre: typeof import('./wave/spectralPaintWarpAndTimbre');
   var __XenTs_waveContracts: typeof import('./wave/waveContracts');
   var __XenTs_waveOverlayGeometryMath: typeof import('./wave/waveOverlayGeometryMath');
+  var __XenTs_waveRenderPlan: typeof import('./wave/waveRenderPlan');
   var __XenTs_waveTransferAndTransportMath: typeof import('./wave/waveTransferAndTransportMath');
   var __XenTs_xenpolarContracts: typeof import('./xenpolar/xenpolarContracts');
   var __XenTs_xenpolarMusicAndGridMath: typeof import('./xenpolar/xenpolarMusicAndGridMath');

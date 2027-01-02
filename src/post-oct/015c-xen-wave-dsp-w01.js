@@ -2677,79 +2677,79 @@
     return v;
   }
   async function runGraphNode(chs, node, req, opts) {
-    const g = GRAPH[node.type], v = graphParams(node), fr = chs[0].length,
-      rg = node.targetRange || req.range, s = Math.max(0, Math.min(rg.start, fr)),
-      e = Math.max(s, Math.min(rg.end, fr)), len = e - s, wetAt = laneEval(node, 'wet');
-    if (!len || node.enabled === false || node.bypass === true || (!wetAt && v.wet !== undefined && v.wet <= 0) || (node.type === 'vstPlugin' && !node.pluginId))
+    const effect = GRAPH[node.type], values = graphParams(node), frames = chs[0].length,
+      range = node.targetRange || req.range, start = Math.max(0, Math.min(range.start, frames)),
+      end = Math.max(start, Math.min(range.end, frames)), len = end - start, wetAt = laneEval(node, 'wet');
+    if (!len || node.enabled === false || node.bypass === true || (!wetAt && values.wet !== undefined && values.wet <= 0) || (node.type === 'vstPlugin' && !node.pluginId))
       return { channels: chs, report: { id: node.id, type: node.type, neutral: true } };
-    const idx = chs.length === 2 && node.channels === 'L' ? [0] : chs.length === 2 && node.channels === 'R' ? [1] : chs.map((_, i) => i);
-    const maxT = global.__XenDesktop?.isDesktop ? 60 : 20, mode = req.tailMode || 'truncate', sr = req.sampleRate;
-    let tail = 0, sz = len, out;
-    if (g.customTail) {
-      const dryS = idx.map((c) => chs[c].subarray(s, e));
-      const inp = dryS.map((c) => new Float32Array(c));
-      const full = await g.run(inp, sr, { ...v, wet: 1 }, node, { tailMode: mode, maxTailSec: maxT, signal: opts?.signal });
+    const selected = chs.length === 2 && node.channels === 'L' ? [0] : chs.length === 2 && node.channels === 'R' ? [1] : chs.map((_, i) => i);
+    const maxTailSec = global.__XenDesktop?.isDesktop ? 60 : 20, tailMode = req.tailMode || 'truncate', sr = req.sampleRate;
+    let tail = 0, size = len, wetChannels;
+    if (effect.customTail) {
+      const dry = selected.map((c) => chs[c].subarray(start, end));
+      const inp = dry.map((c) => new Float32Array(c));
+      const full = await effect.run(inp, sr, { ...values, wet: 1 }, node, { tailMode, maxTailSec, signal: opts?.signal });
       if (opts?.signal?.aborted || opts?.v?.() === false) throw abortError();
-      const dbAt = laneEval(node, 'outputDb'), cg = Math.pow(10, (v.outputDb || 0) / 20);
-      sz = mode === 'truncate' ? len : Math.max(len, Math.min(len + Math.ceil(maxT * sr), full[0]?.length || len));
-      tail = Math.max(0, sz - len);
-      out = idx.map((_, k) => {
-        const d = dryS[k], wc = full[k] || full[0], y = new Float32Array(sz);
-        for (let i = 0; i < sz; i++) {
-          const w = wetAt ? wetAt(s + i) : (v.wet ?? 1), og = dbAt ? Math.pow(10, dbAt(s + i) / 20) : cg;
+      const outputDbAt = laneEval(node, 'outputDb'), outputGain = Math.pow(10, (values.outputDb || 0) / 20);
+      size = tailMode === 'truncate' ? len : Math.max(len, Math.min(len + Math.ceil(maxTailSec * sr), full[0]?.length || len));
+      tail = Math.max(0, size - len);
+      wetChannels = selected.map((_, k) => {
+        const d = dry[k], wc = full[k] || full[0], y = new Float32Array(size);
+        for (let i = 0; i < size; i++) {
+          const w = wetAt ? wetAt(start + i) : (values.wet ?? 1), og = outputDbAt ? Math.pow(10, outputDbAt(start + i) / 20) : outputGain;
           const dv = i < len ? d[i] : 0, wv = wc && i < wc.length && Number.isFinite(wc[i]) ? wc[i] * og : 0;
           y[i] = dv * (1 - w) + wv * w;
         }
         return y;
       });
     } else {
-      tail = mode === 'truncate' ? 0 : Math.ceil(Math.min(maxT, g.tail(v)) * sr);
-      sz = len + tail;
-      const inp = idx.map((c) => { const a = new Float32Array(sz); a.set(chs[c].subarray(s, e)); return a; });
-      const full = await g.run(inp, sr, { ...v, wet: 1 }, node, { tailMode: mode, maxTailSec: maxT, signal: opts?.signal });
+      tail = tailMode === 'truncate' ? 0 : Math.ceil(Math.min(maxTailSec, effect.tail(values)) * sr);
+      size = len + tail;
+      const inp = selected.map((c) => { const a = new Float32Array(size); a.set(chs[c].subarray(start, end)); return a; });
+      const full = await effect.run(inp, sr, { ...values, wet: 1 }, node, { tailMode, maxTailSec, signal: opts?.signal });
       if (opts?.signal?.aborted || opts?.v?.() === false) throw abortError();
-      out = full.map((c, k) => {
-        const x = inp[k], y = new Float32Array(sz);
-        for (let i = 0; i < sz; i++) { const w = wetAt ? wetAt(s + i) : (v.wet ?? 1); y[i] = x[i] * (1 - w) + c[i] * w; }
+      wetChannels = full.map((c, k) => {
+        const x = inp[k], y = new Float32Array(size);
+        for (let i = 0; i < size; i++) { const w = wetAt ? wetAt(start + i) : (values.wet ?? 1); y[i] = x[i] * (1 - w) + c[i] * w; }
         return y;
       });
     }
     if (tail) {
-      const fd = Math.min(tail, Math.ceil(sr * 0.02));
-      for (const c of out) for (let i = 0; i < fd; i++) c[sz - fd + i] *= (fd - 1 - i) / Math.max(1, fd - 1);
+      const fade = Math.min(tail, Math.ceil(sr * 0.02));
+      for (const c of wetChannels) for (let i = 0; i < fade; i++) c[size - fade + i] *= (fade - 1 - i) / Math.max(1, fade - 1);
     }
-    const rf = mode === 'extend' ? Math.max(fr, s + sz) : fr;
-    const nxt = opts?.inPlace && rf === fr ? chs : chs.map((c) => { const a = new Float32Array(rf); a.set(c); return a; });
-    for (let k = 0; k < idx.length; k++) {
-      const t = nxt[idx[k]], o = out[k];
-      for (let i = 0; i < len; i++) t[s + i] = Number.isFinite(o[i]) ? o[i] : 0;
-      for (let i = len; i < sz && s + i < t.length; i++) if (Number.isFinite(o[i])) t[s + i] += o[i];
+    const resultFrames = tailMode === 'extend' ? Math.max(frames, start + size) : frames;
+    const next = opts?.inPlace && resultFrames === frames ? chs : chs.map((c) => { const a = new Float32Array(resultFrames); a.set(c); return a; });
+    for (let k = 0; k < selected.length; k++) {
+      const t = next[selected[k]], o = wetChannels[k];
+      for (let i = 0; i < len; i++) t[start + i] = Number.isFinite(o[i]) ? o[i] : 0;
+      for (let i = len; i < size && start + i < t.length; i++) if (Number.isFinite(o[i])) t[start + i] += o[i];
     }
     return {
-      channels: nxt,
-      report: { id: node.id, type: node.type, start: s, end: e, tailFrames: tail, engine: node.type === 'vstPlugin' ? 'native-vst' : 'graph' }
+      channels: next,
+      report: { id: node.id, type: node.type, start, end, tailFrames: tail, engine: node.type === 'vstPlugin' ? 'native-vst' : 'graph' }
     };
   }
   const withGrid = (n) =>
     n?.type === 'tuningResonator' && Math.round(Number(n.params?.set)) === 5
       ? { ...n, gridHz: lazyRoom('psylab')?.gridHz?.() || [] }
       : n;
-  function validateReq(q, o) {
-    if (!q || typeof q !== 'object') throw new TypeError('Render job is missing.');
-    if (!Number.isFinite(q.sampleRate) || q.sampleRate < 8000 || q.sampleRate > 384000) throw new RangeError('Sample rate outside 8000–384000 Hz.');
-    if (!Array.isArray(q.channels) || q.channels.length < 1 || q.channels.length > 2) throw new TypeError('W01 needs one or two PCM channels.');
-    const fr = q.channels[0].length, mMiB = global.__XenDesktop?.isDesktop ? 1024 : 512;
-    for (const c of q.channels) if (!(c instanceof Float32Array) || c.length !== fr) throw new TypeError('PCM channels must be Float32Arrays of equal length.');
-    if (fr * q.channels.length * 4 > mMiB * 1024 * 1024) throw new RangeError('The project exceeds the W01 render limit of ' + mMiB + ' MiB PCM.');
-    validateRange(q.range, fr);
-    if (!Array.isArray(q.nodes)) throw new TypeError('The effect chain must be an array.');
-    if (!['truncate', 'overlay', 'extend'].includes(q.tailMode || 'truncate')) throw new TypeError('Unknown tail mode.');
-    for (const n of q.nodes) {
+  function validateReq(req, opts) {
+    if (!req || typeof req !== 'object') throw new TypeError('Render job is missing.');
+    if (!Number.isFinite(req.sampleRate) || req.sampleRate < 8000 || req.sampleRate > 384000) throw new RangeError('Sample rate outside 8000–384000 Hz.');
+    if (!Array.isArray(req.channels) || req.channels.length < 1 || req.channels.length > 2) throw new TypeError('W01 needs one or two PCM channels.');
+    const frames = req.channels[0].length, maxPcmMiB = global.__XenDesktop?.isDesktop ? 1024 : 512;
+    for (const c of req.channels) if (!(c instanceof Float32Array) || c.length !== frames) throw new TypeError('PCM channels must be Float32Arrays of equal length.');
+    if (frames * req.channels.length * 4 > maxPcmMiB * 1024 * 1024) throw new RangeError('The project exceeds the W01 render limit of ' + maxPcmMiB + ' MiB PCM.');
+    validateRange(req.range, frames);
+    if (!Array.isArray(req.nodes)) throw new TypeError('The effect chain must be an array.');
+    if (!['truncate', 'overlay', 'extend'].includes(req.tailMode || 'truncate')) throw new TypeError('Unknown tail mode.');
+    for (const n of req.nodes) {
       if (!n || typeof n !== 'object') throw new TypeError('Invalid effect node.');
-      if (n.targetRange) validateRange(n.targetRange, fr);
+      if (n.targetRange) validateRange(n.targetRange, frames);
       if (n.channels !== undefined && !['all', 'L', 'R'].includes(n.channels)) throw new TypeError('Invalid channel selection.');
     }
-    if (o.signal?.aborted) throw abortError();
+    if (opts.signal?.aborted) throw abortError();
     if (typeof Worker === 'undefined' || typeof Blob === 'undefined' || !global.URL?.createObjectURL)
       throw new Error('This browser does not support local blob workers. The DSP is not available in the audio hot path.');
   }
@@ -2770,139 +2770,134 @@
     return workerURL;
   }
   const cloneCh = (cs) => cs.map((c) => new Float32Array(c));
-  function planFallback(ns, isG) {
-    const st = []; let r = [], hg = false;
-    for (const n of ns) { if (isG(n)) { hg = true; if (r.length) { st.push({ kind: 'worker', nodes: r }); r = []; } st.push({ kind: 'graph', node: n }); } else r.push(n); }
-    if (r.length || !st.length) st.push({ kind: 'worker', nodes: r });
-    return { stages: st, hasGraph: hg, endsWithGraph: hg && st[st.length - 1].kind === 'graph', totalNodes: ns.length };
-  }
   async function renderStaged(req, opts) {
     opts = opts || {};
     if (Array.isArray(req?.nodes) && req.nodes.some((n) => n?.type === 'tuningResonator'))
       req = { ...req, nodes: req.nodes.map(withGrid) };
     validateReq(req, opts);
     const id = req.jobId === undefined ? 'w01-' + ++serial : req.jobId;
-    const ac = typeof AbortController === 'function' ? new AbortController() : null;
-    const sig = ac ? ac.signal : opts.signal, docId = req.documentId, rev = req.revision;
-    let on = true, err = null, sub = null, rc = null;
-    const cp = new Promise((_, rej) => { rc = rej; });
-    cp.catch(() => {});
-    const onAb = () => stop();
-    const det = () => {
-      if (jobs.get(id) === ent) jobs.delete(id);
-      opts.signal?.removeEventListener?.('abort', onAb);
+    const controller = typeof AbortController === 'function' ? new AbortController() : null;
+    const signal = controller ? controller.signal : opts.signal, documentId = req.documentId, revision = req.revision;
+    let active = true, reason = null, stopStage = null, rejectCancelled = null;
+    const cancelled = new Promise((_, reject) => { rejectCancelled = reject; });
+    cancelled.catch(() => {});
+    const onAbort = () => stop();
+    const detach = () => {
+      if (jobs.get(id) === entry) jobs.delete(id);
+      opts.signal?.removeEventListener?.('abort', onAbort);
     };
-    const ok = () => on && jobs.get(id) === ent && !opts.signal?.aborted;
-    const ab = () => err || abortError();
-    const chk = () => { if (!ok()) throw ab(); };
+    const isCurrent = () => active && jobs.get(id) === entry && !opts.signal?.aborted;
+    const cancelReason = () => reason || abortError();
+    const assertCurrent = () => { if (!isCurrent()) throw cancelReason(); };
     const emit = (p) => {
-      if (!ok() || !opts.onProgress) return;
-      try { opts.onProgress({ jobId: id, documentId: docId, revision: rev, progress: p }); } catch {}
+      if (!isCurrent() || !opts.onProgress) return;
+      try { opts.onProgress({ jobId: id, documentId, revision, progress: p }); } catch {}
     };
     const stop = (msg) => {
-      if (!on) return false;
-      on = false;
-      err = abortError(msg);
-      det();
-      try { ac?.abort(err); } catch {}
-      const s = sub;
-      sub = null;
-      if (s) try { s(err); } catch {}
-      rc?.(err);
+      if (!active) return false;
+      active = false;
+      reason = abortError(msg);
+      detach();
+      try { controller?.abort(reason); } catch {}
+      const s = stopStage;
+      stopStage = null;
+      if (s) try { s(reason); } catch {}
+      rejectCancelled?.(reason);
       return true;
     };
-    const ent = { d: docId, c: stop };
+    const entry = { d: documentId, c: stop };
     if (jobs.has(id)) jobs.get(id).c('Replaced by a render job with the same name.');
-    jobs.set(id, ent);
-    opts.signal?.addEventListener?.('abort', onAb, { once: true });
-    const pl = global.__XenTs_waveRenderPlan;
-    const leg = !pl || !!(opts.legacyCopyPath || global.__XenWaveDSPLegacyCopyPath);
-    const srcBufs = new Set(req.channels.map((c) => c.buffer));
-    const runSt = (q, canXfer) => new Promise((res, rej) => {
-      if (!ok()) return rej(ab());
-      let job, /** @type {Worker} */ w;
+    jobs.set(id, entry);
+    opts.signal?.addEventListener?.('abort', onAbort, { once: true });
+    const planner = global.__XenTs_waveRenderPlan;
+    // Reference path: copies before every stage, as until 1b1c2574. tests/wave_render_memory_and_plan.test.cjs compares both bit for bit.
+    const copyEveryStage = !!(opts.legacyCopyPath || global.__XenWaveDSPLegacyCopyPath);
+    const sourceBuffers = new Set(req.channels.map((c) => c.buffer));
+    const runWorkerStage = (stage, mayTransfer) => new Promise((resolve, reject) => {
+      if (!isCurrent()) return reject(cancelReason());
+      let job, /** @type {Worker} */ worker;
       try {
-        const ch = canXfer ? pl.prepareWorkerChannels(q.channels, q.owned, srcBufs).channels : cloneCh(q.channels);
+        const channels = mayTransfer ? planner.prepareWorkerChannels(stage.channels, stage.owned, sourceBuffers).channels : cloneCh(stage.channels);
         job = {
-          jobId: id, documentId: docId, revision: rev, sampleRate: q.sampleRate,
-          range: { start: q.range.start, end: q.range.end }, tailMode: q.tailMode || 'truncate',
-          nodes: q.nodes.map((n) => JSON.parse(JSON.stringify(n))),
-          channels: ch
+          jobId: id, documentId, revision, sampleRate: stage.sampleRate,
+          range: { start: stage.range.start, end: stage.range.end }, tailMode: stage.tailMode || 'truncate',
+          nodes: stage.nodes.map((n) => JSON.parse(JSON.stringify(n))),
+          channels
         };
-        w = new Worker(getWorkerURL());
-      } catch (e) { return rej(e); }
-      if (!ok()) { w.terminate(); return rej(ab()); }
-      let dn = false;
-      const st = (e) => fin(e || ab());
-      const fin = (/** @type {Error | null} */ e, r) => {
-        if (dn) return;
-        dn = true;
-        w.onmessage = w.onerror = null;
-        w.terminate();
-        if (sub === st) sub = null;
-        if (e) rej(e); else res(r);
+        worker = new Worker(getWorkerURL());
+      } catch (e) { return reject(e); }
+      if (!isCurrent()) { worker.terminate(); return reject(cancelReason()); }
+      let done = false;
+      const st = (e) => finish(e || cancelReason());
+      const finish = (/** @type {Error | null} */ e, r) => {
+        if (done) return;
+        done = true;
+        worker.onmessage = worker.onerror = null;
+        worker.terminate();
+        if (stopStage === st) stopStage = null;
+        if (e) reject(e); else resolve(r);
       };
-      sub = st;
-      w.onmessage = (ev) => {
-        if (dn || !ok()) return;
+      stopStage = st;
+      worker.onmessage = (ev) => {
+        if (done || !isCurrent()) return;
         const m = ev.data;
         if (m.kind === 'progress') emit(m.progress);
-        else if (m.kind === 'error') { const e = new Error(m.message); e.name = m.name || 'Error'; fin(e); }
-        else if (m.kind === 'result') fin(ok() ? null : ab(), m.result);
+        else if (m.kind === 'error') { const e = new Error(m.message); e.name = m.name || 'Error'; finish(e); }
+        else if (m.kind === 'result') finish(isCurrent() ? null : cancelReason(), m.result);
       };
-      w.onerror = (ev) => fin(new Error(ev.message || 'The DSP worker could not be run.'));
-      try { w.postMessage(job, job.channels.map((c) => c.buffer)); } catch (e) { fin(e); }
+      worker.onerror = (ev) => finish(new Error(ev.message || 'The DSP worker could not be run.'));
+      try { worker.postMessage(job, job.channels.map((c) => c.buffer)); } catch (e) { finish(e); }
     });
-    const isG = (n) => registry[n?.type]?.engine === 'graph';
-    const plan = pl ? pl.planWaveRenderStages(req.nodes, isG) : planFallback(req.nodes, isG);
-    const origFr = req.channels[0].length, mode = req.tailMode || 'truncate';
+    const isGraph = (n) => registry[n?.type]?.engine === 'graph';
+    const plan = planner.planWaveRenderStages(req.nodes, isGraph);
+    const originalFrames = req.channels[0].length, tailMode = req.tailMode || 'truncate';
     try {
-      let chs = leg && plan.hasGraph ? cloneCh(req.channels) : req.channels, owned = false, last = null;
-      const fx = [], gOpts = { ...opts, signal: sig, v: ok };
+      let channels = copyEveryStage && plan.hasGraph ? cloneCh(req.channels) : req.channels, owned = false, last = null;
+      const effects = [], graphOpts = { ...opts, signal, v: isCurrent };
       for (const st of plan.stages) {
-        chk();
+        assertCurrent();
         if (st.kind === 'worker') {
-          const r = await runSt({ ...req, channels: chs, nodes: st.nodes, owned }, !leg);
-          chk();
-          chs = r.channels;
-          owned = !leg && pl.areExclusiveTransferChannels(chs, srcBufs);
-          fx.push(...(r.metrics?.effects || []));
+          const r = await runWorkerStage({ ...req, channels, nodes: st.nodes, owned }, !copyEveryStage);
+          assertCurrent();
+          channels = r.channels;
+          owned = !copyEveryStage && planner.areExclusiveTransferChannels(channels, sourceBuffers);
+          effects.push(...(r.metrics?.effects || []));
           last = r;
           continue;
         }
-        const inPlace = !leg && owned && pl.areExclusiveTransferChannels(chs, srcBufs);
-        const gt = runGraphNode(chs, st.node, req, inPlace ? { ...gOpts, inPlace: true } : gOpts);
-        gt.catch(() => {});
-        const g = await Promise.race([gt, cp]);
-        chk();
-        if (g.channels !== chs) {
-          chs = g.channels;
-          owned = !leg && pl.areExclusiveTransferChannels(chs, srcBufs);
+        const inPlace = !copyEveryStage && owned && planner.areExclusiveTransferChannels(channels, sourceBuffers);
+        const running = runGraphNode(channels, st.node, req, inPlace ? { ...graphOpts, inPlace: true } : graphOpts);
+        running.catch(() => {});
+        const g = await Promise.race([running, cancelled]);
+        assertCurrent();
+        if (g.channels !== channels) {
+          channels = g.channels;
+          owned = !copyEveryStage && planner.areExclusiveTransferChannels(channels, sourceBuffers);
         }
-        fx.push(g.report);
-        emit(Math.min(0.95, fx.length / Math.max(1, plan.totalNodes)));
+        effects.push(g.report);
+        emit(Math.min(0.95, effects.length / Math.max(1, plan.totalNodes)));
       }
-      chk();
+      assertCurrent();
       if (plan.endsWithGraph) {
-        if (leg) {
-          last = await runSt({ ...req, channels: chs, nodes: [], owned: false }, false);
-          chk();
-          last.metrics = { ...last.metrics, originalFrames: origFr, effects: fx };
+        if (copyEveryStage) {
+          last = await runWorkerStage({ ...req, channels, nodes: [], owned: false }, false);
+          assertCurrent();
+          last.metrics = { ...last.metrics, originalFrames, effects };
           last.jobId = id;
           return last;
         }
-        if (!owned || !pl.areExclusiveTransferChannels(chs, srcBufs)) chs = pl.materializePrivateChannels(chs);
-        const m = pl.computeRenderMetrics(chs, origFr, mode, fx);
+        if (!owned || !planner.areExclusiveTransferChannels(channels, sourceBuffers)) channels = planner.materializePrivateChannels(channels);
+        const m = planner.computeRenderMetrics(channels, originalFrames, tailMode, effects);
         emit(1);
-        return { jobId: id, documentId: docId, revision: rev, sampleRate: req.sampleRate, channels: chs, frames: chs[0].length, metrics: m };
+        return { jobId: id, documentId, revision, sampleRate: req.sampleRate, channels, frames: channels[0].length, metrics: m };
       }
-      last.metrics = { ...last.metrics, originalFrames: origFr, effects: fx };
+      last.metrics = { ...last.metrics, originalFrames, effects };
       last.jobId = id;
       return last;
     } finally {
-      on = false;
-      sub = null;
-      det();
+      active = false;
+      stopStage = null;
+      detach();
     }
   }
   const cancel = (id) => { const o = jobs.get(id); return o ? o.c() : false; };

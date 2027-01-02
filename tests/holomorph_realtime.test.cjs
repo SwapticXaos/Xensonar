@@ -5,6 +5,7 @@ const fs = require('node:fs'), path = require('node:path'), vm = require('node:v
 const { readSection } = require('./helpers/load_section.cjs');
 const source = name => fs.readFileSync(path.resolve(__dirname, '../src', name), 'utf8');
 const { compileOne } = require('../tools/ts_module.cjs');
+const { DIRECT_SYNTH_ADAPTER } = require('./helpers/direct_synth_adapter.cjs');
 const wasmModule = compileOne(path.resolve(__dirname, '../src/ts/core/wasmModule.ts'));
 const preset = 'holomorph:factory:Glass Orbit';
 function room() {
@@ -16,7 +17,7 @@ function room() {
   const box = {
     performance: { now: () => ctx.currentTime * 1000 }, console,
     setTimeout() {}, requestAnimationFrame: () => 1,
-    __XenSynthRegistry: { register(p) { box.provider = p; } },
+    __XenSynthRegistry: { register(p) { box.provider = { ...p, trigger: r => p.trigger(box.__XenTs_directSynthAdapter.normalizeTrigger(r)) }; } },
     __xenMultitrackBridge: { current: { ensureAudioReady: async () => ctx, getMasterInput: () => ({}) } },
     __XenLiveLane: { input: () => ({}) },
     __xenAddWorkletModule: async () => {},
@@ -33,6 +34,7 @@ function room() {
   vm.createContext(box);
   vm.runInContext(wasmModule, box);
   box.__xenLoadChunk = () => vm.runInContext(readSection('js-042-xen-chunk-holomorph'), box);
+  vm.runInContext(DIRECT_SYNTH_ADAPTER, box);
   vm.runInContext(source('mix/01c_sound_panel.js') + '\n' + source('holomorph/00_provider.js') + '\nglobalThis.holo = __XenHolomorph;', box);
   box.provider.bindCursor({ laneVolume: lane => volumes[lane], expression: () => .2 });
   return { ctx, nodes, volumes, provider: box.provider, chunk: box.holo.load() };

@@ -84,51 +84,33 @@ const __XenPsyLab=(()=>{
   let pSeq=0;
   __XenSynthRegistry.register({
    id:'psylab',label:'Psy Lab',order:40,prefix:PREFIX,builtin:true,directDispatch:true,
-   capabilities:{envelope:'sustained',pitchMode:'hz',gainMode:'velocity',supportsScheduledWhen:false,targets:['wave','keyboard','particle'],supportsHoldPattern:true,supportsGlide:true,supportsPan:false,maxParticleVoices:6},
+   capabilities:{envelope:'sustained',pitchMode:'hz',gainMode:'velocity',targets:['wave','keyboard','particle'],supportsHoldPattern:true,supportsGlide:true,supportsPan:false,maxParticleVoices:6},
    entries,edit:(lane,id,choose)=>__XenSoundPanel.toggle(lane,id,choose),
    warm:(lane,id)=>api.warm(lane,id),
    trigger(req){
-    const rawLane=req.lane||'wave',lane=rawLane==='klaviatur'?'keyboard':rawLane==='wellenstart'?'wave':rawLane,hz=Number(req.hz),vel=req.velocity==null?.8:Number(req.velocity),macro=req.macro,isPreview=req.isPreview===true,hasGate=Number.isFinite(req.gateMs)&&req.gateMs>0;
-    if(!Number.isFinite(hz)||hz<=0||!Number.isFinite(vel)||vel<=0)return false;
-    if(isPreview){
-     const kid=req.keyId||'prev';
-     const gateMs=hasGate?req.gateMs:520;
-     return api.chopGate(lane,kid,req.id,hz,vel,gateMs,macro,{isPreview:true});
-    }
-    if(lane==='particle'){
-     const kid=req.keyId||('p'+(++pSeq));
-     const gateMs=hasGate?req.gateMs:220;
-     return api.chopGate('particle',kid,req.id,hz,vel,gateMs,macro);
-    }
-    if(req.isHoldPulse||hasGate){
-     const kid=req.keyId||('h'+(++pSeq));
-     const gateMs=hasGate?req.gateMs:Math.max(40,Math.min((req.holdIntervalMs||240)*0.72,420));
-     return api.chopGate(lane,kid,req.id,hz,vel,gateMs,macro);
-    }
+    const {lane,id,hz,velocity,macro,lengthMs}=req;
+    if(velocity<=0)return false;
+    if(lengthMs!==null)return api.chopGate(lane,req.keyId||(req.isPreview?'prev':'n'+(++pSeq)),id,hz,velocity,lengthMs,macro,{isPreview:req.isPreview===true});
     if(lane==='keyboard'){
      const kid=req.keyId||('hz'+Math.round(hz*100));
-     const ok=api.start('keyboard',kid,req.id,hz,vel,macro);
+     const ok=api.start('keyboard',kid,id,hz,velocity,macro);
      if(ok)api.glide('keyboard',kid,hz,'wheel');
      return ok;
     }
-    if(req.pointer){
-     const kid=req.keyId||'mouse';
-     const ok=api.start('wave',kid,req.id,hz,vel,macro);
-     if(ok){
-      api.glide('wave',kid,hz,'cursor');
-      if(typeof window!=='undefined'){
-       const pk='wave:'+kid;
-       clearPointerCleanup(pk);
-       const detach=()=>{window.removeEventListener('mouseup',end,true);window.removeEventListener('blur',end)};
-       const end=(/** @type {MouseEvent | FocusEvent} */ event)=>{pointerCleanups.delete(pk);detach();api.stop('wave',kid,false,event.type==='mouseup')};
-       pointerCleanups.set(pk,detach);
-       window.addEventListener('mouseup',end,true);window.addEventListener('blur',end);
-      }
+    const kid=req.keyId||'mouse';
+    const ok=api.start('wave',kid,id,hz,velocity,macro);
+    if(ok){
+     api.glide('wave',kid,hz,'cursor');
+     if(typeof window!=='undefined'){
+      const pk='wave:'+kid;
+      clearPointerCleanup(pk);
+      const detach=()=>{window.removeEventListener('mouseup',end,true);window.removeEventListener('blur',end)};
+      const end=(/** @type {MouseEvent | FocusEvent} */ event)=>{pointerCleanups.delete(pk);detach();api.stop('wave',kid,false,event.type==='mouseup')};
+      pointerCleanups.set(pk,detach);
+      window.addEventListener('mouseup',end,true);window.addEventListener('blur',end);
      }
-     return ok;
     }
-    const kid=req.keyId||('w'+(++pSeq));
-    return api.chopGate('wave',kid,req.id,hz,vel,600,macro);
+    return ok;
    },
    bend:(lane,keyId,hz)=>host(false)?.bend(lane,keyId,hz),
    macro:(lane,v)=>host(false)?.macro(lane,v),

@@ -942,15 +942,9 @@ function __XenHoldDetailEditor({
       ) {
         __XenSynthRegistry.warm(outLane, preset);
         const keyId = "hpm-prev";
-        const ok = __XenSynthRegistry.trigger({
-          lane: outLane,
-          keyId,
-          id: preset,
-          hz,
-          velocity: 0.72,
-          gateMs: dur * 1000,
-          isPreview: true
-        });
+        const ok = __XenSynthRegistry.trigger(
+          __XenTs_directSynthAdapter.previewNote(outLane, keyId, preset, hz, 0.72, dur * 1000)
+        );
         if (ok) {
           preview.current.nodes.push({
             stop: () => __XenSynthRegistry.stop(outLane, keyId, { fast: true })
@@ -1023,15 +1017,9 @@ function __XenHoldDetailEditor({
           );
           const tid = setTimeout(() => {
             if (token !== preview.current.token) return;
-            __XenSynthRegistry.trigger({
-              lane: outLane,
-              keyId,
-              id: preset,
-              hz,
-              velocity: vel,
-              gateMs,
-              isPreview: true
-            });
+            __XenSynthRegistry.trigger(
+              __XenTs_directSynthAdapter.previewNote(outLane, keyId, preset, hz, vel, gateMs)
+            );
           }, delayMs);
           timers.push(tid);
         }

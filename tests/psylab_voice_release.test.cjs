@@ -5,6 +5,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const vm = require('node:vm');
+const { DIRECT_SYNTH_ADAPTER } = require('./helpers/direct_synth_adapter.cjs');
 
 const ROOT = path.resolve(__dirname, '..');
 
@@ -124,6 +125,7 @@ function loadPsyLabSandbox({ liveHoldsSustain = false } = {}) {
   const ctx = vm.createContext(sandbox);
   const regSrc = fs.readFileSync(path.join(ROOT, 'src/mix/01b_synth_registry.js'), 'utf8');
   const catSrc = fs.readFileSync(path.join(ROOT, 'src/mix/02_performance_catalog.js'), 'utf8');
+  vm.runInContext(DIRECT_SYNTH_ADAPTER, ctx);
   vm.runInContext(regSrc + '\nglobalThis.__XenSynthRegistry = __XenSynthRegistry;', ctx);
   vm.runInContext(catSrc + '\nglobalThis.__XenPsyLab = __XenPsyLab;', ctx);
 

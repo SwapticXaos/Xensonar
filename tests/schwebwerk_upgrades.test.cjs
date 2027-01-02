@@ -10,6 +10,7 @@ const path = require('node:path');
 const vm = require('node:vm');
 const { load } = require('../research/schwebwerk/node.cjs');
 const { readSection } = require('./helpers/load_section.cjs');
+const { DIRECT_SYNTH_ADAPTER } = require('./helpers/direct_synth_adapter.cjs');
 
 const ROOT = path.resolve(__dirname, '..');
 const read = (f) => fs.readFileSync(path.join(ROOT, f), 'utf8');
@@ -214,6 +215,7 @@ test('host pointer release handles pointerup, pointercancel, touchend cleanly an
   box.window = box; box.globalThis = box;
   vm.createContext(box);
   box.__xenLoadChunk = () => vm.runInContext(readSection('js-040-xen-chunk-schwebwerk'), box);
+  vm.runInContext(DIRECT_SYNTH_ADAPTER, box);
   vm.runInContext(read('src/mix/01b_synth_registry.js') + '\n' + read('src/mix/02b_schwebwerk.js') + '\n;globalThis.out={reg:__XenSynthRegistry,sw:__XenSchwebwerk}', box);
 
   const { host, sounds } = box.out.sw.load();

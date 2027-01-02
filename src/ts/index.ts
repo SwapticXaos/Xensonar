@@ -74,6 +74,7 @@ export * as fieldAgentPhysics from './live/fieldAgentPhysics';
 export * as workspaceAndTransport from './live/workspaceAndTransport';
 export * as drumBodyCompiler from './live/drumBodyCompiler';
 export * as rhythmStepPlanner from './live/rhythmStepPlanner';
+export * as directSynthAdapter from './live/directSynthAdapter';
 export * as waveStarterAttackMath from './live/waveStarterAttackMath';
 export * as quickAccessAndNudgeMath from './live/quickAccessAndNudgeMath';
 export * as djMixStageMath from './live/djMixStageMath';

@@ -271,7 +271,7 @@ async function checkN03CancelPublicRenderIdWaitingWorker() {
   box.window = box;
   box.globalThis = box;
   vm.createContext(box);
-  vm.runInContext(read('src/post-oct/015c-xen-wave-dsp-w01.js'), box);
+  vm.runInContext(require('../../tests/helpers/wave_dsp_source.cjs').WAVE_DSP_SOURCE, box);
   const dsp = box.__XenWaveDSPW01;
 
   const renderPromise = dsp.render({

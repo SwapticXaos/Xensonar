@@ -23,7 +23,7 @@ const note=(step,how,via,detail='')=>console.log(how.padEnd(8),step.padEnd(38),v
  await p.evaluate(()=>__XenLiveGrid.set({tuning:'bp',rootHz:220}));await patch({quantizeBpm:96,drumActive:false,bassActive:false});if(!await hush())throw Error('not silent at the start');
 
  /* notes */
- const psy='psylab:factory:Barber Spiral',synth=(hz,k)=>inside(`__xenDirectSynthNote(${k},${hz},${JSON.stringify(psy)},.3,null,{gateMs:400,holdKeyId:'second-player'})`);
+ const psy='psylab:factory:Barber Spiral',synth=(hz,k)=>inside(`__xenDirectSynthNote({sound:${JSON.stringify(psy)},keyboard:${k},hz:${hz},volume:.3,opts:{gateMs:400,holdKeyId:'second-player'}})`);
  await synth(330,true);judge('Note: Psy Lab synth','inside','__xenDirectSynthNote',await level(900),await hush());
  const nodal=await inside(`(async()=>{const s=__XenLiveStemSource.get(),i=__XenNodalModel.normalize(__xenNodalFactoryInstrument('nodal:factory:troodle')),h=await __XenNodalLive.createPlayer(s.ctx,s.roleGains.main,{acquire:()=>__XenNodalInstallation.current.acquireVoice(1)});await h.prepare(i);const n=h.noteOn(i,{frequency:330,velocity:.8,durationSec:.5},s.ctx.currentTime+.05);window.__nodalPlayer=h;return n?'ok':'ERROR note refused'})()`).catch(e=>'ERROR '+e.message.split('\n')[0].slice(0,140));
  if(nodal!=='ok'){failed++;note('Note: Nodal synth','FAILED','__XenNodalLive.createPlayer',nodal)}else{judge('Note: Nodal synth, at a given time','inside','__XenNodalLive.createPlayer / noteOn',await level(1200),await hush());await p.evaluate(()=>__nodalPlayer.dispose())}

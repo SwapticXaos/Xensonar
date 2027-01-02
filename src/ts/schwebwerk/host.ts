@@ -2,6 +2,8 @@
 import { engineModule, PARTIALS, type Params, type VoiceView } from './engine';
 import { LOOPS } from './simd';
 import { wasmFromText } from '../core/wasmModule';
+import { laneGain } from '../live/directSynthAdapter';
+import type { NormalizedTrigger } from '../live/synthRegistry';
 import { particleField, type Particles } from './particleField';
 import * as sounds from './sounds';
 
@@ -30,10 +32,6 @@ interface Cursor {
 }
 /** The two poles of the Live Room's Timbre Gradient at one X position, each 0..1. Both 0 = off. */
 interface Tint { wire: number; shine: number }
-interface Request {
-  lane?: Lane; keyId?: string; id: string; hz: number; velocity?: number; rawVelocity?: number; macro?: number | null; tint?: Tint | null;
-  pointer?: boolean; isPreview?: boolean; isHoldPulse?: boolean; holdIntervalMs?: number; gateMs?: number;
-}
 declare const __xenMultitrackBridge: { current: { ensureAudioReady(): Promise<AudioContext>; getMasterInput(c: AudioContext): AudioNode } | null };
 interface LaneTap { kind: string; family?: string; node: AudioNode }
 declare const __XenLoopRec: {
@@ -131,15 +129,11 @@ let epoch = 0, queue: Extract<WorkletCommand, { t: 'on' }>[] = [], watcher: ((v:
 /** Long memory of the landscape as the audio thread last reported it, while the editor is open. */
 export let worn: Float32Array | null = null;
 const chosen: (string | null)[] = [null, null, null], motion = [0, 0, 0], tints: Tint[] = LANES.map(() => ({ wire: 0, shine: 0 })), gain = [1, 1, 1];
-const NOMINAL_VOL: readonly number[] = [0.3, 0.3, 0.165];
 const laneScale = [1, 1, 1];
 let volumeListener: (() => void) | null = null;
 export function onVolume(fn: (() => void) | null) { volumeListener = fn; }
 function volumeScale(hand: number): number {
-  if (!cursor?.laneVolume) return 1;
-  const v = cursor.laneVolume(LANES[hand]);
-  if (typeof v !== 'number' || !Number.isFinite(v)) return 1;
-  return Math.max(0, Math.min(1, v)) / NOMINAL_VOL[hand];
+  return laneGain(LANES[hand], cursor?.laneVolume?.(LANES[hand]));
 }
 export function laneVolume(lane: Lane): number {
   const h = LANES.indexOf(lane);
@@ -360,11 +354,8 @@ export function prepare(lane: Lane, id: string) {
   void ensure().catch(() => {});
   return true;
 }
-export function trigger(q: Request) {
-  const rawLane = q.lane ?? 'wave';
-  const lane = (rawLane === ('klaviatur' as string) ? 'keyboard' : rawLane === ('wellenstart' as string) ? 'wave' : rawLane) as Lane;
-  const h = LANES.indexOf(lane), hz = Number(q.hz);
-  if (h < 0 || !(hz > 0) || !Number.isFinite(hz)) return false;
+export function trigger(q: NormalizedTrigger) {
+  const { lane, hz } = q, h = LANES.indexOf(lane);
   if (chosen[h] !== sounds.canonicalId(q.id) && !prepare(lane, q.id)) return false;
   syncVolumes();
   const preview = q.isPreview === true, keyId = q.keyId ?? (preview ? 'prev' : `n${serial}`), k = key(lane, keyId);
@@ -373,10 +364,7 @@ export function trigger(q: Request) {
   const at = anchor();
   if (at !== sentAnchor) { sentAnchor = at; for (let i = 0; i < 3; i++) { const m = setMessage(i); if (m && node) send(m); } }
   sendGround();
-  const ms = typeof q.gateMs === 'number' && Number.isFinite(q.gateMs) && q.gateMs > 0 ? q.gateMs : NaN;
-  const gate = preview ? (ms || 520) / 1000 : lane === 'particle' ? (ms || 220) / 1000
-    : q.isHoldPulse || Number.isFinite(ms) ? (ms || Math.max(40, Math.min((q.holdIntervalMs || 240) * 0.72, 420))) / 1000
-    : lane === 'wave' && !q.pointer ? 0.6 : 0;
+  const gate = (q.lengthMs ?? 0) / 1000;
   const played = !preview && lane !== 'particle';
   if (played && lane === 'keyboard') setGain(1, expression());
   if (played && !raf) { octave = octaveWanted(); wheel = 1; before = cursor?.hz() ?? 0; arrowAt = -1e9; }
@@ -392,13 +380,7 @@ export function trigger(q: Request) {
       : '';
   const n = reuseKey ? repeated.get(reuseKey) ?? ++serial : ++serial;
   const hasLaneGain = !!cursor?.laneVolume;
-  const baseVel = hasLaneGain && typeof q.rawVelocity === 'number' && Number.isFinite(q.rawVelocity)
-    ? q.rawVelocity
-    : typeof q.velocity === 'number' && Number.isFinite(q.velocity)
-      ? q.velocity
-      : typeof q.rawVelocity === 'number' && Number.isFinite(q.rawVelocity)
-        ? q.rawVelocity
-        : 0.8;
+  const baseVel = hasLaneGain ? q.rawVelocity : q.velocity;
   if (!hasLaneGain && baseVel <= 0) return false;
   // The notes of a Hold pattern ring into each other: a little less of each.
   send({ t: 'on', id: n, hz: first, vel: Math.max(0.03, Math.min(1.2, baseVel)) * (q.isHoldPulse ? 0.75 : 1), hand: h, gate });

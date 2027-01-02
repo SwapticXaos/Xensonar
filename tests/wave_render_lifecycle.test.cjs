@@ -7,7 +7,7 @@ const path = require('node:path');
 const vm = require('node:vm');
 
 const ROOT = path.resolve(__dirname, '..');
-const DSP_SRC = fs.readFileSync(path.join(ROOT, 'src/post-oct/015c-xen-wave-dsp-w01.js'), 'utf8');
+const DSP_SRC = require('./helpers/wave_dsp_source.cjs').WAVE_DSP_SOURCE;
 const FX_SRC = fs.readFileSync(path.join(ROOT, 'src/post-oct/015d-xen-wave-ui-fx-and-transport-w01.js'), 'utf8');
 const OVERLAY_SRC = fs.readFileSync(path.join(ROOT, 'src/post-oct/015d-xen-wave-ui-overlays-and-edits-w01.js'), 'utf8');
 

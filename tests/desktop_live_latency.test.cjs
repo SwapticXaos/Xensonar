@@ -2313,7 +2313,7 @@ test('Wave Editor Desktop VST3/LV2/AU native session, offline render, browser is
   const localSrvCpp = fs.readFileSync(path.join(__dirname, '..', 'native/desktop/Source/LocalServer.cpp'), 'utf8');
   const mainCpp = fs.readFileSync(path.join(__dirname, '..', 'native/desktop/Source/Main.cpp'), 'utf8');
   const bridgeJs = fs.readFileSync(path.join(__dirname, '..', 'native/desktop/Resources/desktop_bridge.js'), 'utf8');
-  const dspJs = fs.readFileSync(path.join(__dirname, '..', 'src/post-oct/015c-xen-wave-dsp-w01.js'), 'utf8');
+  const dspJs = require('./helpers/wave_dsp_source.cjs').WAVE_DSP_SOURCE;
   const uiJs = require('./helpers/load_section.cjs').readWaveUiMain();
   const spaintJs = require('./helpers/load_section.cjs').readSpaintMain();
 

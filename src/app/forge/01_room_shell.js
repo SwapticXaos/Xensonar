@@ -575,12 +575,12 @@ function REe() {
               __xenDirectSynthKeyCtx.code === "NumpadEnter")
               ? "Enter"
               : undefined;
-          __xenDirectSynthNote(
-            __keyboardIngress,
-            __directHz,
-            __directSound,
-            __keyboardIngress ? Tt.current.keyboardMixVolume : fa.current.volume,
-            {
+          __xenDirectSynthNote({
+            sound: __directSound,
+            keyboard: __keyboardIngress,
+            hz: __directHz,
+            volume: __keyboardIngress ? Tt.current.keyboardMixVolume : fa.current.volume,
+            field: {
               x: Number.isFinite(Lt?.waveLaunchX) ? Lt.waveLaunchX : dO(xn).cursorX,
               width: vr,
               tOn: Tt.current.waveTimbreGradientEnabled,
@@ -588,7 +588,7 @@ function REe() {
               vOn: Tt.current.waveVolumeGradientEnabled,
               vMode: Tt.current.waveVolumeGradientX
             },
-            {
+            opts: {
               ...Lt,
               isPreview: __isPreview,
               isHoldPulse: !__isPreview && (Lt?.isHoldPulse === true || __thunderActive),
@@ -596,7 +596,7 @@ function REe() {
               gateMs: Number.isFinite(Lt?.gateMs) ? Lt.gateMs : __previewGateMs,
               holdKeyId: Lt?.holdKeyId || __enterKeyId
             }
-          );
+          });
           return;
         }
       }
@@ -2022,10 +2022,8 @@ function REe() {
       } catch {}
     };
   }, [i, Gr]);
-  const __laneVolRef = P.useRef({ wave: 0.22, keyboard: 0.3, particle: 0.165 });
-  __laneVolRef.current.wave = Number.isFinite(ym) ? ym : 0.22;
-  __laneVolRef.current.keyboard = typeof et.keyboardMixVolume === "number" && Number.isFinite(et.keyboardMixVolume) ? et.keyboardMixVolume : 0.3;
-  __laneVolRef.current.particle = typeof et.particleVolume === "number" && Number.isFinite(et.particleVolume) ? et.particleVolume : 0.165;
+  const __laneVolRef = P.useRef(/** @type {Record<string, number>} */ ({}));
+  __laneVolRef.current = __XenTs_directSynthAdapter.laneVolumes(ym, et.keyboardMixVolume, et.particleVolume);
   /* ROOM5-12 / MOD-SYNTH-01: the cursor of the Live Room drives glissando for Psy Lab, Desktop VST3 MPE, and custom synths */ P.useEffect(() => {
     const __cursorApi = {
       hz: () => Qa(dO(xn).cursorY),

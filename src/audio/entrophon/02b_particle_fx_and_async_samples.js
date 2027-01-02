@@ -960,16 +960,9 @@ function Wwe(/** @type {Xen.Props<'transientRuntime'>} */ e, t) {
 }
 function qwe(/** @type {Xen.Props<'transientRuntime'>} */ e, /** @type {import('../../ts/live/particleVoice').ParticleHit} */ t) {
   const nodalId = t.presetOverride ?? e.particlePreset;
-  const laneGainProvider =
-    typeof nodalId === "string" &&
-    ((typeof __XenSynthRegistry !== "undefined" &&
-      __XenSynthRegistry.getCapabilities?.(nodalId)?.gainMode === "lane-gain") ||
-      nodalId.startsWith("schwebwerk:") ||
-      nodalId.startsWith("holomorph:"));
-  const excitationVolume =
-    laneGainProvider && typeof t.excitation === "number"
-      ? t.excitation * PARTICLE_REFERENCE_VOLUME
-      : t.volume;
+  // A synth with its own lane bus gets the collision strength without the particle level, which its bus applies.
+  const laneBus = __XenSynthRegistry.getCapabilities(nodalId)?.gainMode === "lane-gain";
+  const excitationVolume = __XenTs_directSynthAdapter.particleLevel(t, laneBus);
   if (
     e.ctx.state === "closed" ||
     !Number.isFinite(t.freq) ||
@@ -1071,39 +1064,20 @@ function qwe(/** @type {Xen.Props<'transientRuntime'>} */ e, /** @type {import('
     typeof nodalId === "string" &&
     __XenSynthRegistry.isDirectProvider(nodalId)
   ) {
-    const pVel = Math.max(0.04, Math.min(1, a * 2.6));
-    const pRawVel =
-      laneGainProvider
-        ? pVel
-        : typeof t.excitation === "number" && Number.isFinite(t.excitation)
-          ? Math.max(0.04, Math.min(1, t.excitation * PARTICLE_REFERENCE_VOLUME * 2.6))
-          : pVel;
-    const isPrev = n === "preview";
-    const pGateMs =
-      t.sustainExtended === true
-        ? 680
-        : Number.isFinite(t.previewDurationSec)
-          ? Math.max(120, /** @type {number} */ (t.previewDurationSec) * 1000)
-          : isPrev
-            ? 380
-            : 220;
-    const pKeyId = isPrev ? "prev" : Number.isInteger(t.agentIndex) ? "a" + t.agentIndex : void 0;
-    const ok = __XenSynthRegistry.trigger({
-      lane: "particle",
-      keyId: pKeyId,
-      id: nodalId,
-      hz: t.freq,
-      velocity: pVel,
-      rawVelocity: pRawVel,
-      when: t.when,
-      impact: t.impactPosition
-        ? rZ(t.impactPosition.x, t.impactPosition.y, e.particleGradientX, e.particleGradientY)
-        : undefined,
-      gateMs: pGateMs,
-      isPreview: isPrev,
-      held: t.sustainExtended === true,
-      sourceKind: n
-    });
+    const ok = __XenSynthRegistry.trigger(
+      __XenTs_directSynthAdapter.adaptParticleHit(
+        t,
+        {
+          id: nodalId,
+          laneBus,
+          isPreview: n === "preview",
+          impact: t.impactPosition
+            ? rZ(t.impactPosition.x, t.impactPosition.y, e.particleGradientX, e.particleGradientY)
+            : undefined
+        },
+        a
+      )
+    );
     return { dispatched: ok, admitted: ok };
   }
   const o = xwe(

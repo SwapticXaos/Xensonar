@@ -5,7 +5,7 @@ const path = require('node:path');
 const vm = require('node:vm');
 
 function loadDspEngine() {
-  const dspSrc = fs.readFileSync(path.resolve(__dirname, '../src/post-oct/015c-xen-wave-dsp-w01.js'), 'utf8');
+  const dspSrc = require('./helpers/wave_dsp_source.cjs').WAVE_DSP_SOURCE;
   const blobStore = new Map();
   let nextUrlId = 0;
 

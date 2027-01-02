@@ -56,7 +56,9 @@ const instrument={sourceFenceId:'sample:A',getLiveParticlePreset:()=> 'sample:B'
     cwe:()=>({dispatchRequest:{sourceKind:'particle',presetRoute:{kind:'sample'}},bodyVoiceBudget:1,transientPlan:{}}),
     bwe(){},wwe:ports=>(deliveredPorts=ports),Wwe:(_ports,request)=>{delivered=request;},
     sk(){},Swe:()=>'',__XenAudioProbe:undefined,Math,Number};
+  ingress.__XenSynthRegistry={getCapabilities:()=>null,isDirectProvider:()=>false};
   vm.createContext(ingress);
+  vm.runInContext(require('./helpers/direct_synth_adapter.cjs').DIRECT_SYNTH_ADAPTER,ingress);
   vm.runInContext(fn(/function\s+qwe\s*\(/, /function\s+Qwe\s*\(/)+'\nthis.dispatch=qwe;',ingress);
   const inState={ctx,particlePreset:'sample:A',guardState:{},fx:{},
     getAuxTargets:()=>({}),getMainOutput:()=>({}),

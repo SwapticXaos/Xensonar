@@ -21,7 +21,7 @@ const __XenSchwebwerk=(()=>{
  const call=(/** @type {string} */ name)=>(...args)=>chunk?.host[name](...args);
  __XenSynthRegistry.register({
   id:'schwebwerk',label:'Aetherloom',order:45,prefix:PREFIX,builtin:true,directDispatch:true,
-  capabilities:{envelope:'sustained',pitchMode:'hz',gainMode:'lane-gain',supportsScheduledWhen:false,targets:['wave','keyboard','particle'],supportsHoldPattern:true,supportsGlide:true,supportsPan:false,maxParticleVoices:6},
+  capabilities:{envelope:'sustained',pitchMode:'hz',gainMode:'lane-gain',targets:['wave','keyboard','particle'],supportsHoldPattern:true,supportsGlide:true,supportsPan:false,maxParticleVoices:6},
   entries,
   canonicalId:id=>id===PREFIX+'factory:Wechsellicht'?PREFIX+'factory:Chromaflux':id,
   warm(lane,id){const ok=load().host.prepare(lane,id);chunk.editor.laneChanged(lane,id);return ok},
