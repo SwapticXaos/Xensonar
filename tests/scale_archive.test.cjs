@@ -5,7 +5,7 @@ const test=require('node:test'),assert=require('node:assert/strict'),fs=require(
 const ROOT=path.resolve(__dirname,'..'),read=f=>fs.readFileSync(path.join(ROOT,f),'utf8'),plain=x=>JSON.parse(JSON.stringify(x));
 const scala=read('src/myzel/01c_scala_tuning_and_workbench.js');
 const box={location:{protocol:'file:'},console,TextDecoder,Blob,DecompressionStream,Uint8Array,Intl};vm.createContext(box);
-vm.runInContext(scala.slice(0,scala.indexOf('function __xenScalaImport('))+read('src/scalearchive/01_archive.js')+read('src/scalearchive/02_starter.js')+';globalThis.A={readScaleZip,scaleRow,describeScale,findScales,archiveRows,starterRows,scaleFile,parse:__xenScalaParse}',box);
+vm.runInContext(scala.slice(0,scala.indexOf('function __xenScalaImport('))+read('src/scalearchive/01_archive.js')+read('src/scalearchive/02_starter.js')+';globalThis.A={readScaleZip,scaleRow,describeScale,foldScale,findScales,archiveRows,starterRows,scaleFile,parse:__xenScalaParse}',box);
 const A=box.A,starter=A.starterRows().map(r=>A.describeScale(r,'starter')),pitches=name=>{const s=starter.find(x=>x.name===name);assert.ok(s,name);const q=A.parse(A.scaleFile(s),name);return [...q.stepCents,q.periodCents]};
 const cents=r=>1200*Math.log2(r),has=(name,c,tol=.01)=>assert.ok(pitches(name).some(x=>Math.abs(x-c)<tol),`${name} has ${c}: ${pitches(name)}`);
 function zip(files){
@@ -46,8 +46,17 @@ test('damaged or foreign files are refused with a reason',async()=>{
 test('the archive next to the page: the real file is complete, unchanged and readable',{skip:!fs.existsSync(path.join(ROOT,'public/scales/scales.zip'))},async()=>{
  const data=fs.readFileSync(path.join(ROOT,'public/scales/scales.zip'));assert.equal(require('node:crypto').createHash('sha256').update(data).digest('hex'),'d2218f2fa6acd3b11c116e0626bd178af927636e2ed26d0ab7a4c27741b97b9a');
  const rows=(await A.readScaleZip(data.buffer.slice(data.byteOffset,data.byteOffset+data.length))).map(f=>A.scaleRow(f.name,f.text));assert.equal(rows.length,5401);assert.ok(rows.every(Boolean));
- const scales=rows.map(r=>A.describeScale(r,'archive')),refused=scales.filter(s=>s.problem);assert.equal(refused.length,2,refused.map(s=>s.name+': '+s.problem).join('; '));
+ const scales=rows.map(r=>A.describeScale(r,'archive')),refused=scales.filter(s=>s.problem);assert.deepEqual(plain(refused.map(s=>s.name)),[],'every scale of the archive can be a grid');
+ for(const s of scales){const row=s.foldFirst?s.folded:s.written,q=A.parse(A.scaleFile(row),row.name);assert.equal(s.tones,q.stepCents.length);if(s.foldFirst){assert.equal(q.ignored,0,s.name);assert.ok(q.periodCents<2000,s.name)}}
+ const by=n=>scales.find(s=>s.name===n);assert.ok(by('solar').foldFirst);assert.equal(by('solar').tones,9);assert.ok(!by('cet88d').foldFirst,'equal steps stay as they are');assert.ok(!by('mbira_gondo').foldFirst);
+ console.log('folded first:',scales.filter(s=>s.foldFirst).length);
  assert.match(read('.github/workflows/deploy-pages.yml'),/cp -r public\/scales _site\/scales/);
+});
+test('lists of pitches over many octaves are moved into one; ratios stay ratios, usual scales stay as they are',()=>{
+ const fold=p=>A.foldScale({name:'x',description:'X',pitches:p})?.pitches??null;
+ assert.equal(fold('3/2 2/1'),null);assert.equal(fold('5/3 3/1'),null);assert.equal(fold('100.0 701.955'),null);
+ assert.equal(fold('2/1 3/1 5/1 7/1 11/1'),'5/4 11/8 3/2 7/4 2/1');assert.equal(fold('5/2 1/6 3/1'),'3/2 5/2 3/1','the tritave stays the period');
+ assert.equal(fold('-498.045 5/2 2/1'),'5/4 701.95500 2/1');assert.equal(fold('1300.0 4800.0 6100.5'),'100.00000 100.50000 2/1');
 });
 test('search and filters',()=>{
  const scales=[...starter,...[['zarlino','Ptolemy / Zarlino, tempérament','9/8 5/4 4/3 3/2 5/3 15/8 2/1'],['down','goes down','4/5 1/2'],['odd','with 3/1 inside','3/1 3/2 2/1']].map(([name,description,pitches])=>A.describeScale({name,description,pitches},'archive'))];
@@ -55,5 +64,5 @@ test('search and filters',()=>{
  assert.equal(find({}).length,scales.length);assert.deepEqual(find({text:'zarlino'}),['zarlino','Meantone 2/7 comma','odd'].filter(n=>n!=='odd'));assert.deepEqual(find({text:'TEMPERAMENT ptolemy'}),['zarlino']);
  assert.deepEqual(find({period:'tritave'}),['Bohlen-Pierce just','Bohlen-Pierce Lambda']);assert.deepEqual(find({from:'40',to:'43'}),['41 equal','43 equal','Partch 43']);
  assert.ok(find({just:true}).every(n=>!/equal|Meantone/.test(n)));assert.equal(find({sort:'tones',source:'starter'})[0],'5 equal');
- assert.match(scales.find(s=>s.name==='down').problem,/period/);assert.ok(!find({period:'other'}).includes('down'));
+ const down=scales.find(s=>s.name==='down');assert.equal(down.written,null);assert.equal(down.folded.pitches,'8/5 2/1');assert.equal(down.problem,'');
 });

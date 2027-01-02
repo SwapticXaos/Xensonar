@@ -36,3 +36,23 @@ In Textfeldern der Grid Workbench gingen Leertaste, Pfeiltasten, Pos1 und Ende n
 ## Größe
 
 `index.html`: 11,31 MB. Budget von 11,3 auf 11,35 MB angehoben.
+
+## SCALE-ARCHIVE-02: Skalen über viele Oktaven, Pfeiltasten
+
+**Problem.** Manche Dateien des Archivs sind keine sich wiederholende Skala, sondern eine Liste von Tonhöhen (`solar`: acht
+Töne über zehn Oktaven). Das Raster des Live Rooms zeigt drei Oktaven, also fehlten die meisten Töne; beim Vorhören lagen
+sie über dem Hörbereich.
+
+**Lösung.** `foldScale` (`src/scalearchive/01_archive.js`) legt jeden Ton in dieselbe Oktave. Hat die Skala eine übliche
+eigene Periode (1100 bis 2000 Cent, z. B. Tritave), bleibt diese. Verhältnisse bleiben exakte Verhältnisse, doppelte Töne
+fallen zusammen. Diese Form steht zuerst, wenn
+- die Datei als Raster gar nicht lesbar ist (Periode nicht aufsteigend),
+- Töne außerhalb der Periode liegen (sie gingen beim Import bisher verloren), oder
+- die Periode breiter als drei Oktaven ist und die Stufen nicht gleich groß sind.
+
+Im Archiv von Scala betrifft das 78 von 5.401 Skalen. Mit **In one octave / As written** lässt sich umschalten; auch andere
+Skalen ab etwa zwei Oktaven (z. B. Mbira) bieten beides, dort steht die Originalform zuerst. „Use now“ im Live Room stellt
+den Modus auf Chromatic, damit alle Töne offen sind.
+
+**Tasten.** ↑ ↓, Bild auf/ab, Pos1/Ende wandern durch die Liste (auch aus dem Suchfeld: ↑ ↓ und Bild auf/ab), Enter spielt vor.
+Der Live Room bekommt diese Tasten nicht.

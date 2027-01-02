@@ -785,7 +785,7 @@ function U6({
           __wbTab === "modes"
             ? u.jsx(XenModeWorkbench, { currentTuning: t })
             : __wbTab === "archive"
-            ? u.jsx(__xenLoadChunk("scale-archive").Panel, { onImported: ue, onUse: oe })
+            ? u.jsx(__xenLoadChunk("scale-archive").Panel, { onImported: ue, onUse: oe, live: !s })
             : u.jsxs("div", {
                 className:
                   "mt-4 grid min-h-0 flex-1 gap-4 overflow-hidden lg:grid-cols-[minmax(17rem,0.9fr)_minmax(18rem,1fr)_minmax(23rem,1.05fr)]",
