@@ -110,7 +110,13 @@ export interface SongSources {
   pan?: Record<string, number> | null;
   entrophon?: { version: 1; configs: Record<'wave' | 'particle' | 'spectral', any> };
   /** Own instruments travel with the song, so it sounds the same in another library. */
-  definitions?: { version: 1; nodal: Record<string, Xen.NodalInstrument>; entrophon: Record<string, any> };
+  definitions?: {
+    version: 1;
+    nodal: Record<string, Xen.NodalInstrument>;
+    entrophon: Record<string, any>;
+    /** Holomorph, Aetherloom, Psy Lab, Classic. An app from before this field ignores it and plays its library. */
+    synths?: import('./songSounds').SongSounds;
+  };
   /** null = the bass was removed on purpose. */
   bass?: SongBass | null;
   drone?: { version: 1; params: Partial<LiveDroneParams>; volume?: number | null };

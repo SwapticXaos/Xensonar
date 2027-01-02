@@ -84,7 +84,7 @@ function fixture(initialData, items = [
     setWaveSoundPreset:v=>{wavePreset=v},setWaveSoundEnabled:v=>{waveEnabled=v},setWaveSoundVolume:v=>{waveVolume=v}};
   const attach=()=>context.__bridge.attach(owner);
   if(!deferAttach)attach();
-  vm.runInContext(read('sessions/v2-session-store.js')+'\nglobalThis.__store=__createXenMetaSessionStore(storage,__XenQuick);',context);
+  vm.runInContext(require('./helpers/direct_synth_adapter.cjs').SONG_SOUNDS+read('sessions/v2-session-store.js')+'\nglobalThis.__store=__createXenMetaSessionStore(storage,__XenQuick);',context);
   context.__XenMetaSessions=context.__store;
   return {context,s:context.__store,quick,storage,mixes,applied,roomUpdates,disk,items,panValues,attackValues,selectedByKind,attach,
     getWave:()=>({preset:wavePreset,enabled:waveEnabled,volume:waveVolume}),

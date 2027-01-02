@@ -95,7 +95,7 @@ const __holoPanel = (() => {
   const model = {
     title: 'Holomorph', accent: '#8fe6d2', fallback: __XenHolomorph.DEFAULT_ID,
     about: 'A tone is a point that runs around a circle. Poles bend its path, again and again, without moving the pitch. Its relatives stand on tones of your tuning.',
-    sounds: () => S.list().map((s) => ({ id: S.prefix + s.id, name: s.name })),
+    sounds: () => S.list().map((s) => ({ id: S.prefix + s.id, name: s.name })), status: (id) => (S.isFromSong(id) ? 'From the song' : ''),
     name: (id) => S.find(id)?.name ?? null, isOwn: S.isOwn, isEdited: S.isEdited, params: S.params, saved: (id) => S.find(id)?.params,
     edit: S.edit, commit: S.commit, saveAs: S.saveAs, remove: S.remove, exportText: S.exportText, importText: S.importText,
     problem: (id) => S.problem(id),

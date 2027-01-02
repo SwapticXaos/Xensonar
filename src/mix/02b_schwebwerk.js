@@ -18,6 +18,7 @@ const __XenSchwebwerk=(()=>{
   }catch{}
   return cache=list}
  window.addEventListener('storage',event=>{if(event.key!==KEY&&event.key!==null)return;cache=[];chunk?.sounds.forget();chunk?.host.refresh();__XenSynthRegistry.changed()});
+ __XenTs_songSounds.songSounds.subscribe(replaced=>{if(replaced)chunk?.host.refresh()});
  const call=(/** @type {string} */ name)=>(...args)=>chunk?.host[name](...args);
  __XenSynthRegistry.register({
   id:'schwebwerk',label:'Aetherloom',order:45,prefix:PREFIX,builtin:true,directDispatch:true,
@@ -34,7 +35,8 @@ const __XenSchwebwerk=(()=>{
   panic:call('panic'),
   bindCursor(cursor){bound=cursor;chunk?.host.bindCursor(cursor)},
   arrowKey:call('arrowKey'),
-  syncVolumes:call('syncVolumes')
+  syncVolumes:call('syncVolumes'),
+  songSound(_,id){const {sounds}=load(),sound=sounds.current(id);return sound&&{id:sounds.canonicalId(id),name:sound.name,params:sound.params}}
  });
  return Object.freeze({PREFIX,FACTORY_NAMES,entries,load,loaded:()=>chunk});
 })();

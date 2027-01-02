@@ -100,9 +100,9 @@ function build() {
   const state = el('p', { aria: { role: 'status' } });
   const notes: (() => void)[] = [];
   const update = () => {
-    const edited = sounds.isEdited(o.id), fixed = sounds.isFactory(o.id);
+    const edited = sounds.isEdited(o.id), song = sounds.isFromSong(o.id), fixed = !sounds.isOwn(o.id);
     reset.disabled = !edited; save.disabled = !edited || fixed;
-    state.textContent = edited ? 'Changed' : fixed ? 'Factory sound' : 'Saved';
+    state.textContent = song ? 'From the song' : edited ? 'Changed' : fixed ? 'Factory sound' : 'Saved';
     for (const f of notes) f();
   };
   const changed = () => { if (!sounds.edit(o.id, { ...params })) state.textContent = 'The browser refused to store this change.'; host.refresh(); update(); };

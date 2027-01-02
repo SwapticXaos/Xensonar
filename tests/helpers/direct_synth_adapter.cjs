@@ -1,6 +1,9 @@
 'use strict';
-// JavaScript of the direct-synth contract (`__XenTs_directSynthAdapter`), for tests that run the synth registry or a provider on their own.
+// JavaScript of the modules the synth registry stands on, for tests that run it or a provider on their own:
+// the note contract (`__XenTs_directSynthAdapter`) and the sounds of the open song (`__XenTs_songSounds`).
 const path = require('node:path');
 const { compileOne } = require('../../tools/ts_module.cjs');
+const compile = (file) => compileOne(path.join(__dirname, '../../src/ts/live', file));
 
-exports.DIRECT_SYNTH_ADAPTER = compileOne(path.join(__dirname, '../../src/ts/live/directSynthAdapter.ts'));
+exports.SONG_SOUNDS = compile('songSounds.ts');
+exports.DIRECT_SYNTH_ADAPTER = compile('directSynthAdapter.ts') + '\n' + exports.SONG_SOUNDS;

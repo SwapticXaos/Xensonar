@@ -151,6 +151,11 @@ const __XenClassicSounds = (() => {
       return { id: 'classic-own', duration: Math.max(0.03, moved(s.length, m.length, b, h)), attack: Math.max(0.0005, moved(s.attack, m.attack, b, h)), q: Math.max(0.3, moved(s.q, m.q, b, h)), highpassHz: moved(s.low, m.low, b, h), lowpassHz: moved(s.high, m.high, b, h),
         noiseGain: s.noise + h * s.noiseHard, bodyGain: s.level, voices: s.voices.map((v) => ({ type: v.type, ratio: v.ratio + b * v.brighter, gain: v.gain, detuneCents: v.detune, delay: v.delay })) };
     },
+    /** Sound of a lane as a song keeps it; `null` for every other text. */
+    songSound(/** @type {string} */ lane, /** @type {string} */ text) {
+      const s = store.find(known.has(text) ? text : (lane === 'particle' ? 'particle:' : 'wave:') + text);
+      return s && { id: PREFIX + s.id, name: s.name, params: store.params(s.id) };
+    },
     /** Id in the store for a sound of a lane; null = no Classic sound. */
     storeId(/** @type {string} */ lane, /** @type {any} */ soundId) {
       if (known.has(soundId)) return soundId;

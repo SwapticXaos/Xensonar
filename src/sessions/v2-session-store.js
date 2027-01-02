@@ -235,6 +235,7 @@ function __xenSongSourcesSafe(value){
  if(sources?.definitions){const value=sources.definitions;
   if(value.version!==1||!value.nodal||!value.entrophon||[value.nodal,value.entrophon].some(bank=>typeof bank!=='object'||Array.isArray(bank))||
    Object.keys(value.nodal).length+Object.keys(value.entrophon).length>48)throw Error('Invalid song instrument definitions.');
+  if(value.synths)value.synths=__XenTs_songSounds.normalizeSongSounds(value.synths);
  }
  return sources;
 }
@@ -332,7 +333,9 @@ function __xenSongPerformanceSafe(raw,items,rollbackOnly=false){
  return {version:2,entries:rows,sources,...hold,...instrumentEnvelope,...(deskClean?{desk:deskClean}:{}),materialPlacement:{primaryId:placement.primaryId,secondaryIds:[...placement.secondaryIds],primaryMuted:placement.primaryMuted,enabled:placement.enabled,
   ...(placement.activationOrder?{activationOrder:[...placement.activationOrder]}:{})},mixer:cleanMixer};
 }
-function __xenSongPerformanceCapture(/** @type {Xen.SessionItem[]} */ items,rollbackOnly=false,/** @type {Xen.SongPerformance | null | undefined} */ previous=null){
+/* `library`: the song keeps the synth sounds it uses. The copy this browser keeps of its own work does without: its library is at hand
+ and may already be newer. */
+function __xenSongPerformanceCapture(/** @type {Xen.SessionItem[]} */ items,rollbackOnly=false,/** @type {Xen.SongPerformance | null | undefined} */ previous=null,library=!rollbackOnly){
  if(typeof __XenMaterialVoiceMix!=='undefined'&&__XenMaterialVoiceMix.isSettling?.(items))throw Error('Nudge position is still settling. Please save again after releasing the control.');
  if(typeof __XenMainRoomSessionBridge==='undefined'||!__XenMainRoomSessionBridge.available()||typeof __XenMainRoomSessionBridge.captureSongMix!=='function')throw Error('Song mixer is not ready to capture.');
  const songMix=__XenMainRoomSessionBridge.captureSongMix(items);
@@ -362,7 +365,7 @@ function __xenSongPerformanceCapture(/** @type {Xen.SessionItem[]} */ items,roll
   return {kind:e.kind,id:e.id,mix,
    eq:eq[e.kind+':'+e.id]??null,...(timbre?{timbre}:{})};
  });
- const sources=__XenMainRoomSessionBridge.captureSongSources();
+ const sources=__XenMainRoomSessionBridge.captureSongSources(library);
  return __xenSongPerformanceSafe({version:2,entries,sources,holdEQ:eq.__avalancheBindings??{},
   instrumentEQ:Object.fromEntries(['particle','wave','keyboard'].map(role=>[role,eq[role+':instrument']??__XenEQ.neutral()])),
   materialPlacement:songMix.materialPlacement,mixer:songMix.mixer,
@@ -416,7 +419,7 @@ function __xenSongPerformanceApply(/** @type {Xen.SongPerformance | null | undef
   if(tile?.timbre)cfg.sources.bass.timbre=__xenBassTimbreCapture(tile.timbre);
  }
  if(cfg?.sources)__XenMainRoomSessionBridge.applySongSources(cfg.sources,roomSettings?.nParamsUI);
- else {__xenBassSessionClipInstall(null,null);__XenP36SessionSampleLength.activate(null);__XenLiveSampleProfiles.restore(null);} // Source-less Engage clears Bass clip, sample cap, and Live sample role profiles.
+ else {__xenBassSessionClipInstall(null,null);__XenP36SessionSampleLength.activate(null);__XenLiveSampleProfiles.restore(null);__XenTs_songSounds.songSounds.install({version:1,sounds:{}});} // Source-less Engage clears Bass clip, sample cap, and Live sample role profiles.
 }
 /* LR2: tiny, JSON-safe references; WAV data remains in IndexedDB. */
 /** @param {any} raw @returns {import('../ts/live/sessionStore').SessionTake[]} */
@@ -1017,7 +1020,7 @@ function __createXenMetaSessionStore(/** @type {Storage} */ storage,/** @type {i
    roomSettings:away?away.roomSettings:__XenMainRoomSessionBridge.capture(),
    songPerformance:away?away.songPerformance:__xenSongPerformanceCapture(items,false,
     (identity?.id?state.saved.find(row=>row.id===identity.id)?.songPerformance:null)??
-    (workingRow?.id===identity?.id?workingRow?.songPerformance:null)??state.songPerformance),
+    (workingRow?.id===identity?.id?workingRow?.songPerformance:null)??state.songPerformance,false),
    oneShotFills:__xenOneShotSafe(identity?.id?__XenOneShotAssignments.read(identity.id):workingOneShots??__XenOneShotAssignments.read(null)),
    sessionTakes:identity===state.activePalette?liveTakes():__xenLoopRecSafeTakes(identity?.sessionTakes),
    loopBarEdits:identity===state.activePalette?__XenRackLiveBarEdits.snapshot(items):__xenLoopBarEditsSafe(identity?.loopBarEdits,items),
@@ -1052,6 +1055,7 @@ function __createXenMetaSessionStore(/** @type {Storage} */ storage,/** @type {i
  function startWorkingCopy(){
   if(workingReady||readFailure)return;workingReady=true;
   for(const owner of [quick,__XenEQ,__XenMaterialVoiceMix,__XenMaterialLayers,__XenMaterialPrimarySwitch,__XenPan,__XenOctaves,__XenBassPitch,__XenRootFollowPitch,__XenAttackLanes,__XenRackLiveBarEdits,__XenDrumSessionWorkspace])owner?.subscribe?.(scheduleWorkingCopy);
+  __XenTs_songSounds.songSounds.subscribe(scheduleWorkingCopy);
   if(typeof Kie==='function')Kie(scheduleWorkingCopy);
   if(typeof window!=='undefined')window.addEventListener('pagehide',flushWorkingCopy);
   scheduleWorkingCopy();

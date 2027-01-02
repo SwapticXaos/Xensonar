@@ -18,6 +18,8 @@ const __XenSynthRegistry=(()=>{
  let /** @type {SynthCursor | null} */ cursorApi=null;
 
  const notify=()=>{revision++;for(const fn of listeners){try{fn()}catch{}}};
+ const {songSounds}=__XenTs_songSounds;
+ songSounds.subscribe(replaced=>{if(replaced)notify()});
  /** @type {(value: any, lowest: number, highest: number) => number} not a number = the lowest */
  const clamp=(v,lo,hi)=>Math.max(lo,Math.min(hi,Number.isFinite(v)?v:lo));
 
@@ -133,7 +135,8 @@ const __XenSynthRegistry=(()=>{
    arrowKey:typeof spec.arrowKey==='function'?spec.arrowKey:null,
    /* opens the synth's own sound editor over the Live Room: edit(lane, soundId, choose) */
    edit:typeof spec.edit==='function'?spec.edit:null,
-   canonicalId:typeof spec.canonicalId==='function'?spec.canonicalId:null
+   canonicalId:typeof spec.canonicalId==='function'?spec.canonicalId:null,
+   songSound:typeof spec.songSound==='function'?spec.songSound:null
   });
  }
 
@@ -255,10 +258,32 @@ const __XenSynthRegistry=(()=>{
    if(!p.capabilities.targets.includes(norm))continue;
    try{
     const list=p.entries({lane:norm});
-    if(Array.isArray(list))for(const item of list)if(item&&typeof item.value==='string')out.push(item);
+    if(!Array.isArray(list))continue;
+    const known=new Set();
+    for(const item of list)if(item&&typeof item.value==='string'){known.add(item.value);out.push(item)}
+    // Sounds that only the open song has. Classic lists them itself.
+    if(p.prefix&&p.songSound)for(const [value,sound] of songSounds.entries(p.prefix))
+     if(!known.has(value))out.push({value,label:sound.name+' · Song',hint:p.label+' · from the open song',originLabel:p.label});
    }catch{}
   }
   return out;
+ }
+
+ /** The synth sounds of a song (src/ts/live/songSounds.ts). Without `library` only what an open song brought along:
+  enough for the copy this browser keeps of its own work, where the library is the same anyway and may be newer.
+  @param {Record<string, unknown>} lanes settings by lane @param {boolean} library
+  @returns {import('../ts/live/songSounds').SongSounds} */
+ function captureSongSounds(lanes,library){
+  if(!library)return {version:1,sounds:Object.fromEntries(songSounds.entries())};
+  const /** @type {import('../ts/live/songSounds').SongSounds['sounds']} */ sounds={};
+  for(const [lane,settings] of Object.entries(lanes))for(const text of __XenTs_songSounds.textsIn(settings)){
+   const p=text?resolve(text):null;
+   if(!p?.songSound)continue;
+   const sound=p.songSound(lane,text);
+   if(sound)sounds[sound.id]={name:sound.name,params:sound.params};
+   else if(p.prefix)console.warn('[XenSonar] The song uses a sound that is not in the library:',text);
+  }
+  return __XenTs_songSounds.normalizeSongSounds({version:1,sounds});
  }
 
  /** @param {string} lane @param {any} soundId */
@@ -388,7 +413,7 @@ const __XenSynthRegistry=(()=>{
  register({
   id:'classic',label:'Classic',order:10,builtin:true,
   capabilities:{envelope:'oneshot',pitchMode:'hz',targets:ALL_LANES,supportsHoldPattern:true,supportsPan:lane=>lane==='particle'},
-  match:()=>true,entries:()=>__XenClassicSounds.entries(),edit:openPanel
+  match:()=>true,entries:()=>__XenClassicSounds.entries(),edit:openPanel,songSound:(lane,text)=>__XenClassicSounds.songSound(lane,text)
  });
  register({
   id:'nodal',label:'Nodal',order:20,prefix:'nodal:',builtin:true,alwaysShowGroup:true,
@@ -951,7 +976,7 @@ const __XenSynthRegistry=(()=>{
   listProviders,
   resolve,
   familyOf,
-  getCapabilities,
+  getCapabilities,captureSongSounds,
   canonicalId,
   supportsTarget,
   supportsHold,

@@ -527,13 +527,25 @@ const LiveHost=(()=>{
  const isId=v=>typeof v==='string'&&v.startsWith(PREFIX);
  /* SOUND-PANEL-01: `drafts` = patches that are being changed in the "Edit" window of the Live Room and are not saved yet */
  const drafts=new Map(),bare=id=>isId(id)?id.slice(PREFIX.length):id;
- const saved=id=>{const pid=bare(id);return patches().find(q=>q.id===pid)||null};
+ /* What the open song brought along (src/ts/live/songSounds.ts) counts while it differs from the library. */
+ const songPatch=(/** @type {string} */ id,/** @type {any} */ mine)=>{
+  const bank=__XenTs_songSounds.songSounds,sound=bank.get(PREFIX+bare(id));if(!sound)return null;
+  const params=PM.sanitizePsyParams(PARAMS,RANGES.def,sound.params);
+  if(!mine||JSON.stringify(mine.params)!==JSON.stringify(params))return {...mine,id:bare(id),name:sound.name,params};
+  bank.release(PREFIX+bare(id));return null};
+ const inLibrary=(/** @type {string} */ id)=>{const pid=bare(id);return patches().find(q=>q.id===pid)||null};
+ const isFromSong=(/** @type {string} */ id)=>!!songPatch(id,inLibrary(id));
+ const saved=id=>{const mine=inLibrary(id);return songPatch(id,mine)||mine};
  const find=id=>{const pt=saved(id),params=drafts.get(bare(id));return pt&&params?{...pt,params}:pt};
  function draft(id,params){
   if(params)drafts.set(bare(id),PM.sanitizePsyParams(PARAMS,RANGES.def,params));else drafts.delete(bare(id));
+  renew(id);
+ }
+ function renew(/** @type {string} */ id){
   const pt=find(id);if(!pt)return;
   for(const r of engines.values())if(r.id===id){const next=pt.params.slice();next[37]=r.engine.params[37];r.engine.setAll(next)}/* 37 = the cursor's X */
  }
+ __XenTs_songSounds.songSounds.subscribe((/** @type {boolean} */ replaced)=>{if(replaced)for(const id of new Set([...engines.values()].map(r=>r.id)))if(id)renew(id)});
  const isOwn=id=>(loadStore()?.user||[]).some(q=>q.id===bare(id));
  /** Writes the own patches into the store of Room IV; everything else in it stays. @param {(user: any[]) => any[]} change */
  function writeUser(change){
@@ -544,7 +556,7 @@ const LiveHost=(()=>{
   const own=isOwn(id)&&!name,pt=sanitizePatch({...saved(id),params,...(own?{}:{id:'user:'+uid(),name})});
   if(!own&&(loadStore()?.user.length??0)>=500)throw Error('The library is full (500 sounds).');
   if(!writeUser(user=>own?user.map(q=>q.id===pt.id?pt:q):user.concat(pt)))return null;
-  drafts.delete(bare(id));return PREFIX+pt.id;
+  drafts.delete(bare(id));if(own)__XenTs_songSounds.songSounds.release(PREFIX+pt.id);return PREFIX+pt.id;
  }
  function removePatch(id){if(!isOwn(id)||!writeUser(user=>user.filter(q=>q.id!==bare(id))))return false;drafts.delete(bare(id));return true}
  const entries=()=>patches().map(q=>({value:PREFIX+q.id,label:q.name,hint:'Psy Lab'+(q.grid?' · '+q.grid:'')+' · Live: EQ, Loop-Rec, Particles & Hold Gate-Chop',originLabel:'Psy Lab'}));
@@ -568,7 +580,7 @@ const LiveHost=(()=>{
  function startVoice(lane,keyId,id,hz,vel,macro){const e=engineFor(lane,id);if(!e)return false;if(lane==='particle')enforceParticleCap();if(Number.isFinite(macro)&&e.params[37]!==macro)e.setParam(37,macro);const k=voice(lane,keyId);clearChop(k);const old=active.get(k);if(old)old.e.noteOff(old.n,true);
   const n=++serial;active.set(k,{e,n});e.noteOn(n,hz,vel==null?.8:vel);return true}
  function stopVoice(lane,keyId,/** @type {boolean} */ fast,pointerTap){const k=voice(lane,keyId);clearChop(k);const v=active.get(k);if(v){v.e.noteOff(v.n,fast,pointerTap);active.delete(k)}}
- return{isId,find,saved,draft,isOwn,savePatch,removePatch,PARAMS,GROUPS,entries,factoryNames:()=>FACTORY.map(q=>q.name),
+ return{isId,find,saved,draft,isOwn,isFromSong,savePatch,removePatch,PARAMS,GROUPS,entries,factoryNames:()=>FACTORY.map(q=>q.name),
   prepare(lane,id){const e=engineFor(lane,id,true);if(e)e.ensure().catch(()=>{});return !!e},
   /* PSY-X: the Live Room's X gradient drives the pad regulator of Room IV (param 37, scaled by the patch's own "Pad Y depth"); one value per lane engine, like Room IV's single pad */
   macro(lane,v){const r=engines.get(lane);if(r&&Number.isFinite(v)&&r.engine.params[37]!==v)r.engine.setParam(37,v)},

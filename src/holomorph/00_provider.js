@@ -192,6 +192,10 @@ const __XenHolomorph = (() => {
       return ok;
     },
     syncVolumes,
+    songSound(_, id) {
+      const { library } = load(), sound = library.find(id);
+      return sound && { id: PREFIX + sound.id, name: sound.name, params: library.params(id) };
+    },
     trigger,
     bend: (lane, keyId, hz) => loaded()?.bend(lane, keyId, hz),
     macro: (lane, value) => loaded()?.macro(lane, value),

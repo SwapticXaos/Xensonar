@@ -171,27 +171,51 @@ function read(): Store {
 function write() {
   try { localStorage.setItem(STORE_KEY, JSON.stringify({ format: FORMAT, version: 1, ...read() })); return true; } catch { return false; }
 }
+/** What the open song brought along (src/ts/live/songSounds.ts); the page has one bank, so it is not imported here. */
+declare const __XenTs_songSounds: typeof import('../live/songSounds');
 const bare = (id: string) => {
   const raw = id.startsWith(PREFIX) ? id.slice(PREFIX.length) : id;
   return raw === 'factory:Wechsellicht' ? 'factory:Chromaflux' : raw;
 };
 export const canonicalId = (id: string) => PREFIX + bare(id);
 export const isFactory = (id: string) => bare(id).startsWith('factory:');
+export const isOwn = (id: string) => read().user.some((s) => s.id === bare(id));
 export const all = (): Sound[] => [...FACTORY, ...read().user];
+const inLibrary = (id: string) => all().find((s) => s.id === bare(id)) ?? null;
+/** The song's version of a sound, if it differs from the library. */
+function fromSong(id: string): Sound | null {
+  const key = canonicalId(id), bank = __XenTs_songSounds.songSounds, sound = bank.get(key);
+  if (!sound) return null;
+  const mine = inLibrary(id), params = clean(sound.params);
+  if (!mine || JSON.stringify(read().edits[mine.id] ?? mine.params) !== JSON.stringify(params)) return { id: bare(id), name: sound.name, params };
+  bank.release(key);
+  return null;
+}
+export const isFromSong = (id: string) => !!fromSong(id);
 /** The sound as it was saved. */
-export const saved = (id: string) => all().find((s) => s.id === bare(id)) ?? null;
-/** The sound as it plays now, with changes that are not saved yet. */
+export const saved = (id: string) => inLibrary(id) ?? fromSong(id);
+/** The sound as it plays now: the version of the open song, or the library with changes that are not saved yet. */
 export function current(id: string): Sound | null {
   const s = saved(id);
-  return s && { ...s, params: read().edits[s.id] ?? s.params };
+  return s && (fromSong(id) ?? { ...s, params: read().edits[s.id] ?? s.params });
 }
-export const isEdited = (id: string) => bare(id) in read().edits;
-export function edit(id: string, params: SoundParams) { read().edits[bare(id)] = params; return write(); }
-export function reset(id: string) { delete read().edits[bare(id)]; return write(); }
+export const isEdited = (id: string) => bare(id) in read().edits || (!!inLibrary(id) && isFromSong(id));
+export function edit(id: string, params: SoundParams) {
+  if (isFromSong(id)) { __XenTs_songSounds.songSounds.set(canonicalId(id), params); return true; }
+  read().edits[bare(id)] = params;
+  return write();
+}
+/** Back to the library. */
+export function reset(id: string) {
+  if (isFromSong(id) && inLibrary(id)) { __XenTs_songSounds.songSounds.release(canonicalId(id)); return true; }
+  delete read().edits[bare(id)];
+  return write();
+}
 /** Takes the changes over into an own sound. Factory sounds never change: use `saveAs`. */
 export function commit(id: string) {
-  const s = read().user.find((x) => x.id === bare(id)), e = read().edits[bare(id)];
+  const s = read().user.find((x) => x.id === bare(id)), e = fromSong(id)?.params ?? read().edits[bare(id)];
   if (!s || !e) return false;
+  __XenTs_songSounds.songSounds.release(canonicalId(id));
   s.params = e;
   return reset(id);
 }
@@ -200,7 +224,7 @@ export function saveAs(id: string, name: string): string | null {
   if (!s || read().user.length >= 500) return null;
   const own: Sound = { id: `user:${Date.now().toString(36)}${Math.random().toString(36).slice(2, 7)}`, name: name.trim().slice(0, 60) || 'My sound', params: s.params };
   read().user.push(own);
-  delete read().edits[bare(id)];
+  if (!isFromSong(id)) delete read().edits[bare(id)];
   if (write()) return PREFIX + own.id;
   read().user.pop();
   return null;

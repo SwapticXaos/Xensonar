@@ -113,7 +113,7 @@ async function run() {
     });
     sandbox.globalThis = sandbox;
     sandbox.window = sandbox;
-    vm.runInContext(regSrc + '\nglobalThis.__REG = __XenSynthRegistry;', sandbox, { filename: '01b_synth_registry.js' });
+    vm.runInContext(require('./helpers/direct_synth_adapter.cjs').SONG_SOUNDS + regSrc + '\nglobalThis.__REG = __XenSynthRegistry;', sandbox, { filename: '01b_synth_registry.js' });
     const reg = sandbox.__REG;
 
     // Default state: classic is NOT a direct provider
@@ -629,7 +629,7 @@ async function run() {
     });
     sandbox.globalThis = sandbox;
     sandbox.window = sandbox;
-    vm.runInContext(regSrc + '\nglobalThis.__REG = __XenSynthRegistry;', sandbox, { filename: '01b_synth_registry.js' });
+    vm.runInContext(require('./helpers/direct_synth_adapter.cjs').SONG_SOUNDS + regSrc + '\nglobalThis.__REG = __XenSynthRegistry;', sandbox, { filename: '01b_synth_registry.js' });
     vm.runInContext(nodalDirectSrc + '\nglobalThis.__rflNote = __xenRflNodalNote; globalThis.__rflPlayer = __xenRflNodalPlayer;', sandbox, { filename: '03_nodal_direct.js' });
 
     const refs = { activeNodesRef: { current: new Set() } };

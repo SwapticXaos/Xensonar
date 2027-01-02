@@ -75,6 +75,8 @@ Vorhandene Formeln parallel im Test vergleichen. Zuerst PsyLab als Beispiel für
 
 ### N07 · Einen portablen Holomorph-Song durchgängig beweisen
 
+> Erledigt, für alle vier Familien: `docs/PATCH_SONG-SOUNDS-01.md`.
+
 Zuerst die aktuelle Abweichung mit zwei getrennten Profilen zeigen. In A eigene Variante und verändertes Werkspreset speichern. Song in B ohne lokale Sounds laden. Vor dem ersten Ton aufgelöste Parameter, ID, Version und Warnungen prüfen. Danach einen optionalen Provider-Codec für Holomorph entwickeln. Er kapselt Erfassung, Validierung und Auflösung. Beim Öffnen in einer vorbereiteten Songbank validieren und erst dann gemeinsam übernehmen. Auflösung in allen benutzten Lanes prüfen. Bibliotheksaktualisierung darf einen eingebetteten Stand nicht unbemerkt ersetzen.
 
 **Abnahme** — Hörbare Einstellungen in B identisch. Gleichnamige lokale Sounds bleiben unverändert. V1 bleibt lesbar, unbekannte Versionen und beschädigte Daten führen zu keiner halben Installation. Die vorhandene Grenze von 512.000 JSON-Zeichen berücksichtigen. Kompatibilitäts- und Exportstrategie vor dem dauerhaften Schreiben eines neuen Formats dokumentieren. Rückweg durch abschaltbaren neuen Writer bei erhaltenem Reader.

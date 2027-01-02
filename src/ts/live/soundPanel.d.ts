@@ -42,6 +42,8 @@ export interface SoundStore {
   find(id: any): PanelSound | null;
   isOwn(id: any): boolean;
   isEdited(id: any): boolean;
+  /** Plays as the open song brought it, different from the library. */
+  isFromSong(id: any): boolean;
   params(id: any): any;
   /** Keeps changes apart from the saved sound; `null` = back to it. False = the browser refused to store them. */
   edit(id: any, params: any): boolean;

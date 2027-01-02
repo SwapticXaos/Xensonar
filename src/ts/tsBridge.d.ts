@@ -32,6 +32,7 @@ declare global {
   var __XenTs_psyBassAndForgePatternMath: typeof import('./live/psyBassAndForgePatternMath');
   var __XenTs_quickAccessAndNudgeMath: typeof import('./live/quickAccessAndNudgeMath');
   var __XenTs_rhythmStepPlanner: typeof import('./live/rhythmStepPlanner');
+  var __XenTs_songSounds: typeof import('./live/songSounds');
   var __XenTs_waveStarterAttackMath: typeof import('./live/waveStarterAttackMath');
   var __XenTs_workspaceAndTransport: typeof import('./live/workspaceAndTransport');
   var __XenTs_canonicalCanvasAndPitchMath: typeof import('./melodic/canonicalCanvasAndPitchMath');

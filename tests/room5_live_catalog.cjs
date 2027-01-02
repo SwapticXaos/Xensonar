@@ -9,7 +9,7 @@ const mk=()=>{const box={console,Math,JSON,Object,Array,Number,String,Float32Arr
 const chunkBox=mk();const Chunk=vm.runInContext(require('./helpers/load_section.cjs').readPsyLabRoom(),chunkBox);
 // eager catalog (the file also defines React components; only the two owners at the top are used here)
 const box=mk();box.__xenLoadDeferred=kind=>{assert.equal(kind,'psylab');box.__loads=(box.__loads||0)+1;return Chunk};
-vm.runInContext(read('src/mix/01b_synth_registry.js'),box);
+vm.runInContext(require('./helpers/direct_synth_adapter.cjs').DIRECT_SYNTH_ADAPTER+read('src/mix/01b_synth_registry.js'),box);
 vm.runInContext(read('src/mix/02_performance_catalog.js')+';globalThis.__out={psy:__XenPsyLab,cat:__XenPerformanceCatalog}',box);
 const {psy,cat}=box.__out;
 assert.deepEqual(Array.from(psy.FACTORY_NAMES),Array.from(Chunk.LiveHost.factoryNames()),'eager factory names = chunk FACTORY patches');

@@ -141,7 +141,7 @@ const __XenMainRoomSessionBridge=(()=>{
   // full Main Room snapshot. No live Wave Starter particles or voices are stored.
   readBassTimbre(){return __xenBassTimbreCapture(params())},
   /** @returns {Xen.SongSources | null} */
-  captureSongSources(){
+  captureSongSources(library=true){
    if(!owner)return null;
    const p=/** @type {Xen.LiveParams} */ (params()),pick=(/** @type {RegExp} */ re)=>Object.fromEntries(Object.entries(p).filter(([k,v])=>re.test(k)&&
     (v===null||['boolean','number','string'].includes(typeof v)||Array.isArray(v)&&v.length<=64||
@@ -167,16 +167,20 @@ const __XenMainRoomSessionBridge=(()=>{
     const ids=[],collect=value=>{if(typeof value==='string')ids.push(value);else if(value&&typeof value==='object')for(const nested of Object.values(value))collect(nested);};
     for(const lane of ['particle','waveStarter','keyboard'])collect(result[lane]);
     result.definitions=__XenSongInstrumentDefinitions.capture(ids);
+    const synths=__XenSynthRegistry.captureSongSounds({particle:result.particle,wave:result.waveStarter,keyboard:result.keyboard},library);
+    if(Object.keys(synths.sounds).length)result.definitions.synths=synths;
    }
    if(JSON.stringify(result).length>512000)throw Error('Song input settings exceed 512 KB.');
    return result;
   },
   applySongSources(/** @type {Xen.SongSources | null} */ value,/** @type {Partial<Xen.LiveParams> | null} */ pitchFallback=null){
-   if(!value){__XenP36SessionSampleLength.activate(null);__XenLiveSampleProfiles.restore(null);return true;}
+   if(!value){__XenTs_songSounds.songSounds.install({version:1,sounds:{}});__XenP36SessionSampleLength.activate(null);__XenLiveSampleProfiles.restore(null);return true;}
    const definitions=typeof __XenSongInstrumentDefinitions!=='undefined'?__XenSongInstrumentDefinitions.normalize(value.definitions):null;
    const entrophon=value.entrophon&&typeof __XenEntrophonSongConfig!=='undefined'?__XenEntrophonSongConfig.normalize(value.entrophon):null;
+   const synths=__XenTs_songSounds.normalizeSongSounds(value.definitions?.synths);
    if(!owner||typeof owner.updateNParams!=='function'){pendingSongSources=clone(value);return false;}
    pendingSongSources=null;
+   __XenTs_songSounds.songSounds.install(synths);
    if(definitions)__XenSongInstrumentDefinitions.restore(definitions);
    if(entrophon)__XenEntrophonSongConfig.restore(entrophon);
    const params={waveStarterHoldPitchCents:Array.isArray(pitchFallback?.waveStarterHoldPitchCents)?pitchFallback.waveStarterHoldPitchCents.slice(0,256):[],

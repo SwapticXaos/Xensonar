@@ -410,3 +410,4 @@ song_source_config_p2.test.cjs
 song_instrument_definitions.test.cjs
 wave_render_memory_and_plan.test.cjs
 direct_synth_adapter.test.cjs
+song_sounds.test.cjs

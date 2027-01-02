@@ -112,6 +112,7 @@ const __XenPsyLab=(()=>{
     }
     return ok;
    },
+   songSound(_,id){const patch=host()?.find(id);return patch?{id,name:patch.name,params:patch.params}:null},
    bend:(lane,keyId,hz)=>host(false)?.bend(lane,keyId,hz),
    macro:(lane,v)=>host(false)?.macro(lane,v),
    sustain:on=>api.sustain(on),

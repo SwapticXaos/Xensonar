@@ -6,7 +6,7 @@ const ROOT=path.resolve(__dirname,'..'),read=f=>fs.readFileSync(path.join(ROOT,f
 function shop(stored){
  const disk=new Map(stored?[['k',stored]]:[]),timers=[],on={};let full=false;
  const box={localStorage:{getItem:k=>disk.get(k)??null,setItem:(k,v)=>{if(full)throw new Error('QuotaExceeded');disk.set(k,String(v))}},setTimeout:f=>timers.push(f),clearTimeout:i=>{timers[i-1]=null},addEventListener:(n,f)=>{on[n]=f},crypto:{randomUUID:()=>'id-'+(++box.n)},n:0};
- box.window=box;vm.createContext(box);vm.runInContext(read('src/mix/01c_sound_panel.js')+';globalThis.make=__xenSoundStore;globalThis.panel=__XenSoundPanel',box);
+ box.window=box;vm.createContext(box);vm.runInContext(require('./helpers/direct_synth_adapter.cjs').SONG_SOUNDS+read('src/mix/01c_sound_panel.js')+';globalThis.make=__xenSoundStore;globalThis.panel=__XenSoundPanel',box);
  const spec={storage:'k',format:'f',label:'Test',prefix:'t:',factory:()=>[{id:'factory:One',name:'One',params:{a:1}}],clean:q=>({a:Number.isFinite(q?.a)?Math.max(0,Math.min(10,q.a)):0})};
  return {store:box.make(spec),disk,on,box,later:()=>{for(const f of timers.splice(0))f?.()},fill:v=>{full=v}};
 }
@@ -133,7 +133,7 @@ function sharedShop(initial, specOverride){
    crypto:{randomUUID:()=>'n01-'+(++uuid)}
   };
   box.window=box;vm.createContext(box);
-  vm.runInContext(read('src/mix/01c_sound_panel.js')+';globalThis.make=__xenSoundStore',box);
+  vm.runInContext(require('./helpers/direct_synth_adapter.cjs').SONG_SOUNDS+read('src/mix/01c_sound_panel.js')+';globalThis.make=__xenSoundStore',box);
   const spec=customSpec||specOverride||{
    storage:'k',format:'f',label:'Test',prefix:'t:',
    factory:()=>[{id:'factory:One',name:'One',params:{a:1}},{id:'factory:Two',name:'Two',params:{a:5}}],
@@ -318,7 +318,7 @@ test('N01: cross-family verification with Holomorph (04_library.js) and Classic 
    __XenHolomorph:{refresh(){refreshes++}}
   };
   box.window=box;vm.createContext(box);
-  vm.runInContext(read('src/mix/01c_sound_panel.js')+'\n'+read('src/holomorph/04_library.js')+';globalThis.__holoLibrary=__holoLibrary;',box);
+  vm.runInContext(require('./helpers/direct_synth_adapter.cjs').SONG_SOUNDS+read('src/mix/01c_sound_panel.js')+'\n'+read('src/holomorph/04_library.js')+';globalThis.__holoLibrary=__holoLibrary;',box);
   return {
    lib:box.__holoLibrary,refreshes:()=>refreshes,
    flushTimers:()=>{for(const [id,f] of [...timers.entries()]){timers.delete(id);f()}},

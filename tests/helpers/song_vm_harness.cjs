@@ -151,6 +151,10 @@ function createSongVmContext({ loadBridge = false, loadCompactPacker = false } =
     'numeric-domain-wrappers',
   );
 
+  run(require('./direct_synth_adapter.cjs').SONG_SOUNDS, 'src/ts/live/songSounds.ts');
+  // No synth with a sound store of its own takes part here; tests/song_sounds.test.cjs covers those.
+  run('const __XenSynthRegistry = { captureSongSounds: () => ({ version: 1, sounds: {} }) };', 'synth-registry-stub');
+
   // 2. Real Entrophon config, factory profiles (Yx), and __XenEntrophonSongConfig
   const entrophonVoiceSrc = readSrc('src/runtime/instrument/10_entrophon_and_voice_control.js');
   const entrophonCoreBlock = sliceBetween(

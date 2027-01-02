@@ -231,8 +231,9 @@ function readMultitrackRoom() {
   return readSection('js-020b-xen-room-multitrack');
 }
 
+/** With the song sounds of the main bundle, which the live host asks. */
 function readPsyLabRoom() {
-  return readSection('js-020c-xen-room-psylab');
+  return require('./direct_synth_adapter.cjs').SONG_SOUNDS + '\n' + readSection('js-020c-xen-room-psylab');
 }
 
 function readSpaintChunk() {

@@ -29,6 +29,19 @@ function __xenSoundStore(spec) {
   const rawFind = (/** @type {PanelSound[]} */ list, /** @type {string} */ key) =>
     spec.factory().find((s) => s.id === key) ?? list.find((s) => s.id === key) ?? null;
 
+  /** What the open song brought along under this id, if it differs from the library (src/ts/live/songSounds.ts). */
+  function fromSong(/** @type {string} */ key) {
+    const sound = __XenTs_songSounds.songSounds.get(prefix + key);
+    if (!sound) return null;
+    const mine = rawFind(persistedOwn, key), params = spec.clean(sound.params);
+    if (!mine || !same(effectiveEdit(key) ?? mine.params, params)) return { id: key, name: sound.name, params };
+    __XenTs_songSounds.songSounds.release(prefix + key);
+    return null;
+  }
+  const songOnly = () => __XenTs_songSounds.songSounds.entries(prefix)
+    .filter(([id]) => !rawFind(persistedOwn, bare(id)))
+    .map(([id, sound]) => ({ id: bare(id), name: sound.name + ' · Song', hint: 'from the open song', params: spec.clean(sound.params) }));
+
   function effectiveEdit(/** @type {string} */ key) {
     const op = pending.get(key);
     if (op) return op.kind === 'set' ? op.params : undefined;
@@ -212,9 +225,9 @@ function __xenSoundStore(spec) {
 
   function find(/** @type {any} */ id) {
     load();
-    return rawFind(persistedOwn, bare(id));
+    return rawFind(persistedOwn, bare(id)) ?? fromSong(bare(id));
   }
-  const list = () => { load(); return spec.factory().concat(persistedOwn); };
+  const list = () => { load(); return spec.factory().concat(persistedOwn, songOnly()); };
 
   function freeNameIn(/** @type {PanelSound[]} */ ownList, /** @type {string} */ wanted) {
     const name = text(wanted, 'Own sound');
@@ -235,19 +248,29 @@ function __xenSoundStore(spec) {
     });
   }
 
+  __XenTs_songSounds.songSounds.subscribe((replaced) => { if (replaced) tell(true); });
+
   /** @type {import('../ts/live/soundPanel').SoundStore} */
   const store = {
     prefix, list, find, bare,
     own: () => { load(); return persistedOwn; },
     isOwn: (id) => { load(); return persistedOwn.some((s) => s.id === bare(id)); },
-    isEdited: (id) => { const s = find(id); return !!s && effectiveEdit(s.id) !== undefined; },
-    /** What is heard: pending local change, persisted change, or saved values. */
-    params(id) { const s = find(id); return s ? effectiveEdit(s.id) ?? s.params : null; },
+    isEdited: (id) => { const s = find(id); return !!s && (effectiveEdit(s.id) !== undefined || (!!rawFind(persistedOwn, s.id) && !!fromSong(s.id))); },
+    isFromSong: (id) => { load(); return !!fromSong(bare(id)); },
+    /** What is heard: the version of the open song, pending local change, persisted change, or saved values. */
+    params(id) { const s = find(id); return s ? fromSong(s.id)?.params ?? effectiveEdit(s.id) ?? s.params : null; },
     edit(id, params) {
       const s = find(id);
       if (!s) return false;
       const key = s.id;
       const next = params ? spec.clean(params) : null;
+      if (fromSong(key)) {
+        // The song's version is changed, not the library; "Reset" returns to the library where there is one.
+        if (next) __XenTs_songSounds.songSounds.set(prefix + key, next);
+        else if (rawFind(persistedOwn, key)) __XenTs_songSounds.songSounds.release(prefix + key);
+        tell(false);
+        return true;
+      }
       const existing = pending.get(key);
       const baseSaved = existing ? existing.baseSaved : spec.clean(s.params);
       const baseEdit = existing ? existing.baseEdit : (persistedEdits.has(key) ? spec.clean(persistedEdits.get(key)) : null);
@@ -278,7 +301,12 @@ function __xenSoundStore(spec) {
     },
     commit(id) {
       load();
-      const key = bare(id);
+      const key = bare(id), song = fromSong(key);
+      if (song && persistedOwn.some((s) => s.id === key)) {
+        // Saving takes the song's version over into the library.
+        __XenTs_songSounds.songSounds.release(prefix + key);
+        store.edit(id, song.params);
+      }
       const before = persistedOwn.find((s) => s.id === key);
       const wanted = before ? effectiveEdit(key) : undefined;
       if (!before || wanted === undefined) return false;
@@ -316,8 +344,9 @@ function __xenSoundStore(spec) {
       const s = find(id);
       if (!s) return null;
       const key = s.id;
-      const wanted = effectiveEdit(key) ?? s.params;
-      const hadLocalEdit = pending.has(key) || persistedEdits.has(key);
+      const song = fromSong(key);
+      const wanted = song?.params ?? effectiveEdit(key) ?? s.params;
+      const hadLocalEdit = !song && (pending.has(key) || persistedEdits.has(key));
       const hadConflictBefore = conflicts.has(key);
       const synced = syncFromStorage(false);
       if (!synced.ok) return null;

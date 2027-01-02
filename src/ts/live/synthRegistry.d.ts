@@ -109,6 +109,8 @@ export interface SynthOperations {
   arrowKey(): void;
   /** One and the same id for a sound that has several. */
   canonicalId(soundId: string): string;
+  /** The sound as it plays now, for a song that keeps it. `text` is anything found in the settings of a lane; null = no sound of this family. */
+  songSound(lane: string, text: string): { id: string; name: string; params: unknown } | null;
   /** Opens the synth's own sound editor over the Live Room. `choose` selects another sound for the lane. */
   edit(lane: string, soundId: string, choose: (soundId: string) => void): void;
   /** Notifies direct synths when a Live Room lane Volume slider changes. */

@@ -17,7 +17,7 @@ panelModels.psylab = () => {
     about: 'Three operators bend each other in a ring. A folder, a filter, an endless staircase, tuned crystals, a spiral echo and a chaos walk shape what comes out.',
     sounds: () => host.entries().map((/** @type {any} */ e) => ({ id: e.value, name: e.label })),
     name: (id) => host.saved(id)?.name ?? null, isOwn: (id) => host.isOwn(id), isEdited: (id) => psyKept.has(id),
-    status: (id) => (psyKept.has(id) ? 'Changed, not saved' : host.isOwn(id) ? 'Saved' : 'Factory sound'),
+    status: (id) => (psyKept.has(id) ? 'Changed, not saved' : host.isFromSong(id) ? 'From the song' : host.isOwn(id) ? 'Saved' : 'Factory sound'),
     params(id) { const list = psyKept.get(id) ?? host.saved(id)?.params; return list ? named(list) : null; },
     saved: (id) => named(host.saved(id).params),
     sections: () => host.GROUPS.map((/** @type {string[]} */ [id, title, note], /** @type {number} */ i) => ({

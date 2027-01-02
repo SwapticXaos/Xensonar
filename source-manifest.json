@@ -229,6 +229,7 @@
         "src/instruments/00_diagnostics.js",
         "src/mix/01_pan.js",
         "src/ts/live/directSynthAdapter.ts",
+        "src/ts/live/songSounds.ts",
         "src/mix/01b_synth_registry.js",
         "src/mix/02_performance_catalog.js",
         "src/mix/01c_sound_panel.js",
