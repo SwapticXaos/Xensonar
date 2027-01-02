@@ -1,6 +1,6 @@
 /* HOLOMORPH-01 · AudioWorklet, one engine per lane of the Live Room, and the host the lanes play through.
    An engine enters the lane input (__XenLiveLane): instrument EQ, Loop-Rec and stems hear it like every other synth. */
-function holoWorklet(/** @type {typeof createHolomorphKernel} */ create, /** @type {{ lo: number[]; hi: number[]; def: number[] }} */ ranges) {
+function holoWorklet(/** @type {typeof createHolomorphKernel} */ create, /** @type {{ lo: number[]; hi: number[]; def: number[] }} */ ranges, /** @type {WebAssembly.Module | null} */ simd) {
   // One silent rehearsal per AudioWorkletGlobalScope. The first real note on ANY
   // lane retires it, so no additional rehearsal voices compete with live audio.
   let primed = false, played = false;
@@ -9,7 +9,7 @@ function holoWorklet(/** @type {typeof createHolomorphKernel} */ create, /** @ty
   class XenHolomorphProcessor extends AudioWorkletProcessor {
     constructor(/** @type {any} */ options) {
       super();
-      this.kernel = create(sampleRate, ranges);
+      this.kernel = create(sampleRate, ranges, simd);
       this.kernel.setAll(options?.processorOptions?.params, true);
       this.alive = true;
       this.turn = 0;
@@ -17,7 +17,7 @@ function holoWorklet(/** @type {typeof createHolomorphKernel} */ create, /** @ty
       this.rehearsal = /** @type {import('../ts/holomorph/holomorph').HolomorphKernel | null} */ (null);
       if (!primed) {
         primed = true;
-        this.rehearsal = create(sampleRate, ranges);
+        this.rehearsal = create(sampleRate, ranges, simd);
         for (let i = 0; i < 5; i++) this.rehearsal.noteOn(i + 1, 110 * (i + 1), 0.8);
       }
       this.port.onmessage = (event) => this.receive(event.data);
@@ -63,7 +63,7 @@ function holoWorklet(/** @type {typeof createHolomorphKernel} */ create, /** @ty
   }
   registerProcessor('xen-holomorph-v1', XenHolomorphProcessor);
 }
-const holoModuleCode = () => '(' + holoWorklet.toString() + ')(' + createHolomorphKernel.toString() + ',' + JSON.stringify(HOLO_RANGES) + ');';
+const holoModuleCode = () => '(' + holoWorklet.toString() + ')(' + createHolomorphKernel.toString() + ',' + JSON.stringify(HOLO_RANGES) + ',(' + __XenTs_wasmModule.wasmFromText.toString() + ')(' + JSON.stringify(HOLO_WASM) + '));';
 /** @type {WeakMap<BaseAudioContext, Promise<void>>} */
 const holoModules = new WeakMap();
 function holoLoadModule(/** @type {BaseAudioContext} */ ctx) {

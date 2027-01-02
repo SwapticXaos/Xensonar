@@ -347,3 +347,34 @@ declare global {
   var __XenMaterialStore: { saveMaterialLink?: (payload: any) => Promise<any> } | undefined;
   var __xenAddWorkletModule: (ctx: AudioContext, code: string) => Promise<void>;
 }
+
+/** A clip edge, fade handle or whole clip under the pointer. `base` is the project before the drag: every step is computed from it. */
+export interface MultitrackClipDrag {
+  readonly id: string;
+  /** Track the clip came from. */
+  readonly from: string;
+  /** Left / right edge, stretch left / right, fade in / out. */
+  readonly mode: 'move' | 'l' | 'r' | 'sl' | 'sr' | 'fi' | 'fo';
+  readonly x: number;
+  readonly start: number;
+  readonly len: number;
+  readonly inBeat: number;
+  readonly fi: number;
+  readonly fo: number;
+  readonly copy: boolean;
+  readonly base: MultitrackProject;
+  /** Clips of the group that move together. */
+  readonly gids: string[] | null;
+  moved: boolean;
+  target: string;
+  /** Animation frame that will apply `pending`; 0 = none. */
+  raf: number;
+  pending: { x: number; y: number } | null;
+  lastKey: string;
+  /** Id of the copy. */
+  cid?: string;
+  /** Group copy: old id → new id. */
+  cmap?: Record<string, string>;
+  /** Beats the group was moved by. */
+  dd?: number;
+}

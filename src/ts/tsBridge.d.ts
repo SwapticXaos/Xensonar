@@ -6,6 +6,7 @@ declare global {
   var __XenTs_bassDawTools: typeof import('./bass/bassDawTools');
   var __XenTs_numeric: typeof import('./core/numeric');
   var __XenTs_units: typeof import('./core/units');
+  var __XenTs_wasmModule: typeof import('./core/wasmModule');
   var __XenTs_carrierBindingAndViewportMath: typeof import('./forge/carrierBindingAndViewportMath');
   var __XenTs_carrierNoteProjection: typeof import('./forge/carrierNoteProjection');
   var __XenTs_carrierOutputRouting: typeof import('./forge/carrierOutputRouting');

@@ -56,6 +56,22 @@ export type HolomorphMessage =
   | { t: 'alloff' }
   | { t: 'dispose' };
 
+/** The loops of the kernel that touch every sample, and their buffers. Twice: as SIMD code and in JavaScript. `args` carries the numbers of each call. */
+export interface HolomorphLoops {
+  /** Real and imaginary part of the seven layers (and of the weave source, where JavaScript runs). */
+  zx: Float64Array[];
+  zy: Float64Array[];
+  noise: Float64Array;
+  mixL: Float64Array;
+  mixR: Float64Array;
+  args: Float64Array;
+  circle(layer: number, samples: number): void;
+  abyss(three: number, samples: number): void;
+  /** `source` = layer whose signal shifts the poles, -1 = none. */
+  fold(layer: number, source: number, breathe: number, samples: number): void;
+  mix(layer: number, samples: number): void;
+}
+
 export interface HolomorphKernel {
   NV: number;
   NL: number;

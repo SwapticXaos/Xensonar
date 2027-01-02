@@ -115,6 +115,7 @@ function browserStorage() {
     async delete(id) { if (typeof indexedDB !== 'undefined') await store.delete(id); },
   };
 }
+/** @param {{ debounceMs?: number; maxLatencyMs?: number; store: Xen.ForgeStore; runtime: any; prepareDonor: (source: any) => Promise<any>; storage: Partial<import('../../ts/runtime/recordStore').RecordStore> & Pick<import('../../ts/runtime/recordStore').RecordStore, 'get' | 'put'> }} args */
 function createExperimentStatePersistenceController(args) {
 const debounceMs = Math.max(100, args.debounceMs ?? 900);
 const maxLatencyMs = Math.max(debounceMs, args.maxLatencyMs ?? 4000);
@@ -168,7 +169,7 @@ if (v?.donorSource?.assetId) live.add(v.donorSource.assetId);
 const orphans = candidates.filter(id => !live.has(id));
 if (!orphans.length) return;
 if (typeof args.storage.putMany === 'function') await args.storage.putMany([], orphans);
-else for (const id of orphans) await args.storage.delete(id);
+else for (const id of orphans) await /** @type {(id: string) => Promise<void>} */ (args.storage.delete)(id);
 } catch (_) { /* best-effort orphan GC must never break an already committed save */ }
 };
 /* STAB-01: an AUTOMATIC save (debounced after store changes, every few seconds while working) rotates the last-good backup at most
@@ -431,6 +432,7 @@ fn();
 return { start, restore, saveNow, scheduleSave, status, dispose };
 }
 let activeController = null;
+/** @param {{ debounceMs?: number; maxLatencyMs?: number; store: Xen.ForgeStore; runtime: any; prepareDonor: (source: any) => Promise<any>; storage?: Partial<import('../../ts/runtime/recordStore').RecordStore> & Pick<import('../../ts/runtime/recordStore').RecordStore, 'get' | 'put'> }} args */
 function attachExperimentStatePersistence(args) {
 activeController?.dispose();
 activeController = createExperimentStatePersistenceController({ ...args, storage: args.storage ?? browserStorage() });

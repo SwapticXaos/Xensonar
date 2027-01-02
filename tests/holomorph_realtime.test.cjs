@@ -4,6 +4,8 @@ const test = require('node:test'), assert = require('node:assert/strict');
 const fs = require('node:fs'), path = require('node:path'), vm = require('node:vm');
 const { readSection } = require('./helpers/load_section.cjs');
 const source = name => fs.readFileSync(path.resolve(__dirname, '../src', name), 'utf8');
+const { compileOne } = require('../tools/ts_module.cjs');
+const wasmModule = compileOne(path.resolve(__dirname, '../src/ts/core/wasmModule.ts'));
 const preset = 'holomorph:factory:Glass Orbit';
 function room() {
   const nodes = [], volumes = { wave: .3, keyboard: .3, particle: .165 };
@@ -29,6 +31,7 @@ function room() {
     }
   };
   vm.createContext(box);
+  vm.runInContext(wasmModule, box);
   box.__xenLoadChunk = () => vm.runInContext(readSection('js-042-xen-chunk-holomorph'), box);
   vm.runInContext(source('mix/01c_sound_panel.js') + '\n' + source('holomorph/00_provider.js') + '\nglobalThis.holo = __XenHolomorph;', box);
   box.provider.bindCursor({ laneVolume: lane => volumes[lane], expression: () => .2 });

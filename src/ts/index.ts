@@ -7,6 +7,7 @@
 
 export * as numeric from './core/numeric';
 export * as units from './core/units';
+export * as wasmModule from './core/wasmModule';
 export * as roomBus from './runtime/roomBus';
 export * as coreContracts from './runtime/coreContracts';
 export * as versionedStore from './runtime/versionedStore';

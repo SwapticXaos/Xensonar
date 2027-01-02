@@ -35,6 +35,11 @@ export interface SpectralAnalysis {
   [part: string]: any;
 }
 
+/** Edit fields as the core reads them: per name one map (frames × ROWS) for every channel. Lift slots: lx/ly/lg, lx1/ly1/lg1 … */
+export interface WarpFields {
+  [name: string]: Float32Array[];
+}
+
 /** A run of columns whose picture or composite is out of date; null = nothing. */
 export interface ColumnSpan {
   c0: number;

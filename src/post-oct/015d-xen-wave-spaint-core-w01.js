@@ -16,6 +16,8 @@
 /** @typedef {import('../ts/wave/spectralPaint').HarmonyVoice} HarmonyVoice */
 /** @typedef {import('../ts/wave/spectralPaint').PitchCluster} PitchCluster */
 /** @typedef {import('../ts/wave/spectralPaint').ComplexSpectrum} ComplexSpectrum */
+/** @typedef {import('../ts/wave/spectralPaint').SpectralAnalysis} SpectralAnalysis */
+/** @typedef {import('../ts/wave/spectralPaint').WarpFields} WarpFields */
 function makeSpectralPaintCore(cfg){
  const N=(cfg&&cfg.N)||2048,LOG2N=Math.round(Math.log2(N)),HOP=(cfg&&cfg.HOP)||512,K=N/2+1,ROWS=512,MIN_HZ=30,TAPER=2,TAU=2*Math.PI,LOBE=4;
  /** @param {number} x @param {number} a @param {number} b */ const clamp=(x,a,b)=>x<a?a:x>b?b:x;
@@ -54,8 +56,8 @@ function makeSpectralPaintCore(cfg){
   return {a,b,first,frames,inFirst,inLast};
  }
  /** 0 … 1 edit strength of frame m (0 where the window reaches outside the session) */
- function taper(lay,/** @type {number} */ m){if(m<lay.inFirst||m>lay.inLast)return 0;return clamp(Math.min(m-lay.inFirst+1,lay.inLast-m+1)/(TAPER+1),0,1)}
- const frameCentre=(lay,m)=>lay.first+m*HOP+N/2;
+ function taper(/** @type {SpectralAnalysis['lay']} */ lay,/** @type {number} */ m){if(m<lay.inFirst||m>lay.inLast)return 0;return clamp(Math.min(m-lay.inFirst+1,lay.inLast-m+1)/(TAPER+1),0,1)}
+ const frameCentre=(/** @type {SpectralAnalysis['lay']} */ lay,/** @type {number} */ m)=>lay.first+m*HOP+N/2;
  /** analysis of the session. excerpt = {start (absolute sample), channels:[Float32Array]} must contain [a−N, b+N] where the file has it */
  function analyze(excerpt,sampleRate,a,/** @type {number} */ b){
   const lay=layout(a,b),M=lay.frames,chans=excerpt.channels,C=Math.min(2,chans.length),off=excerpt.start,len=chans[0].length;
@@ -82,7 +84,7 @@ function makeSpectralPaintCore(cfg){
  const LIFT_SLOTS=Object.freeze([['lx','ly','lg'],['lx1','ly1','lg1'],['lx2','ly2','lg2'],['lx3','ly3','lg3']]);
  const LIFT_FIELD_NAMES=Object.freeze(LIFT_SLOTS.flat());
  const FIELD_DEFAULTS=Object.freeze({gain:1,dy:0,dx:0,lx:0,ly:0,lg:0,lx1:0,ly1:0,lg1:0,lx2:0,ly2:0,lg2:0,lx3:0,ly3:0,lg3:0,lv:0,pin:0,add:0,grain:.5,blur:0,gate:0,smear:0,dodge:0,phase:0,width:0,freeze:0});
- function createFields(an,names=['gain','dy','dx']){const n=an.lay.frames*ROWS,out={};for(const name of names){out[name]=[];for(let c=0;c<an.channels;c++){const f=new Float32Array(n);if(FIELD_DEFAULTS[name])f.fill(FIELD_DEFAULTS[name]);out[name].push(f)}}return out}
+ function createFields(/** @type {SpectralAnalysis} */ an,names=['gain','dy','dx']){const n=an.lay.frames*ROWS,/** @type {WarpFields} */ out={};for(const name of names){out[name]=[];for(let c=0;c<an.channels;c++){const f=new Float32Array(n);if(FIELD_DEFAULTS[name])f.fill(FIELD_DEFAULTS[name]);out[name].push(f)}}return out}
  /** @param {number} x */ const wrap=x=>x-TAU*Math.round(x*INV_TAU);
  /** resynthesis of the session with the edit fields → {channels:[Float32Array(b−a)], peak, nonFinite} */
  /* MORPH-BASS-01: the phase warp at N 2048 has 23 Hz bins — bass partials (55 Hz and its harmonics) are not resolved, a morph smears
@@ -92,7 +94,7 @@ function makeSpectralPaintCore(cfg){
     Both corrections are DIFFERENCES to the original, so untouched cells stay bit-exact, and outside the 8192 range nothing changes. */
  const BASS_FC=400,BASS_W=300,BASS_MAX_SEC=30;
  const bassCores=new Map();
- function bassHop(an,fields,/** @type {string[]} */ names,opts){
+ function bassHop(/** @type {SpectralAnalysis} */ an,/** @type {WarpFields} */ fields,/** @type {string[]} */ names,opts){
   const {lay}=an,first=lay.inFirst,last=lay.inLast;
   for(const name of names){
    for(const channel of fields[name]){
@@ -113,7 +115,7 @@ function makeSpectralPaintCore(cfg){
   }
   return 4*HOP;
  }
- function bassCorrected(an,fields,opts){
+ function bassCorrected(/** @type {SpectralAnalysis} */ an,/** @type {WarpFields} */ fields,opts){
   const {lay,channels:C,sampleRate:sr}=an,M=lay.frames;
   const warpNames=['dy','dx',...LIFT_FIELD_NAMES].filter(n=>fields[n]?.[0]);if(!warpNames.length)return null;
   const act=(arr,/** @type {number} */ m)=>{const o=m*ROWS;for(let r=0;r<ROWS;r++)if(arr[o+r]!==0)return true;return false};
@@ -173,7 +175,7 @@ function makeSpectralPaintCore(cfg){
     time-stretching stay sharp without pre-echo while untouched cells remain bit-exact. */
  const HIGH_FC=4500,HIGH_W=2000,HIGH_MAX_SEC=30;
  let _highCore=null;
- function highCorrected(an,fields,opts){
+ function highCorrected(/** @type {SpectralAnalysis} */ an,/** @type {WarpFields} */ fields,opts){
   const {lay,channels:C,sampleRate:sr}=an,M=lay.frames;
   if(N<2048||HOP<512||sr<22050)return null;
   const timeNames=['dx','lx','lx1','lx2','lx3'].filter(n=>fields[n]?.[0]);if(!timeNames.length)return null;
@@ -221,7 +223,7 @@ function makeSpectralPaintCore(cfg){
   return {channels:main.channels,peak,nonFinite,high:{a:a1,b:b1}};
  }
  /** frames whose high-weighted energy (L + R) rises steeply (attacks, cached) */
- function frameRise(an){
+ function frameRise(/** @type {SpectralAnalysis} */ an){
   if(an._rise)return an._rise;const {lay,spec,channels:C}=an,M=lay.frames,E=new Float64Array(M);let mx=0;
   for(let m=0;m<M;m++){const o=m*K;let e=0;for(let c=0;c<C;c++){const r=spec[c].re,i=spec[c].im;for(let k=1;k<K;k++)e+=(r[o+k]*r[o+k]+i[o+k]*i[o+k])*k}E[m]=e;if(e>mx)mx=e}
   /* an attack rises STEEPLY: ≥ 4 dB within one hop where it starts (a tremolo or a swell rises 6 dB per window, but not that fast);
@@ -229,7 +231,9 @@ function makeSpectralPaintCore(cfg){
   const R=new Uint8Array(M);for(let m=4;m<M;m++){const up=E[m]>4*E[m-4]&&E[m]>mx*1e-8;R[m]=up&&(E[m]>2.5*E[m-1]||R[m-1]&&E[m]>=E[m-1])?1:0}
   return an._rise=R;
  }
- function render(an,fields,opts={}){
+ /** What the phase warp remembers per channel and bin (sf = source frame of the bin: a time morph reads another frame). */
+ const warpState=()=>({ovm:new Int32Array(K).fill(-9),ovp:new Float64Array(K),ph:new Float64Array(K),warped:new Uint8Array(K),was:new Uint8Array(K),mag:new Float64Array(K),om:new Float64Array(K),src:new Int32Array(K),sf:new Int32Array(K),yr:new Float64Array(K),yi:new Float64Array(K),de:new Float64Array(K),dt:new Float64Array(K),prevDt:new Float64Array(K),ge:new Float64Array(K),os:new Float64Array(K),ks:new Float64Array(K),rf:new Float64Array(K),argNow:new Float64Array(K),argPrev:new Float64Array(K),magNow:new Float64Array(K),magPrev:new Float64Array(K),haveNow:-1,havePrev:-1,lastM:-2,lp:new Float64Array(K),off:new Float64Array(K),lk:new Int32Array(K),rz:new Int32Array(K).fill(-1e9)});
+ function render(/** @type {SpectralAnalysis} */ an,/** @type {WarpFields} */ fields,opts={}){
   if(opts.highBand===true&&!opts._diffBand&&!opts._diffHigh&&opts.engine!=='painterly'&&N>=2048&&an.excerpt){const r=highCorrected(an,fields,opts);if(r)return r}
   if(opts.bass!==false&&!opts._diffBand&&!opts._diffHigh&&opts.engine!=='painterly'&&N<4096&&an.excerpt){const r=bassCorrected(an,fields,opts);if(r)return r}
   const {lay,spec,channels:C,sampleRate:sr}=an,M=lay.frames,len=an.b-an.a,ax=axis(sr);
@@ -273,10 +277,9 @@ function makeSpectralPaintCore(cfg){
   const ipd=!!opts.ipdLock&&C===2;
   const acc=[];for(let c=0;c<C;c++)acc.push(new Float64Array(len));const wsum=new Float64Array(len);
   // per channel state of the warped bins (sf = source frame of the bin: time morph reads another frame)
-  const st=[];for(let c=0;c<C;c++)st.push({ovm:new Int32Array(K).fill(-9),ovp:new Float64Array(K),ph:new Float64Array(K),warped:new Uint8Array(K),was:new Uint8Array(K),mag:new Float64Array(K),om:new Float64Array(K),src:new Int32Array(K),sf:new Int32Array(K),yr:new Float64Array(K),yi:new Float64Array(K),de:new Float64Array(K),dt:new Float64Array(K),prevDt:new Float64Array(K),ge:new Float64Array(K),os:new Float64Array(K),ks:new Float64Array(K),rf:new Float64Array(K),
-   argNow:new Float64Array(K),argPrev:new Float64Array(K),magNow:new Float64Array(K),magPrev:new Float64Array(K),haveNow:-1,havePrev:-1,lastM:-2,lp:new Float64Array(K),off:new Float64Array(K),lk:new Int32Array(K),rz:new Int32Array(K).fill(-1e9)});
+  const st=Array.from({length:C},warpState);
   // source phases & magnitudes of a whole frame, computed once per frame and channel when a warp needs them (the previous frame is kept)
-  const phases=(S,s,/** @type {number} */ m)=>{
+  const phases=(/** @type {ReturnType<typeof warpState>} */ S,/** @type {ComplexSpectrum} */ s,/** @type {number} */ m)=>{
    if(S.haveNow===m)return;
    const sRe=s.re,sIm=s.im;
    if(S.haveNow===m-1&&m>0){
@@ -899,7 +902,7 @@ function makeSpectralPaintCore(cfg){
    return any;
   };
   const OPT={add:0,blur:0,gate:0,smear:0,dodge:0,phase:0,freeze:0},has=(/** @type {string} */ n)=>!!fields[n]?.[0],REF=(N/4)*.125,DLY=6,ECHO=.55;
-  const colActive=(arr,/** @type {number} */ m,/** @type {number} */ def)=>{const o=m*ROWS;for(let r=0;r<ROWS;r++)if(arr[o+r]!==def)return true;return false};/* gate may be negative (lift) */
+  const colActive=(/** @type {Float32Array} */ arr,/** @type {number} */ m,/** @type {number} */ def)=>{const o=m*ROWS;for(let r=0;r<ROWS;r++)if(arr[o+r]!==def)return true;return false};/* gate may be negative (lift) */
   const hash=(/** @type {number} */ m,/** @type {number} */ k,/** @type {number} */ c)=>{let h=(m*73856093^k*19349663^c*83492791)>>>0;h=Math.imul(h^h>>>15,2246822507)>>>0;h=Math.imul(h^h>>>13,3266489909)>>>0;return ((h^h>>>16)>>>0)/4294967296};
   const post=[];for(let c=0;c<C;c++)post.push({frz:has('freeze')?{arg:new Float64Array(K),prev:new Float64Array(K),on:new Uint8Array(K),held:new Float64Array(K),hp:new Float64Array(K),om:new Float64Array(K),last:-9,cont:false}:null,mag:new Float64Array(K),ph:new Float64Array(K),prev:has('blur')?new Float64Array(K):null,
    ring:has('smear')?Array.from({length:DLY},()=>new Float64Array(K)):null,echo:has('smear')?Array.from({length:DLY},()=>new Float64Array(K)):null,live:0});
@@ -951,7 +954,7 @@ function makeSpectralPaintCore(cfg){
   /** one warped layer of a frame → S.yr / S.yi (true when it changed anything). The background layer reads gain (default 1, times
       1 − lv: the place a Space-Lift vacated) and pin (protection mask); a lift layer (mask) reads its weight lg (default 0) and its
       own backward displacement (lx / ly) — the same Phase-Warp, so a lifted patch keeps its partial shapes and coherent phase wherever it is carried. */
-  const warpLayer=(SS,/** @type {number} */ c,/** @type {number} */ m,/** @type {number} */ tau,/** @type {number} */ fo,/** @type {number} */ mo,g,dy,dx,lv,/** @type {boolean} */ mask,pinF)=>{
+  const warpLayer=(/** @type {ReturnType<typeof warpState>[]} */ SS,/** @type {number} */ c,/** @type {number} */ m,/** @type {number} */ tau,/** @type {number} */ fo,/** @type {number} */ mo,/** @type {Float32Array} */ g,/** @type {Float32Array} */ dy,/** @type {Float32Array | null} */ dx,/** @type {Float32Array | null} */ lv,/** @type {boolean} */ mask,/** @type {Float32Array | null} */ pinF)=>{
     const s=spec[c],sRe=s.re,sIm=s.im,S=SS[c];let fe=false;
     if(S.lastM!==m-1){S.warped.fill(0);S.prevDt.fill(0)}else S.prevDt.set(S.dt);
     S.lastM=m;
@@ -1283,15 +1286,14 @@ function makeSpectralPaintCore(cfg){
   /* MORPH-CROSS-01: support up to 4 independent crossing Space-Lift layers (lx/ly/lg + lx1..3/ly1..3/lg1..3), each with its own
      independent phase-vocoder state so multiple lifted spectral bands can cross over and through each other cleanly. */
   const hasLv=!!fields.lv?.[0];
-  const mkState=()=>({ovm:new Int32Array(K).fill(-9),ovp:new Float64Array(K),ph:new Float64Array(K),warped:new Uint8Array(K),was:new Uint8Array(K),mag:new Float64Array(K),om:new Float64Array(K),src:new Int32Array(K),sf:new Int32Array(K),yr:new Float64Array(K),yi:new Float64Array(K),de:new Float64Array(K),dt:new Float64Array(K),prevDt:new Float64Array(K),ge:new Float64Array(K),os:new Float64Array(K),ks:new Float64Array(K),rf:new Float64Array(K),argNow:new Float64Array(K),argPrev:new Float64Array(K),magNow:new Float64Array(K),magPrev:new Float64Array(K),haveNow:-1,havePrev:-1,lastM:-2,lp:new Float64Array(K),off:new Float64Array(K),lk:new Int32Array(K),rz:new Int32Array(K).fill(-1e9)});
   const activeLifts=[];
   for(const [lxN,lyN,lgN] of LIFT_SLOTS){
    if(!fields[lgN]?.[0])continue;
    if(!fields[lxN]?.[0])fields[lxN]=Array.from({length:C},()=>new Float32Array(M*ROWS));
    if(!fields[lyN]?.[0])fields[lyN]=Array.from({length:C},()=>new Float32Array(M*ROWS));
-   activeLifts.push({lx:fields[lxN],ly:fields[lyN],lg:fields[lgN],st:Array.from({length:C},mkState)});
+   activeLifts.push({lx:fields[lxN],ly:fields[lyN],lg:fields[lgN],st:Array.from({length:C},warpState)});
   }
-  const fuseLayer=(S,Lc)=>{
+  const fuseLayer=(/** @type {ReturnType<typeof warpState>} */ S,/** @type {ReturnType<typeof warpState>} */ Lc)=>{
    let hasOverlap=false;
    for(let k=1;k<KL-1;k++){
     const mb=Math.hypot(S.yr[k],S.yi[k]),ml=Math.hypot(Lc.yr[k],Lc.yi[k]);
@@ -1412,7 +1414,7 @@ function makeSpectralPaintCore(cfg){
   for(let k=0;k<K;k++){const lr=yl.yr[k],li=k===0||k===K-1?0:yl.yi[k],rr=yr?yr.yr[k]:0,ri=yr&&k>0&&k<K-1?yr.yi[k]:0;re[k]=lr-ri;im[k]=-(li+rr);if(k>0&&k<N/2){re[N-k]=lr+ri;im[N-k]=-(rr-li)}}
   fft();
  }
- function griffinLim(an,/** @type {Map<number, any>} */ edited,/** @type {Float64Array[]} */ acc,/** @type {Float64Array} */ wsum,iterations){
+ function griffinLim(/** @type {SpectralAnalysis} */ an,/** @type {Map<number, any>} */ edited,/** @type {Float64Array[]} */ acc,/** @type {Float64Array} */ wsum,iterations){
   const {lay,spec,channels:C}=an,M=lay.frames,Lf=(M-1)*HOP+N,origin=lay.first,ALPHA=.82,invN=1/N;
   // un-normalised OLA of ALL frames (original where untouched) and the window-square sum
   const sig=[];for(let c=0;c<C;c++)sig.push(new Float64Array(Lf));const ws=new Float64Array(Lf);
@@ -1850,7 +1852,7 @@ function makeSpectralPaintCore(cfg){
  /** partial tracking over an analysed session (L+R power summed): per frame the spectral peaks (≥ −floorDb under the frame maximum,
      parabolic on dB → sub-bin frequency), linked from frame to frame by the nearest frequency within ±maxCents (one frame gap allowed);
      tracks shorter than minFrames are dropped. → [{id, m0, f:Float32Array (Hz), a:Float32Array (linear magnitude), med (Hz)}] (frames = session columns) */
- function partials(an,{floorDb=54,maxPeaks=48,maxCents=65,minFrames=5,hpss=/** @type {Float32Array | null} */ (null)}={}){
+ function partials(/** @type {SpectralAnalysis} */ an,{floorDb=54,maxPeaks=48,maxCents=65,minFrames=5,hpss=/** @type {Float32Array | null} */ (null)}={}){
   const {lay,spec,channels:C,sampleRate:sr}=an,binHz=sr/N,lo=Math.max(2,Math.ceil(MIN_HZ/binHz)),hi=Math.min(K-2,Math.floor(maxHz(sr)/binHz));
   const pw=new Float64Array(K),done=[],active=[],energy=new Float64Array(lay.frames);let id=0;
   for(let m=lay.inFirst;m<=lay.inLast;m++){
@@ -1878,7 +1880,7 @@ function makeSpectralPaintCore(cfg){
   out.energy=energy;/* frame energy (skeleton: a glide that smears the spectrum keeps sounding) */return out;
  }
  /** fast root & observed scale-degree estimate from skeleton voices (works on short selections down to 0.5 s where full 4 s analysis cannot run) */
- function quickTonalEstimate(an,period=1200){
+ function quickTonalEstimate(/** @type {SpectralAnalysis} */ an,period=1200){
   const tracks=partials(an),sk=skeleton(tracks,an.lay.frames,{maxNotes:6}),NN=sk.maxNotes,M=an.lay.frames;
   const obs=[];
   for(let m=0;m<M;m++){
@@ -1917,7 +1919,7 @@ function makeSpectralPaintCore(cfg){
  }
  // Resolve sub-bin bias of the magnitude parabola using phase advance on
  // both sides of each tracked peak. Sum cross spectra, never L+R samples.
- function refineGridPeaks(an,tracks){
+ function refineGridPeaks(/** @type {SpectralAnalysis} */ an,tracks){
   const hz=an.sampleRate/N,cycles=an.sampleRate/(2*HOP);
   for(const t of tracks)for(let i=1;i<t.f.length-1;i++){
    if(!t.a[i-1]||!t.a[i]||!t.a[i+1])continue;
@@ -1984,7 +1986,7 @@ function makeSpectralPaintCore(cfg){
  // Noise bursts produce short chains of randomly aligned peaks. In Mix
  // mode require a prominent lobe (or high HPSS harmonicity + clear contrast)
  // in at least 45% of observed frames.
- function sustainedGridTracks(an,tracks,/** @type {Float32Array | null} */ hpss=null){
+ function sustainedGridTracks(/** @type {SpectralAnalysis} */ an,tracks,/** @type {Float32Array | null} */ hpss=null){
   const keep=tracks.filter(t=>{
    let strong=0,seen=0;
    for(let i=0;i<t.f.length;i++){
@@ -2001,7 +2003,7 @@ function makeSpectralPaintCore(cfg){
  }
  /* KEY-GRID-02: Fast 2D-Median Harmonic/Percussive separation mask (Fitzgerald 2010) applied BEFORE partial tracking
     in Mix mode so kicks, snares, hi-hats and broadband attacks never spawn ghost notes or smear into retuned voices. */
- function hpssHarmonicMask(an){
+ function hpssHarmonicMask(/** @type {SpectralAnalysis} */ an){
   const {spec,lay,channels:C,sampleRate:sr}=an,M=lay.frames,binHz=sr/N;
   const lo=Math.max(2,Math.ceil(MIN_HZ/binHz)),hi=Math.min(K-2,Math.floor(maxHz(sr)/binHz));
   const pwr=new Float32Array(M*K),fMax=new Float32Array(M),mask=new Float32Array(M*K);
@@ -2034,7 +2036,7 @@ function makeSpectralPaintCore(cfg){
   }
   return mask;
  }
- function gridTonalMask(an,tracks,/** @type {Float32Array} */ trans,/** @type {Float32Array | null} */ hpss=null){
+ function gridTonalMask(/** @type {SpectralAnalysis} */ an,tracks,/** @type {Float32Array} */ trans,/** @type {Float32Array | null} */ hpss=null){
   const {spec,lay,sampleRate}=an,mask=new Float32Array(lay.frames*K);
   for(const t of tracks)for(let i=0;i<t.f.length;i++){
    if(!t.a[i])continue;
@@ -2052,7 +2054,7 @@ function makeSpectralPaintCore(cfg){
  }
  // Partition the complex spectra before pitch transport. The complementary
  // component returns at its original time, pitch and stereo phase.
- function splitGridResidual(an,/** @type {Float32Array} */ mask){
+ function splitGridResidual(/** @type {SpectralAnalysis} */ an,/** @type {Float32Array} */ mask){
   const {spec,lay,channels:C}=an,len=an.b-an.a;
   const residual=spec.map(()=>new Float32Array(len)),weights=new Float32Array(len);
   const bins=spec.map(()=>({yr:new Float32Array(K),yi:new Float32Array(K)}));
@@ -2087,7 +2089,7 @@ function makeSpectralPaintCore(cfg){
        * addVoice (boolean): prepares a companion harmonic-stem field (`addFields`) synthesizing a missing 4th chord voice (Triad → Tetrad)
          from the recording's own extracted partial tracks — zero synthetic oscillators!
      grid = {rootHz, period (cents), allowed:[cents], sourceDegrees?:[cents]}. → {fields, addFields, stats} */
- function retuneFields(an,grid,{strength=1,mapMode='snap',spread=0,addVoice=false,contour='natural',material='full',xenTimbre=0}={}){
+ function retuneFields(/** @type {SpectralAnalysis} */ an,grid,{strength=1,mapMode='snap',spread=0,addVoice=false,contour='natural',material='full',xenTimbre=0}={}){
   const {lay,sampleRate:sr,spec}=an,M=lay.frames,ax=axis(sr),fields=createFields(an),C=an.channels;
   strength=clamp(Number.isFinite(strength)?strength:1,0,1);
   xenTimbre=clamp(Number.isFinite(xenTimbre)?xenTimbre:0,0,1);

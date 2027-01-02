@@ -15,8 +15,10 @@
    Rules inside process(): no allocation, no closures, no messages. Control values move once per tick (64 frames) and
    are interpolated per sample. */
 /*HOLO-KERNEL-BEGIN*/
-/** @returns {import('../ts/holomorph/holomorph').HolomorphKernel} */
-function createHolomorphKernel(/** @type {number} */ sampleRate, /** @type {{ lo: number[]; hi: number[]; def: number[] }} */ ranges) {
+/** @param {number} sampleRate @param {{ lo: number[]; hi: number[]; def: number[] }} ranges
+ * @param {WebAssembly.Module | null} [simd] the loops of native/dsp/holomorph_simd.cpp; without it the same loops run in JavaScript
+ * @returns {import('../ts/holomorph/holomorph').HolomorphKernel} */
+function createHolomorphKernel(sampleRate, ranges, simd) {
   // At 88.2/96 kHz the device already supplies the internal rate used for 44.1/48 kHz.
   const NV = 8, NL = 7, ND = 4, TICK = 64, OS = sampleRate >= 88200 ? 1 : 2, N2 = TICK * OS, NPAR = ranges.def.length;
   const sr = sampleRate, osr = sr * OS, TAU = Math.PI * 2, tickSec = TICK / sr;
@@ -42,10 +44,9 @@ function createHolomorphKernel(/** @type {number} */ sampleRate, /** @type {{ lo
   const pc = new Float64Array(NV * NL).fill(1), ps = new Float64Array(NV * NL);
   // poles: a and b of every orbit step, as they were at the end of the last tick
   const poles = new Float64Array(NV * NL * ND * 4), deep = new Float64Array(NV * 4);
-  const ramp = new Float64Array(4);
-  // orbit buffers of the running voice (real, imaginary) at the internal rate
-  const zx = Array.from({ length: NL }, () => new Float64Array(N2)), zy = Array.from({ length: NL }, () => new Float64Array(N2)), noiseBuf = new Float64Array(N2), coreX = new Float64Array(N2), coreY = new Float64Array(N2);
-  const powers = [1, PHI, PHI * PHI, PHI * PHI * PHI], stepAngle = new Float64Array(NV * NL), pitch = new Float64Array(NL), mixL = new Float64Array(N2), mixR = new Float64Array(N2);
+  // the loops over every sample, and the buffers they work on at the internal rate (layer signals, noise, mix)
+  const loops = (simd && nativeLoops(simd)) || plainLoops(), { zx, zy, noise, mixL, mixR, args: P, circle, abyss, fold, mix } = loops, WEAVE = NL;
+  const powers = [1, PHI, PHI * PHI, PHI * PHI * PHI], stepAngle = new Float64Array(NV * NL), pitch = new Float64Array(NL);
   let shiftRatio = 1.5, active = 0, clock = 0, seedCount = 0, degree = 2, rng = 2463534242;
 
   // ---- half-band decimator (31 taps, Kaiser window) ----
@@ -200,6 +201,97 @@ function createHolomorphKernel(/** @type {number} */ sampleRate, /** @type {{ lo
     return 0.1 + 0.05 * (i + (f > 1 ? 1 : f));
   }
 
+  /** Runs the circle of a layer over one tick; its last point is in P[0], P[1] afterwards. */
+  function turnCircle(/** @type {number} */ layer, /** @type {number} */ q, /** @type {number} */ step, /** @type {number} */ bend) {
+    P[0] = pc[q]; P[1] = ps[q]; P[2] = Math.cos(step); P[3] = Math.sin(step); P[4] = Math.cos(bend); P[5] = Math.sin(bend);
+    circle(layer, N2);
+  }
+  /** Two poles for the next loop: where they stand (P[0…3]), how far they move per sample (P[4…7]), and the new place for the tick after. */
+  function movePoles(/** @type {Float64Array} */ store, /** @type {number} */ at, /** @type {number} */ fresh, /** @type {number} */ ax, /** @type {number} */ ay, /** @type {number} */ bx, /** @type {number} */ by) {
+    if (fresh) { store[at] = ax; store[at + 1] = ay; store[at + 2] = bx; store[at + 3] = by; }
+    P[0] = store[at]; P[1] = store[at + 1]; P[2] = store[at + 2]; P[3] = store[at + 3];
+    P[4] = (ax - P[0]) / N2; P[5] = (ay - P[1]) / N2; P[6] = (bx - P[2]) / N2; P[7] = (by - P[3]) / N2;
+    store[at] = ax; store[at + 1] = ay; store[at + 2] = bx; store[at + 3] = by;
+  }
+
+  /** The loops as compiled SIMD code; null where the browser does not take it.
+   * @returns {import('../ts/holomorph/holomorph').HolomorphLoops | null} */
+  function nativeLoops(/** @type {WebAssembly.Module} */ module) {
+    try {
+      const x = /** @type {any} */ (new WebAssembly.Instance(module, {}).exports), at = (/** @type {number} */ place, count = N2) => new Float64Array(x.memory.buffer, place, count);
+      const layers = (/** @type {number} */ place) => Array.from({ length: NL }, (_, k) => at(place + k * 1024));
+      return { zx: layers(x.zx()), zy: layers(x.zy()), noise: at(x.noise()), mixL: at(x.mixL()), mixR: at(x.mixR()), args: at(x.args(), 16), circle: x.circle, abyss: x.abyss, fold: x.fold, mix: x.mix };
+    } catch { return null; }
+  }
+  /** The same loops in JavaScript. What the numbers in P mean is described at each of them in native/dsp/holomorph_simd.cpp.
+   * @returns {import('../ts/holomorph/holomorph').HolomorphLoops} */
+  function plainLoops() {
+    const line = () => new Float64Array(N2), P = new Float64Array(16), zx = Array.from({ length: NL + 1 }, line), zy = Array.from({ length: NL + 1 }, line), noise = line(), coreX = line(), coreY = line(), mixL = line(), mixR = line();
+    return {
+      zx, zy, noise, mixL, mixR, args: P,
+      circle(layer, n) {
+        const X = zx[layer], Y = zy[layer], bendC = P[4], bendS = P[5], moving = bendS !== 0;
+        let x = P[0], y = P[1], cw = P[2], sw = P[3];
+        for (let i = 0; i < n; i++) {
+          if (moving) { const c = cw * bendC - sw * bendS; sw = cw * bendS + sw * bendC; cw = c; }
+          const nx = x * cw - y * sw;
+          y = x * sw + y * cw; x = nx;
+          X[i] = x; Y[i] = y;
+        }
+        P[0] = x; P[1] = y;
+      },
+      abyss(three, n) {
+        const X = zx[0], Y = zy[0], dax = P[4], day = P[5], dbx = P[6], dby = P[7];
+        let ax = P[0], ay = P[1], bx = P[2], by = P[3];
+        for (let i = 0; i < n; i++) {
+          ax += dax; ay += day; bx += dbx; by += dby;
+          let x = X[i], y = Y[i], cx = x, cy = y;
+          for (let s = 0; s < 2; s++) {
+            const px = s ? bx : ax, py = s ? by : ay, dx = x - px, dy = y - py, iv = 1 / (dx * dx + dy * dy);
+            const ur = (dx * dx - dy * dy) * iv, ui = 2 * dx * dy * iv, sx = cx * cx - cy * cy, sy = 2 * cx * cy;
+            if (three) {
+              // conj(z)·u²·v² with the second pole opposite to the first
+              const ex = x + px, ey = y + py, jv = 1 / (ex * ex + ey * ey), vr = (ex * ex - ey * ey) * jv, vi = 2 * ex * ey * jv;
+              const cr = ur * vr - ui * vi, ci = ur * vi + ui * vr, tx = cr * x + ci * y;
+              y = ci * x - cr * y; x = tx;
+              const bare = sx * cx - sy * cy; cy = sx * cy + sy * cx; cx = bare;
+            } else { x = ur; y = ui; cx = sx; cy = sy; }
+          }
+          // anchor: the bare circle at the played pitch, without any pole
+          X[i] = x; Y[i] = y; coreX[i] = cx; coreY[i] = cy;
+        }
+      },
+      fold(layer, source, breathe, n) {
+        const X = zx[layer], Y = zy[layer], WX = zx[source < 0 ? layer : source], WY = zy[source < 0 ? layer : source], woven = source >= 0;
+        const dax = P[4], day = P[5], dbx = P[6], dby = P[7], rw = P[8];
+        let ax = P[0], ay = P[1], bx = P[2], by = P[3];
+        for (let i = 0; i < n; i++) {
+          ax += dax; ay += day; bx += dbx; by += dby;
+          const x = X[i], y = Y[i];
+          let dx = x - ax, dy = y - ay;
+          if (woven) { dx -= rw * WX[i]; dy -= rw * WY[i]; }
+          if (breathe) { dx += noise[i]; dy -= noise[i]; }
+          // on the circle both quotients fold into one: g = z·w²/|w|² with w = (z−a)·conj(z−b)
+          const ex = x - bx, ey = y - by, wr = dx * ex + dy * ey, wi = dy * ex - dx * ey;
+          const rr = wr * wr, ii = wi * wi, iv = 1 / (rr + ii), cr = (rr - ii) * iv, ci = 2 * wr * wi * iv;
+          X[i] = x * cr - y * ci; Y[i] = x * ci + y * cr;
+        }
+      },
+      mix(layer, n) {
+        const X = zx[layer], Y = zy[layer], dr = P[2], di = P[3], own = P[4], bare = P[5];
+        let g = P[0], h = P[1], x = 0, y = 0;
+        for (let i = 0; i < n; i++) {
+          g += dr; h += di;
+          x = X[i] * own; y = Y[i] * own;
+          if (bare > 0) { x += coreX[i] * bare; y += coreY[i] * bare; }
+          x *= g; y *= h;
+          mixL[i] += x - y; mixR[i] += x + y;
+        }
+        P[0] = x; P[1] = y;
+      }
+    };
+  }
+
   function renderVoice(/** @type {number} */ v) {
     const o = v * NL, t = (vTime[v] += tickSec), seed = vSeed[v], m = vLite[v] ? vBrightness[v] : cur[31];
     if (vHeld[v] && t >= 0.02) { vHeld[v] = 0; vGate[v] = 0; }
@@ -234,9 +326,9 @@ function createHolomorphKernel(/** @type {number} */ sampleRate, /** @type {{ lo
     const air = cur[5] * cur[5] * 0.5;
     if (air > 1e-5) {
       let n = vNoise[v];
-      for (let i = 0; i < N2; i++) { rng ^= rng << 13; rng ^= rng >>> 17; rng ^= rng << 5; n += (rng * 4.6566e-10 - n) * 0.22; noiseBuf[i] = n * air; }
+      for (let i = 0; i < N2; i++) { rng ^= rng << 13; rng ^= rng >>> 17; rng ^= rng << 5; n += (rng * 4.6566e-10 - n) * 0.22; noise[i] = n * air; }
       vNoise[v] = n;
-    } else noiseBuf.fill(0);
+    }
     const loudness = Math.pow(220 / (rootHz < 60 ? 60 : rootHz > 2400 ? 2400 : rootHz), 0.17) * vVel[v] * 0.24;
     // generation levels, normalised so that Bloom changes the colour and not the loudness
     const g1 = bloom * 0.85, g2 = bloom * bloom * 0.62, norm = 1 / Math.sqrt(1 + 2 * g1 * g1 + (vLite[v] ? 0 : 4 * g2 * g2));
@@ -274,67 +366,26 @@ function createHolomorphKernel(/** @type {number} */ sampleRate, /** @type {{ lo
       const r0 = gainL0[q], i0 = gainI0[q];
       gainL0[q] = gr; gainI0[q] = gi;
 
-      // phasor step at the internal rate
+      // phasor step at the internal rate; while the pitch moves, the step itself turns with every sample: a glissando without stairs
       const div = k === 0 ? vDegree[v] * vDegree[v] : 1, w = TAU * hz / div / osr, w0 = fresh ? w : stepAngle[q], dw = (w - w0) / N2;
-      // while the pitch moves, the step itself turns with every sample: a glissando without stairs
-      const bendC = Math.cos(dw), bendS = Math.sin(dw), moving = dw !== 0;
-      let cw = Math.cos(w0), sw = Math.sin(w0);
       stepAngle[q] = w;
-      let x0 = pc[q], y0 = ps[q];
-      const zr = zx[k], zi = zy[k];
       if (k > 0 && level < 2e-6 && r0 < 2e-6 && r0 > -2e-6) {
         // silent relative: only its phase moves on
-        const wa = (w0 + w) * 0.5 * N2, ca = Math.cos(wa), sa = Math.sin(wa), nx = x0 * ca - y0 * sa;
-        y0 = x0 * sa + y0 * ca; x0 = nx;
-        pc[q] = x0; ps[q] = y0;
-        zr.fill(1); zi.fill(0);
+        const wa = (w0 + w) * 0.5 * N2, ca = Math.cos(wa), sa = Math.sin(wa), x0 = pc[q], y0 = ps[q];
+        pc[q] = x0 * ca - y0 * sa; ps[q] = x0 * sa + y0 * ca;
+        zx[k].fill(1); zy[k].fill(0);
         for (let i = q * ND * 4; i < (q + 1) * ND * 4; i++) poles[i] = 0;
         continue;
       }
+      turnCircle(k, q, w0, dw);
+      // the phasor is renormalised once per tick
+      { const x0 = P[0], y0 = P[1], nrm = 1.5 - 0.5 * (x0 * x0 + y0 * y0); pc[q] = x0 * nrm; ps[q] = y0 * nrm; }
       if (k === 0) {
         // ---- abyss: a slower circle of degree 2 or 3 below the root ----
-        const ab = cur[4], dO = v * 4, rA = ab * 0.74, pA = flowT * 0.31 + seed, pB = -flowT * 0.19 + seed * 2.3;
-        const nx1 = rA * turn(pA + 0.25), ny1 = rA * turn(pA), nx2 = rA * 0.8 * turn(pB + 0.25), ny2 = rA * 0.8 * turn(pB);
-        if (fresh) { deep[dO] = nx1; deep[dO + 1] = ny1; deep[dO + 2] = nx2; deep[dO + 3] = ny2; }
-        let ax = deep[dO], ay = deep[dO + 1], bx = deep[dO + 2], by = deep[dO + 3];
-        const dax = (nx1 - ax) / N2, day = (ny1 - ay) / N2, dbx = (nx2 - bx) / N2, dby = (ny2 - by) / N2;
-        deep[dO] = nx1; deep[dO + 1] = ny1; deep[dO + 2] = nx2; deep[dO + 3] = ny2;
-        const three = vDegree[v] === 3;
-        for (let i = 0; i < N2; i++) {
-          if (moving) { const c = cw * bendC - sw * bendS; sw = cw * bendS + sw * bendC; cw = c; }
-          const nx = x0 * cw - y0 * sw;
-          y0 = x0 * sw + y0 * cw; x0 = nx;
-          ax += dax; ay += day; bx += dbx; by += dby;
-          let x = x0, y = y0;
-          for (let s = 0; s < 2; s++) {
-            const px = s ? bx : ax, py = s ? by : ay, dx = x - px, dy = y - py, iv = 1 / (dx * dx + dy * dy);
-            const ur = (dx * dx - dy * dy) * iv, ui = 2 * dx * dy * iv;
-            if (three) {
-              // conj(z)·u²·v² with the second pole opposite to the first
-              const ex = x + px, ey = y + py, jv = 1 / (ex * ex + ey * ey), vr = (ex * ex - ey * ey) * jv, vi = 2 * ex * ey * jv;
-              const cr = ur * vr - ui * vi, ci = ur * vi + ui * vr, tx = cr * x + ci * y;
-              y = ci * x - cr * y; x = tx;
-            } else { x = ur; y = ui; }
-          }
-          zr[i] = x; zi[i] = y;
-          // anchor: the bare circle at the played pitch, without any pole
-          let px = x0, py = y0;
-          for (let s = 0; s < 2; s++) {
-            const sx = px * px - py * py, sy = 2 * px * py;
-            if (three) { const tx = sx * px - sy * py; py = sx * py + sy * px; px = tx; } else { px = sx; py = sy; }
-          }
-          coreX[i] = px; coreY[i] = py;
-        }
-      } else {
-        for (let i = 0; i < N2; i++) {
-          if (moving) { const c = cw * bendC - sw * bendS; sw = cw * bendS + sw * bendC; cw = c; }
-          const nx = x0 * cw - y0 * sw;
-          y0 = x0 * sw + y0 * cw; x0 = nx;
-          zr[i] = x0; zi[i] = y0;
-        }
+        const ab = cur[4], rA = ab * 0.74, pA = flowT * 0.31 + seed, pB = -flowT * 0.19 + seed * 2.3;
+        movePoles(deep, v * 4, fresh, rA * turn(pA + 0.25), rA * turn(pA), rA * 0.8 * turn(pB + 0.25), rA * 0.8 * turn(pB));
+        abyss(vDegree[v] === 3 ? 1 : 0, N2);
       }
-      // the phasor is renormalised once per tick
-      { const nrm = 1.5 - 0.5 * (x0 * x0 + y0 * y0); pc[q] = x0 * nrm; ps[q] = y0 * nrm; }
 
       // ---- orbit: the same map again and again ----
       const mine = gen === 0 ? steps : gen === 1 ? Math.min(steps, 3) : Math.min(steps, 2);
@@ -357,54 +408,27 @@ function createHolomorphKernel(/** @type {number} */ sampleRate, /** @type {{ lo
       }
       if (radius > limit) radius = limit;
       const open = 0.5 * aperture * (1 + 0.35 * moved), wv = weave * (gen === 0 ? 0.55 : 0.8);
-      const par = parent[k], pr = zx[par >= 0 ? par : 0], pi = zy[par >= 0 ? par : 0], woven = weave > 0.0005;
-      // the root is woven by the bare circle of its first child
-      let wx = pc[o + 1], wy = ps[o + 1], wcw = 1, wsw = 0;
-      const childEnd = TAU * pitch[1] / osr, childStart = fresh ? childEnd : stepAngle[o + 1], childTurn = (childEnd - childStart) / N2;
-      const wbc = Math.cos(childTurn), wbs = Math.sin(childTurn);
-      const breathe = air > 1e-5;
+      const woven = weave > 0.0005, breathe = air > 1e-5 ? 1 : 0;
+      let source = woven ? parent[k] : -1;
+      if (k === 0 && woven && mine > 0) {
+        // the root is woven by the bare circle of its first child
+        const end = TAU * pitch[1] / osr, start = fresh ? end : stepAngle[o + 1];
+        turnCircle(WEAVE, o + 1, start, (end - start) / N2);
+        source = WEAVE;
+      }
       for (let j = 0; j < mine; j++) {
         let amount = depth - j;
         amount = amount > 1 ? 1 : amount;
         const rj = radius * amount * (1 - wv), rw = radius * amount * wv;
         const dir = j & 1 ? -1 : 1, psi = dir * flowT * powers[j] * (1 + 0.27 * k) + seed + j * 0.381966 + k * 0.236068 + 0.06 * moved;
-        const po = (q * ND + j) * 4;
-        const nax = rj * turn(psi + 0.25), nay = rj * turn(psi), nbx = rj * turn(psi + open + 0.25), nby = rj * turn(psi + open);
-        if (fresh) { poles[po] = nax; poles[po + 1] = nay; poles[po + 2] = nbx; poles[po + 3] = nby; }
-        let ax = poles[po], ay = poles[po + 1], bx = poles[po + 2], by = poles[po + 3];
-        ramp[0] = (nax - ax) / N2; ramp[1] = (nay - ay) / N2; ramp[2] = (nbx - bx) / N2; ramp[3] = (nby - by) / N2;
-        poles[po] = nax; poles[po + 1] = nay; poles[po + 2] = nbx; poles[po + 3] = nby;
-        const r0j = ramp[0], r1j = ramp[1], r2j = ramp[2], r3j = ramp[3];
-        if (par < 0 && woven) { wcw = Math.cos(childStart); wsw = Math.sin(childStart); }
-        const live = woven || breathe;
-        for (let i = 0; i < N2; i++) {
-          ax += r0j; ay += r1j; bx += r2j; by += r3j;
-          const x = zr[i], y = zi[i];
-          let dx = x - ax, dy = y - ay;
-          if (live) {
-            if (par >= 0) { dx -= rw * pr[i]; dy -= rw * pi[i]; }
-            else { const c = wcw * wbc - wsw * wbs; wsw = wcw * wbs + wsw * wbc; wcw = c; const nx = wx * wcw - wy * wsw; wy = wx * wsw + wy * wcw; wx = nx; dx -= rw * wx; dy -= rw * wy; }
-            dx += noiseBuf[i]; dy -= noiseBuf[i];
-          }
-          // on the circle both quotients fold into one: g = z·w²/|w|² with w = (z−a)·conj(z−b)
-          const ex = x - bx, ey = y - by, wr = dx * ex + dy * ey, wi = dy * ex - dx * ey;
-          const rr = wr * wr, ii = wi * wi, iv = 1 / (rr + ii), cr = (rr - ii) * iv, ci = 2 * wr * wi * iv;
-          zr[i] = x * cr - y * ci; zi[i] = x * ci + y * cr;
-        }
-        if (par < 0 && woven) { wx = pc[o + 1]; wy = ps[o + 1]; }
+        movePoles(poles, (q * ND + j) * 4, fresh, rj * turn(psi + 0.25), rj * turn(psi), rj * turn(psi + open + 0.25), rj * turn(psi + open));
+        P[8] = rw;
+        fold(k, source, breathe, N2);
       }
-      const dr = (gr - r0) / N2, di = (gi - i0) / N2;
-      let ga = r0, gb = i0;
-      const ck = k === 0 ? anchor : 0, ok = 1 - ck * 0.6;
-      let x = 0, y = 0;
-      for (let i = 0; i < N2; i++) {
-        ga += dr; gb += di;
-        x = zr[i] * ok; y = zi[i] * ok;
-        if (ck > 0) { x += coreX[i] * ck; y += coreY[i] * ck; }
-        x *= ga; y *= gb;
-        mixL[i] += x - y; mixR[i] += x + y;
-      }
-      lastL += x - y; lastR += x + y;
+      const bare = k === 0 ? anchor : 0;
+      P[0] = r0; P[1] = i0; P[2] = (gr - r0) / N2; P[3] = (gi - i0) / N2; P[4] = 1 - bare * 0.6; P[5] = bare;
+      mix(k, N2);
+      lastL += P[0] - P[1]; lastR += P[0] + P[1];
     }
     vLastL[v] = lastL; vLastR[v] = lastR; vLoud[v] = loud;
     if (!sounding) { vOn[v] = 0; vId[v] = -1; vLastL[v] = vLastR[v] = 0; active--; }

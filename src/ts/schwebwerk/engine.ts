@@ -104,7 +104,20 @@ export interface Params {
 }
 export interface VoiceView { slot: number; id: number; hand: number; company: boolean; home: number; cents: number; level: number; fixed: boolean; attending: number; heard: number; angle: number; depth: number; age: number; bow: boolean; contacts?: number[]; levels?: number[]; room?: { keys: number; particles: number; imprint: number } }
 
-export function engineModule() {
+/** The loops of native/dsp/schwebwerk_simd.cpp. Addresses are byte offsets into `memory`. */
+interface NativeLoops {
+  memory: WebAssembly.Memory;
+  arena(): number;
+  args(): number;
+  tones(voice: number, x: number, y: number, z: number, start: number, count: number, keep: number): void;
+  spread(x: number, y: number, z: number, own: number, sum: number, more: number, left: number, right: number, count: number): void;
+  gather(x: number, a: number, minus: number, c: number, d: number, e: number, count: number): void;
+  hear(voice: number, x: number, count: number): void;
+}
+type Take = (length: number) => Float64Array;
+
+/** `simd`: the loops over every sample as compiled code. Without it the same loops run in JavaScript. */
+export function engineModule(simd?: WebAssembly.Module | null) {
   /** The first PARTIALS of a voice listen; TONES can sound. */
   const VOICES = 20, PARTIALS = 12, TONES = 24, BLOCK = 32, HANDS = 3, PARTICLES = 2, MAX_PARTICLE_VOICES = 6;
   const POLES = 4;
@@ -213,24 +226,26 @@ export function engineModule() {
     /** Sensitivity of the ear at each partial, squared. */
     readonly ear2 = new Float64Array(PARTIALS);
     readonly lift = new Float64Array(PARTIALS).fill(1);
-    /** One spare slot at the end of these: a silent tone that completes the last pair (see voicePair). */
-    readonly amp = new Float64Array(TONES + 1);
-    readonly was = new Float64Array(TONES + 1);
+    /** One spare slot at the end of these: a silent tone that completes the last pair (see voicePair). The compiled loops find them one
+        behind the other, in this order, from `place` on. */
+    readonly amp: Float64Array;
+    readonly was: Float64Array;
     /** Left minus right, halved. */
-    readonly side = new Float64Array(TONES + 1);
-    readonly sideWas = new Float64Array(TONES + 1);
+    readonly side: Float64Array;
+    readonly sideWas: Float64Array;
+    readonly c: Float64Array;
+    readonly s: Float64Array;
+    readonly dc: Float64Array;
+    readonly ds: Float64Array;
+    readonly ax: Float64Array;
+    readonly ay: Float64Array;
+    readonly place: number;
     /** Colour from the landscape: goal and present value, for both. */
     readonly mid1 = new Float64Array(TONES);
     readonly side1 = new Float64Array(TONES);
     readonly mid0 = new Float64Array(TONES);
     readonly side0 = new Float64Array(TONES);
-    readonly c = new Float64Array(TONES + 1).fill(1);
-    readonly s = new Float64Array(TONES + 1);
     readonly fp = new Float64Array(TONES);  // Hz that dc and ds stand for
-    readonly dc = new Float64Array(TONES + 1);
-    readonly ds = new Float64Array(TONES + 1);
-    readonly ax = new Float64Array(PARTIALS);
-    readonly ay = new Float64Array(PARTIALS);
     readonly px = new Float64Array(PARTIALS * POLES);
     readonly py = new Float64Array(PARTIALS * POLES);
     readonly fx = new Float64Array(PARTIALS * 2);
@@ -244,7 +259,14 @@ export function engineModule() {
     readonly other = new Float64Array(PARTIALS);
     /** Cosine and sine of the stereo angle at the start and the end of the block. */
     readonly th = new Float64Array(4);
-    constructor(readonly slot: number) { this.gain = this.ratio = 1; }
+    constructor(readonly slot: number, take: Take = (length) => new Float64Array(length)) {
+      this.gain = this.ratio = 1;
+      const row = TONES + 2;
+      this.amp = take(row); this.was = take(row); this.side = take(row); this.sideWas = take(row);
+      this.c = take(row).fill(1); this.s = take(row); this.dc = take(row); this.ds = take(row);
+      this.ax = take(PARTIALS); this.ay = take(PARTIALS);
+      this.place = this.amp.byteOffset;
+    }
     get hz() { return this.at * Math.exp(this.cents * 5.776226504666211e-4); } // 2 ^ (cents / 1200)
   }
 
@@ -385,8 +407,22 @@ export function engineModule() {
     v.c[p] = c; v.s[p] = s; v.ax[p] = ax; v.ay[p] = ay;
   }
 
+  function connect(): NativeLoops | null {
+    if (!simd) return null;
+    try { return new WebAssembly.Instance(simd, {}).exports as unknown as NativeLoops; } catch { return null; }
+  }
   class Engine {
-    readonly voices = Array.from({ length: VOICES }, (_, i) => new Voice(i));
+    private readonly native: NativeLoops | null = connect();
+    private readonly args = this.native ? new Float64Array(this.native.memory.buffer, this.native.args(), 8) : new Float64Array(8);
+    private taken = this.native ? this.native.arena() : 0;
+    /** Buffers the compiled loops work on lie in their memory. */
+    private take(length: number) {
+      if (!this.native) return new Float64Array(length);
+      const at = this.taken;
+      this.taken += length * 8;
+      return new Float64Array(this.native.memory.buffer, at, length);
+    }
+    readonly voices = Array.from({ length: VOICES }, (_, i) => new Voice(i, (length) => this.take(length)));
     readonly hands: Hand[];
     private outside: Float32Array | null = null;
     private outsideAt = 0;
@@ -423,28 +459,28 @@ export function engineModule() {
     /** Strongest relief of the voice at hand. */
     private peak = ZERO;
     /** Own output of every voice; the extra slot stays 0 and stands for "no fixed voice". */
-    private readonly own = new Float64Array((VOICES + 1) * BLOCK);
-    private readonly bow = new Float64Array(BLOCK);
-    private readonly sum = new Float64Array(BLOCK);
-    private readonly sums = new Float64Array(HANDS * BLOCK);
+    private readonly own = this.take((VOICES + 1) * BLOCK);
+    private readonly bow = this.take(BLOCK);
+    private readonly sum = this.take(BLOCK);
+    private readonly sums = this.take(HANDS * BLOCK);
     /** Mixed output, with the lookahead of the limiter behind it. */
-    private readonly mixL = new Float64Array(HANDS * LINE);
-    private readonly mixR = new Float64Array(HANDS * LINE);
-    private readonly z = new Float64Array(BLOCK);
+    private readonly mixL = this.take(HANDS * LINE);
+    private readonly mixR = this.take(HANDS * LINE);
+    private readonly z = this.take(BLOCK);
     /** Tones of the voice at hand that sound, lower and upper ones. */
     private readonly lower = new Int32Array(PARTIALS + 1);
     private readonly upper = new Int32Array(TONES - PARTIALS + 1);
     /** Two pre-mix control inputs. They never reach the output mixer. */
-    private readonly peers = new Float64Array(BLOCK);
+    private readonly peers = this.take(BLOCK);
     private readonly field = new Float32Array(PARTIALS);
     private keyPeak = ZERO;
     private keyEnvelope = ZERO;
     private particlePeak = ZERO;
     private particleEnvelope = ZERO;
     setField(weights: Float32Array) { this.field.set(weights); }
-    private readonly ext = new Float64Array(BLOCK);
-    private readonly x = new Float64Array(BLOCK);
-    private readonly y = new Float64Array(BLOCK);
+    private readonly ext = this.take(BLOCK);
+    private readonly x = this.take(BLOCK);
+    private readonly y = this.take(BLOCK);
     private readonly low = new Int32Array(HANDS + 1);
     private readonly pole: number;
     private readonly fine: number;
@@ -597,17 +633,20 @@ export function engineModule() {
         const force = Math.sqrt(Math.min(1, first ? 1 : v.level * Math.max(v.ring[0], v.strike)));
         const ry = (q.orbit * ROW * (0.7 + 0.3 * force)) / 12, rx = q.past / (this.stride * this.dt);
         const yc = Math.log2(v.hz / LOW) * ROW - q.lean * ry, turn = q.drift * 0.35 * v.age * ORBIT, apart = (q.width * 0.6 * ORBIT) / TAU, folds = Math.round(q.folds);
-        for (let j = 0; j < ORBIT; j++) {
-          const dst = bitRev[j];
-          for (let e = 0; e < 2; e++) {
-            const x = Math.max(0, now - rx * (e ? 1 + cosine[j] : 1 - cosine[j]) - 1), y = yc + ry * sine[Math.round(folds * j + turn + e * apart) & (ORBIT - 1)];
+        // Everything here is positive or checked to be: |0 stands for floor, and COLUMNS is a power of two.
+        const { ground: share, memory } = q, newest = now - 1;
+        for (let e = 0; e < 2; e++) {
+          const to = e ? im : re, half = turn + e * apart + 0.5;
+          for (let j = 0; j < ORBIT; j++) {
+            const back = newest - rx * (e ? 1 + cosine[j] : 1 - cosine[j]), x = back > 0 ? back : 0, y = yc + ry * sine[((folds * j + half) | 0) & (ORBIT - 1)];
             let h = 0;
             if (y >= 0 && y < ROWS - 1) {
-              const x0 = Math.floor(x), y0 = Math.floor(y), tx = x - x0, ty = y - y0, a = (x0 % COLUMNS) * ROWS + y0, b = ((x0 + 1) % COLUMNS) * ROWS + y0;
+              const x0 = x | 0, y0 = y | 0, tx = x - x0, ty = y - y0, a = (x0 & (COLUMNS - 1)) * ROWS + y0, b = ((x0 + 1) & (COLUMNS - 1)) * ROWS + y0;
               const p = land[a] + (land[b] - land[a]) * tx, r = land[a + 1] + (land[b + 1] - land[a + 1]) * tx;
-              h = p + (r - p) * ty + q.ground * (ground[y0] + (ground[y0 + 1] - ground[y0]) * ty) + q.memory * (worn[y0] + (worn[y0 + 1] - worn[y0]) * ty);
+              h = p + (r - p) * ty + share * (ground[y0] + (ground[y0 + 1] - ground[y0]) * ty);
+              if (memory !== 0) h += memory * (worn[y0] + (worn[y0 + 1] - worn[y0]) * ty);
             }
-            if (e) im[dst] = h; else re[dst] = h;
+            to[bitRev[j]] = h;
           }
         }
         // Single 256-point Radix-2 Cooley-Tukey FFT computes both real ears packed into re + i*im.
@@ -1057,13 +1096,24 @@ export function engineModule() {
     private run(outs: readonly Float32Array[], at: number, count: number, inputs?: readonly Float32Array[][]) {
       const { voices, own, sum, sums, mixL, mixR, hands, ext } = this, split = outs.length >= HANDS * 2, pairs = split ? HANDS : 1;
       const start = BLOCK - this.n, line = LINE - BLOCK + start;
+      // The compiled loops take samples in pairs.
+      const native = count & 1 ? null : this.native, X = this.x, Y = this.y, Z = this.z, args = this.args;
       sum.fill(0); sums.fill(0); this.bow.fill(0);
       for (let k = 0; k < VOICES; k++) {
         const v = voices[k], o = k * BLOCK;
         if (v.quiet) { own.fill(0, o, o + BLOCK); continue; }
         const hand = hands[v.hand], silent = hand.params.bow && hand.was === 0;
-        const X = this.x, Y = this.y, Z = this.z;
         X.fill(0); Y.fill(0); Z.fill(0);
+        if (native) {
+          native.tones(v.place, (silent ? this.bow : X).byteOffset, Y.byteOffset, Z.byteOffset, start, count, hand.params.bow ? 1 : 0);
+          if (silent) continue;
+          const th = v.th, m = ((split ? v.hand : 0) * LINE + line) * 8, bow = hand.params.bow;
+          args[1] = (hand.now - hand.was) / BLOCK; args[0] = hand.was + args[1] * start;
+          args[3] = (th[2] - th[0]) / BLOCK; args[2] = th[0] + args[3] * start;
+          args[5] = (th[3] - th[1]) / BLOCK; args[4] = th[1] + args[5] * start;
+          native.spread(X.byteOffset, Y.byteOffset, Z.byteOffset, own.byteOffset + o * 8, (bow ? this.bow : sum).byteOffset, bow ? 0 : sums.byteOffset + v.hand * BLOCK * 8, mixL.byteOffset + m, mixR.byteOffset + m, count);
+          continue;
+        }
         let low = 0, high = 0, wide = false;
         for (let p = 0; p < TONES; p++) {
           if (v.was[p] === 0 && v.amp[p] === 0) continue;
@@ -1116,8 +1166,19 @@ export function engineModule() {
       for (let k = 0; k < VOICES; k++) {
         const v = voices[k];
         if (v.quiet) continue;
-        const q = hands[v.hand].params, listen = q.listen, X = this.x, o = k * BLOCK;
+        const q = hands[v.hand].params, listen = q.listen, o = k * BLOCK;
         if (q.bow) continue;
+        if (native) {
+          const none = own.byteOffset + VOICES * BLOCK * 8, mine = own.byteOffset + o * 8, all = sum.byteOffset, same = sums.byteOffset + v.hand * BLOCK * 8;
+          const bows = q.imprint ? this.bow.byteOffset : none, near = room && v.hand === 0 ? this.peers.byteOffset : none;
+          if (listen === 'outside') native.gather(X.byteOffset, ext.byteOffset, none, none, none, near, count);
+          else if (listen === 'lowest') native.gather(X.byteOffset, v.ref === k || v.ref < 0 ? none : own.byteOffset + v.ref * BLOCK * 8, none, none, none, near, count);
+          else if (listen === 'own') native.gather(X.byteOffset, same, mine, none, none, near, count);
+          else if (listen === 'other') native.gather(X.byteOffset, all, same, bows, none, near, count);
+          else native.gather(X.byteOffset, all, mine, ext.byteOffset, bows, near, count);
+          native.hear(v.place, X.byteOffset, count);
+          continue;
+        }
         if (listen === 'outside') X.set(ext);
         else if (listen === 'lowest') { const r = v.ref === k || v.ref < 0 ? VOICES * BLOCK : v.ref * BLOCK; for (let i = 0; i < count; i++) X[i] = own[r + i]; }
         else if (listen === 'own') { const h = v.hand * BLOCK; for (let i = 0; i < count; i++) X[i] = sums[h + i] - own[o + i]; }
@@ -1207,6 +1268,7 @@ export function engineModule() {
   return { VOICES, PARTIALS, TONES, BLOCK, HANDS, PARTICLES, ROW, LOW, SPLIT_HZ, DEFAULTS, wish, Voice, Hand, Engine, Rehearsal };
 }
 
+/** Without the compiled loops: for the editor, which only reads constants, and for tests. */
 export const { VOICES, PARTIALS, TONES, BLOCK, HANDS, PARTICLES, ROW, LOW, SPLIT_HZ, DEFAULTS, wish, Voice, Engine } = engineModule();
 export type Voice = InstanceType<typeof Voice>;
 export type Engine = InstanceType<typeof Engine>;

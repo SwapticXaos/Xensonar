@@ -1,5 +1,7 @@
 /** One audio node for the three hands of the Live Room. Nothing exists before the first Schwebwerk sound is chosen. */
 import { engineModule, PARTIALS, type Params, type VoiceView } from './engine';
+import { LOOPS } from './simd';
+import { wasmFromText } from '../core/wasmModule';
 import { particleField, type Particles } from './particleField';
 import * as sounds from './sounds';
 
@@ -114,7 +116,7 @@ function shell(M: ReturnType<typeof engineModule>) {
     }
   });
 }
-export const workletCode = () => `(${shell.toString()})((${engineModule.toString()})());`;
+export const workletCode = () => `(${shell.toString()})((${engineModule.toString()})((${wasmFromText.toString()})(${JSON.stringify(LOOPS)})));`;
 
 const loaded = new WeakMap<BaseAudioContext, Promise<unknown>>();
 function loadModule(ctx: BaseAudioContext) {

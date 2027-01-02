@@ -531,7 +531,7 @@ function auditSourceReadability() {
     const t = line.trim();
     if (t.length < 400) return false;
     // Pure base64 / zlib stamp blobs, embedded WASM comment blocks, inline SVG literals, or inline Worklet/Worker source strings
-    if (/^\/\*XEN-FFT-WASM-BEGIN\b/.test(t)) return true;
+    if (/^\/\*(?:XEN-FFT|HOLO|AETHER)-WASM-BEGIN\b/.test(t)) return true;
     if (/^["'][A-Za-z0-9+/=]{300,}["'],?$/.test(t)) return true;
     if (/^["']<svg\b/.test(t)) return true;
     if (/^(?:const|let|var)?\s*\w*\s*=?\s*["'`].*(?:AudioWorkletProcessor|registerProcessor|LIVE-TEMPO-01|__waveU|Object\.defineProperty|self\.onmessage)/.test(t)) return true;

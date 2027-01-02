@@ -186,6 +186,7 @@
         "src/startup/00_room_and_function_dispatch.js",
         "src/ts/core/numeric.ts",
         "src/ts/core/units.ts",
+        "src/ts/core/wasmModule.ts",
         "src/ts/runtime/roomBus.ts",
         "src/ts/runtime/coreContracts.ts",
         "src/ts/runtime/versionedStore.ts",
@@ -1302,6 +1303,7 @@
       "files": [
         "src/holomorph/01_params.js",
         "src/holomorph/02_kernel.js",
+        "src/holomorph/02b_simd.js",
         "src/holomorph/03_factory.js",
         "src/holomorph/04_library.js",
         "src/holomorph/05_tuning.js",
