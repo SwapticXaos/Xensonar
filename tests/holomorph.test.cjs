@@ -56,3 +56,84 @@ test('with Grid bond the whole family lies on the tuning, whatever the tuning is
  }
  assert.equal(M.holoNearest(grid(2,12),220*2**(61/12)*1.001).toFixed(6),(220*2**(61/12)).toFixed(6),'the tuning goes on above the visible grid');
 });
+
+const plainTone = {depth:0,bloom:0,air:0,strike:0,tide:0,space:0,anchor:0,width:0,level:1,attack:.001,sustain:1,tone:20000};
+function probe(params={},sr=SR){
+ const k=M.createHolomorphKernel(sr,M.HOLO_RANGES),p=M.holoParams({...plainTone,...params});
+ k.setAll(p,true);
+ const left=new Float32Array(128),right=new Float32Array(128);
+ const note=(id,vel=.8)=>k.noteOn(id,375,vel,kinOf(p));
+ function blocks(count){
+  let peak=0;
+  for(let i=0;i<count;i++){
+   if(!k.render(left,right,128))break;
+   for(let j=0;j<128;j++)peak=Math.max(peak,Math.abs(left[j]),Math.abs(right[j]));
+  }
+  return peak;
+ }
+ return {k,left,right,note,blocks};
+}
+test('stealing at a waveform peak cannot double the signal during decimator latency',()=>{
+ for(const sr of [48000,96000]){
+  const {k,left,note,blocks}=probe({},sr);
+  note(1);
+  for(let i=2;i<=k.NV;i++)note(i,0);
+  const peak=blocks(100),last=left[127];
+  assert.ok(Math.abs(last)>peak*.8);
+  note(9,0);
+  const after=blocks(1);
+  assert.ok(after<=peak*1.03,'peak '+peak+' -> '+after);
+  for(let i=0;i<32;i++)assert.ok(Math.abs(left[i]-(i?left[i-1]:last))<.015,'step at '+i);
+ }
+});
+test('idle engines apply edits before the next attack',()=>{
+ const {k,note,blocks}=probe();
+ blocks(500);
+ k.setParam(30,0);
+ blocks(500);
+ note(1);
+ assert.equal(blocks(10),0);
+ k.setParam(30,1);
+ assert.ok(blocks(100)>.1,'sounding voices still respond to live edits');
+});
+test('a bypassed pitch shifter cannot resurrect an old tail after silence',()=>{
+ const {k,note,blocks}=probe({space:1,size:.4,tail:.2,rise:1,release:.03});
+ note(1); assert.ok(blocks(300)>.1);
+ k.setParam(27,0); blocks(120); k.allOff(); blocks(1000);
+ assert.equal(k.active(),0);
+ k.setParam(27,1); note(2,0);
+ assert.ok(blocks(100)<.00002);
+});
+test('a change of grid period preserves the phase of a held note and applies to new attacks',()=>{
+ const a=probe({abyss:.65}),b=probe({abyss:.65});
+ for(const x of [a,b]){x.note(1);x.blocks(102)}
+ a.k.setDegree(3);
+ a.blocks(2);b.blocks(2);assert.deepEqual(a.left,b.left);
+ a.note(2);b.note(2);a.blocks(2);b.blocks(2);assert.notDeepEqual(a.left,b.left);
+});
+test('high Abyss leaves headroom for the two extra folds at 440 Hz',()=>{
+ const {L}=play({...plainTone,depth:2,pull:1,flow:.005,aperture:.5,abyss:1,drift:0,weave:0,beat:0},
+  1.2,kin=>[[0,{t:'on',id:1,hz:440,vel:1,kin}]]);
+ assert.ok(at(L,9600,48000,440)>.01);
+ // Reproduced at 4591 Hz (moves by 20 Hz with a 10 Hz change in device rate).
+ const spurious=Math.max(...[4589,4590,4591,4592,4593].map(hz=>at(L,9600,48000,hz)));
+ assert.ok(spurious<1e-4,'foldback '+20*Math.log10(spurious)+' dBFS');
+});
+test('a particle impact changes only the voice that received it',()=>{
+ function render(impact){
+  const k=M.createHolomorphKernel(SR,M.HOLO_RANGES),p=M.holoParams({space:0,air:0,attack:.001});
+  k.setAll(p,true);
+  const on={t:'on',hz:330,vel:.8,kin:kinOf(p),lite:1};
+  k.handle({...on,id:1});
+  k.handle({...on,id:2,vel:0,impact});
+  const l=new Float32Array(512),r=new Float32Array(512);
+  k.render(l,r,l.length);const first=l.slice();
+  k.handle({...on,id:3,impact});k.render(l,r,l.length);
+  return [first,l];
+ }
+ const plain=render();
+ for(const impact of [{brightness:1,attackHardness:0},{brightness:0,attackHardness:1}]){
+  const coloured=render(impact);
+  assert.deepEqual(coloured[0],plain[0]);assert.notDeepEqual(coloured[1],plain[1]);
+ }
+});

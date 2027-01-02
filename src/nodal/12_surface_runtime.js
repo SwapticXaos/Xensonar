@@ -389,19 +389,39 @@ function createNodalSurfaceRuntime({library,live,model}) {
   // their ORIGINAL N5 price; neither running DSP nor physical tickets change.
   function surfaceCost(/** @type {Xen.NodalPlan} */ plan,rate=48000){return nodalLivePlanCosts(plan,rate).attack;}
   /* SOUND-PANEL-01: an instrument that is being changed in the "Edit" window and is not saved yet. */
-  const /** @type {Map<string, Xen.NodalInstrument>} */ drafts=new Map();let draftStamp=0;
+  const /** @type {Map<string, Xen.NodalInstrument>} */ drafts=new Map();
+  const /** @type {Map<string, symbol>} */ draftJobs=new Map();
   /**
    * The lanes change over when the new plan is ready, so no note is missed. False = a later change has replaced this one.
    * @param {string} id
    * @param {Xen.NodalInstrument | null} instrument null = back to the saved one; throws when it cannot be played
    */
   async function draft(id,instrument){
-    const stamp=++draftStamp,context=config?.getContext(),next=instrument??(drafts.delete(id),find(id));
-    if(next&&context?.state==='running'){const player=await playerFor(context);await player?.prepare(next);}
-    if(disposed||stamp!==draftStamp)return false;
-    if(instrument)drafts.set(id,instrument);
-    for(const [lane,slot]of lanes)if(slot.id===id)await select(lane,id);
-    return true;
+    if(disposed||!isNodal(id))return false;
+    const job=Symbol(),context=config?.getContext();
+    draftJobs.set(id,job);
+    const current=()=>draftJobs.get(id)===job&&!disposed&&config?.getContext()===context;
+    try{
+      // Keep the previous recipe available until its replacement (including Reset) is ready.
+      const next=instrument??saved(id);
+      if(next&&context?.state==='running'){
+        const player=await playerFor(context);
+        if(!player||!current())return false;
+        await player.prepare(next);
+        if(!current())return false;
+      }
+      if(instrument)drafts.set(id,instrument);else drafts.delete(id);
+      for(const [lane,slot]of lanes)if(slot.id===id){
+        await select(lane,id);
+        if(!current())return false;
+      }
+      return true;
+    }catch(error){
+      if(!current())return false;
+      throw error;
+    }finally{
+      if(draftJobs.get(id)===job)draftJobs.delete(id);
+    }
   }
   /** @returns {Xen.NodalInstrument | null} */
   function find(/** @type {string | null | undefined} */ id){
@@ -912,7 +932,7 @@ function createNodalSurfaceRuntime({library,live,model}) {
   function dispose(){
     __XenNodalHoldPCM.stopAll();
     if(observingDefinitions){window.removeEventListener('xensonar:song-instrument-definitions-changed',definitionsChanged);observingDefinitions=false;}
-    disposed=true;clearHoldPreparations();releaseLive();owner?.player?.dispose();owner=null;
+    disposed=true;draftJobs.clear();clearHoldPreparations();releaseLive();owner?.player?.dispose();owner=null;
     for(const slot of lanes.values()){slot.stamp++;slot.id=null;releaseSelection(slot);}
     lanes.clear();heldVoices.clear();liveVoices.clear();routeOwners.clear();preparedGrid=null;preparedParticleGrid=null;fallbackHoldVoices.clear();holdClockControls.clear();
   }

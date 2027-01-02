@@ -71,3 +71,48 @@ test('particle echo: one gate per context, each output once, open only with Echo
  echo.sync(ctx,d2,true);assert.deepEqual(made[0].out,[d2]);echo.sync(ctx,null,false);assert.deepEqual([made[0].out.length,made[0].gain.value],[0,0]);
  echo.feed({},out);assert.match(s,/if\(family&&kind==='particle'\)__XenParticleEcho\.feed\(ctx,node\)/,'taken behind the EQ');
 });
+
+test('Nodal panel debounces per sound and reports errors only for the current recipe',async()=>{
+ const timers=new Map(),calls=[],jobs=[],panelModels={};let ticket=0;
+ const box={panelModels,__XenNodalModel:{normalize:p=>p},__XenNodalLibrary:{},__NodalOrgans:new Proxy({},{get:()=>({color:''})}),
+  __XenNodalFactoryTroodleKey:'nodal:factory:troodle',__xenSoundWindow:{refresh(){}},
+  __XenNodalSurfaces:{saved:()=>({nodes:[],name:'original'}),draft:(id,p)=>{calls.push([id,p?.name]);return new Promise((resolve,reject)=>jobs.push({resolve,reject}))}},
+  setTimeout:(f,ms,id)=>{const token=++ticket;timers.set(token,()=>f(id));return token},clearTimeout:token=>timers.delete(token)};
+ box.window=box;vm.createContext(box);vm.runInContext(read('src/soundpanel/03_shared.js')+'\n'+read('src/soundpanel/07_nodal.js'),box);
+ const fire=()=>{for(const [token,run] of timers){timers.delete(token);run()}};
+ const p=panelModels.nodal('wave'),q=panelModels.nodal('keyboard'),a='nodal:a@1',b='nodal:b@1';
+ p.edit(a,{name:'A1',nodes:[]});q.edit(b,{name:'B',nodes:[]});p.edit(a,{name:'A2',nodes:[]});fire();
+ assert.deepEqual(calls,[[b,'B'],[a,'A2']]);
+ p.edit(a,null);jobs[0].reject(Error('[nodal] B failed'));jobs[1].reject(Error('obsolete'));await Promise.resolve();
+ assert.equal(p.problem(a),'');assert.equal(q.problem(b),'B failed');
+ q.edit(b,null);fire();assert.deepEqual(calls.slice(2),[[a,undefined],[b,undefined]]);
+ jobs[2].resolve(true);jobs[3].resolve(true);await Promise.resolve();assert.equal(q.problem(b),'');
+});
+
+test('Nodal drafts prepare independently, supersede only the same sound, and cannot outlive disposal',async()=>{
+ const src=read('src/nodal/12_surface_runtime.js'),ctx={state:'running',currentTime:5,sampleRate:48000};
+ const box={performance:{now:()=>100},__XenNodalFactoryTroodleKey:'nodal:factory:troodle',__XenNodalHoldPCM:{stopAll(){}}};
+ vm.createContext(box);vm.runInContext(src.slice(src.indexOf('function createNodalSurfaceRuntime(')),box);
+ const library={list:()=>['a','b'].map(id=>({id,revision:1,instrument:{name:id}}))};
+ const player={snapshot:()=>({disposed:false}),pin:()=>true,dispose(){},prepare:i=>{i.started?.();return i.pending}};
+ const surface=box.createNodalSurfaceRuntime({library,live:{createPlayer:async()=>player},model:{normalize:i=>i}});
+ const config={getContext:()=>ctx,getOutput:()=>({}),ensureReady:async()=>{}};
+ surface.configure(config);
+ const a='nodal:a@1',b='nodal:b@1',wave=()=>surface.recipeForLane('wave').instrument.name;
+ await surface.select('wave',a);await surface.select('keyboard',b);
+ const pending=async(name)=>{
+  const job=Promise.withResolvers(),started=Promise.withResolvers();
+  const result=surface.draft(a,{name,pending:job.promise,started:started.resolve});
+  await started.promise;return {...job,result};
+ };
+ const first=await pending('A1');
+ assert.equal(await surface.draft(b,{name:'B1'}),true);
+ assert.equal(surface.recipeForLane('keyboard').instrument.name,'B1');assert.equal(wave(),'a');
+ first.resolve();assert.equal(await first.result,true);assert.equal(wave(),'A1');
+ const stale=await pending('A2');
+ assert.equal(await surface.draft(a,{name:'A3'}),true);stale.reject(Error('obsolete'));
+ assert.equal(await stale.result,false);assert.equal(wave(),'A3');
+ const late=await pending('A4');surface.dispose();surface.configure(config);
+ late.resolve();assert.equal(await late.result,false);await surface.select('wave',a);assert.equal(wave(),'A3');
+ assert.equal(await surface.draft(a,null),true);assert.equal(wave(),'a');
+});

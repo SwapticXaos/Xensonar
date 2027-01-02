@@ -542,10 +542,11 @@ const LiveHost=(()=>{
  }
  function savePatch(id,name,params){
   const own=isOwn(id)&&!name,pt=sanitizePatch({...saved(id),params,...(own?{}:{id:'user:'+uid(),name})});
+  if(!own&&(loadStore()?.user.length??0)>=500)throw Error('The library is full (500 sounds).');
   if(!writeUser(user=>own?user.map(q=>q.id===pt.id?pt:q):user.concat(pt)))return null;
   drafts.delete(bare(id));return PREFIX+pt.id;
  }
- function removePatch(id){drafts.delete(bare(id));return isOwn(id)&&writeUser(user=>user.filter(q=>q.id!==bare(id)))}
+ function removePatch(id){if(!isOwn(id)||!writeUser(user=>user.filter(q=>q.id!==bare(id))))return false;drafts.delete(bare(id));return true}
  const entries=()=>patches().map(q=>({value:PREFIX+q.id,label:q.name,hint:'Psy Lab'+(q.grid?' · '+q.grid:'')+' · Live: EQ, Loop-Rec, Particles & Hold Gate-Chop',originLabel:'Psy Lab'}));
  /* HOT path rule: a note-on never reads storage. The patch of a lane is looked up when the sound id changes (or on prepare(), i.e. when it is chosen / restored). */
  function engineFor(lane,id,reload){let rec=engines.get(lane);if(rec&&rec.id===id&&!reload)return rec.engine;const pt=find(id);if(!pt)return null;

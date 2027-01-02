@@ -1,34 +1,64 @@
 /* HOLOMORPH-01 · AudioWorklet, one engine per lane of the Live Room, and the host the lanes play through.
    An engine enters the lane input (__XenLiveLane): instrument EQ, Loop-Rec and stems hear it like every other synth. */
 function holoWorklet(/** @type {typeof createHolomorphKernel} */ create, /** @type {{ lo: number[]; hi: number[]; def: number[] }} */ ranges) {
+  // One silent rehearsal per AudioWorkletGlobalScope. The first real note on ANY
+  // lane retires it, so no additional rehearsal voices compete with live audio.
+  let primed = false, played = false;
+  const audio = /** @type {{currentTime: number}} */ (/** @type {unknown} */ (globalThis));
+  /** @typedef {Extract<import('../ts/holomorph/holomorph').HolomorphMessage, {t:'on'}>} Attack */
   class XenHolomorphProcessor extends AudioWorkletProcessor {
     constructor(/** @type {any} */ options) {
       super();
-      const o = options?.processorOptions ?? {};
       this.kernel = create(sampleRate, ranges);
-      this.kernel.setAll(o.params, true);
+      this.kernel.setAll(options?.processorOptions?.params, true);
       this.alive = true;
-      this.spare = new Float32Array(128);
-      // The browser compiles the kernel only after it has run for a while. A second, silent one runs first, so that the first played note is not late.
-      this.rehearsal = /** @type {import('../ts/holomorph/holomorph').HolomorphKernel | null} */ (create(sampleRate, ranges));
-      for (let i = 0; i < 5; i++) this.rehearsal?.noteOn(i + 1, 110 * (i + 1), 0.8);
       this.turn = 0;
-      this.port.onmessage = (event) => { if (event.data?.t === 'dispose') this.alive = false; else this.kernel.handle(event.data); };
+      this.scheduled = /** @type {Attack[]} */ ([]);
+      this.rehearsal = /** @type {import('../ts/holomorph/holomorph').HolomorphKernel | null} */ (null);
+      if (!primed) {
+        primed = true;
+        this.rehearsal = create(sampleRate, ranges);
+        for (let i = 0; i < 5; i++) this.rehearsal.noteOn(i + 1, 110 * (i + 1), 0.8);
+      }
+      this.port.onmessage = (event) => this.receive(event.data);
+    }
+    receive(/** @type {import('../ts/holomorph/holomorph').HolomorphMessage | null} */ m) {
+      if (!m || !this.alive) return;
+      const q = this.scheduled;
+      if (m.t === 'dispose') { this.alive = false; q.length = 0; return; }
+      if (m.t === 'alloff') q.length = 0;
+      if (m.t === 'off') {
+        for (let i = q.length - 1; i >= 0; i--) if (q[i].id === m.id) q.splice(i, 1);
+      }
+      if (m.t === 'on') {
+        played = true;
+        if (m.when !== undefined && Number.isFinite(m.when) && m.when > audio.currentTime) {
+          // Particle collisions arrive up to 20 ms ahead. Sort on receipt, oldest due last.
+          let i = q.length;
+          while (i && (q[i - 1].when ?? 0) <= m.when) i--;
+          q.splice(i, 0, m);
+          if (q.length > 64) q.shift();
+          return;
+        }
+      }
+      this.kernel.handle(m);
     }
     process(/** @type {Float32Array[][]} */ _inputs, /** @type {Float32Array[][]} */ outputs) {
-      const out = outputs[0], left = out?.[0];
-      if (!left) return this.alive;
-      if (this.spare.length < left.length) this.spare = new Float32Array(left.length);
+      if (!this.alive) return false;
+      const out = outputs[0], left = out?.[0], right = out?.[1];
+      if (!left || !right) return true;
       if (this.rehearsal) {
-        if (++this.turn % 4 === 0) {
-          if (this.turn < 20) this.rehearsal.render(left, this.spare, left.length);
-          else { this.rehearsal.bend(1 + this.turn % 5, 100 + this.turn % 400); this.rehearsal.render(left, this.spare, left.length); }
-          left.fill(0);
+        if (played || ++this.turn > 1400) this.rehearsal = null;
+        else if (this.turn % 4 === 0) {
+          if (this.turn >= 20) this.rehearsal.bend(1 + this.turn % 5, 100 + this.turn % 400);
+          this.rehearsal.render(left, right, left.length);
+          left.fill(0); right.fill(0);
         }
-        if (this.turn > 1400) this.rehearsal = null;
       }
-      this.kernel.render(left, out[1] ?? this.spare, left.length);
-      return this.alive;
+      const q = this.scheduled;
+      while (q.length && (q[q.length - 1].when ?? 0) <= audio.currentTime) this.kernel.handle(q.pop());
+      this.kernel.render(left, right, left.length);
+      return true;
     }
   }
   registerProcessor('xen-holomorph-v1', XenHolomorphProcessor);
@@ -51,12 +81,15 @@ function createHolomorphEngine(/** @type {string} */ lane, /** @type {number[]} 
   let /** @type {AudioContext | null} */ ctx = null, /** @type {AudioWorkletNode | null} */ node = null, /** @type {GainNode | null} */ out = null;
   let /** @type {Promise<AudioWorkletNode> | null} */ starting = null, closed = false, level = 1;
   // Notes that arrive while the module is loading. A note that is over by then is not played late.
-  let /** @type {{ at: number; m: import('../ts/holomorph/holomorph').HolomorphMessage }[]} */ queue = [];
+  /** @typedef {import('../ts/holomorph/holomorph').HolomorphMessage} Message */
+  const /** @type {{ at: number; m: Extract<Message, {t:'on'}> }[]} */ queue = [];
+  let /** @type {Extract<Message, {t:'tuning'}> | null} */ tuning = null;
   const params = initial.slice();
   async function start() {
     const bridge = __xenMultitrackBridge.current;
     if (!bridge) throw new Error('The audio bridge is not ready: open the Live Room once.');
     const /** @type {AudioContext} */ c = await bridge.ensureAudioReady();
+    if (closed) throw new Error('Engine closed.');
     await holoLoadModule(c);
     if (closed) throw new Error('Engine closed.');
     const n = new AudioWorkletNode(c, 'xen-holomorph-v1', { numberOfInputs: 0, numberOfOutputs: 1, outputChannelCount: [2], processorOptions: { params: params.slice() } });
@@ -66,12 +99,17 @@ function createHolomorphEngine(/** @type {string} */ lane, /** @type {number[]} 
     try { target = __XenLiveLane.input(c, lane, target, 'holomorph') || target; } catch {}
     g.connect(target);
     ctx = c; node = n; out = g;
+    if (tuning) n.port.postMessage(tuning);
     const now = performance.now();
     for (const { at, m } of queue) {
-      if (m.t === 'on' && now - at > 350 && (m.gate || queue.some((q) => q.m.t === 'off' && q.m.id === m.id))) continue;
+      if (m.gate) {
+        const elapsed = m.when !== undefined ? c.currentTime - m.when : (now - at) / 1000;
+        if (elapsed >= Math.min(m.gate, 0.35)) continue;
+        m.gate -= Math.max(0, elapsed);
+      }
       n.port.postMessage(m);
     }
-    queue = [];
+    queue.length = 0;
     return n;
   }
   const api = {
@@ -84,9 +122,23 @@ function createHolomorphEngine(/** @type {string} */ lane, /** @type {number[]} 
     send(/** @type {import('../ts/holomorph/holomorph').HolomorphMessage} */ m) {
       if (node) { node.port.postMessage(m); return; }
       if (closed) return;
-      if (m.t === 'bend') { for (const q of queue) if (q.m.t === 'on' && q.m.id === m.id) { if (m.hz > 0) q.m.hz = m.hz; if (m.kin) q.m.kin = m.kin; } return; }
-      queue.push({ at: performance.now(), m });
-      if (queue.length > 64) queue.shift();
+      if (m.t === 'alloff') { queue.length = 0; return; }
+      if (m.t === 'off' || m.t === 'bend') {
+        const i = queue.findIndex(q => q.m.id === m.id);
+        if (i < 0) return;
+        if (m.t === 'off') queue.splice(i, 1);
+        else {
+          const note = queue[i].m;
+          if (m.hz > 0) note.hz = m.hz;
+          if (m.kin) note.kin = m.kin;
+        }
+        return;
+      }
+      if (m.t === 'tuning') tuning = m;
+      else if (m.t === 'on') {
+        queue.push({ at: performance.now(), m });
+        if (queue.length > 64) queue.shift();
+      }
       api.ensure().catch(() => {});
     },
     setParam(/** @type {number} */ i, /** @type {number} */ v) { if (params[i] === v) return; params[i] = v; node?.port.postMessage({ t: 'p', i, v }); },
@@ -97,6 +149,7 @@ function createHolomorphEngine(/** @type {string} */ lane, /** @type {number[]} 
       node?.port.postMessage({ t: 'all', v: params.slice() });
     },
     setGain(/** @type {number} */ g, /** @type {boolean | undefined} */ now) {
+      if (level === g) return;
       level = g;
       if (!out || !ctx) return;
       try { if (ctx.state !== 'running') out.gain.value = g; else out.gain.setTargetAtTime(g, ctx.currentTime, now ? 0.003 : 0.02); } catch {}
@@ -104,7 +157,7 @@ function createHolomorphEngine(/** @type {string} */ lane, /** @type {number[]} 
     gain: () => level,
     ready: () => !!node,
     dispose() {
-      closed = true; queue = [];
+      closed = true; queue.length = 0;
       const n = node, g = out, c = ctx;
       node = null; out = null; ctx = null;
       if (!n || !g || !c) return;
@@ -161,7 +214,11 @@ const __holoHost = (() => {
     const m = { t: 'on', id: n, hz, vel: velocity, kin: holoKin(grid, near, e.params) };
     if (gate) m.gate = gate;
     if (options?.cap) m.cap = options.cap;
-    if (options?.lite) m.lite = 1;
+    if (options?.lite) {
+      m.lite = 1;
+      if (options.when !== undefined) m.when = options.when;
+      if (options.impact) m.impact = options.impact;
+    }
     e.send(m);
     voices.set(key, { engine: e, n, near, until: gate ? performance.now() + gate * 1000 : 0 });
     if (voices.size > 48) forget();

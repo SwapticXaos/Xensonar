@@ -17,7 +17,8 @@
 /*HOLO-KERNEL-BEGIN*/
 /** @returns {import('../ts/holomorph/holomorph').HolomorphKernel} */
 function createHolomorphKernel(/** @type {number} */ sampleRate, /** @type {{ lo: number[]; hi: number[]; def: number[] }} */ ranges) {
-  const NV = 8, NL = 7, ND = 4, TICK = 64, OS = 2, N2 = TICK * OS, NPAR = ranges.def.length;
+  // At 88.2/96 kHz the device already supplies the internal rate used for 44.1/48 kHz.
+  const NV = 8, NL = 7, ND = 4, TICK = 64, OS = sampleRate >= 88200 ? 1 : 2, N2 = TICK * OS, NPAR = ranges.def.length;
   const sr = sampleRate, osr = sr * OS, TAU = Math.PI * 2, tickSec = TICK / sr;
   const PHI = 0.6180339887498949;
   // Family tree: root, A, B, A², AB, B², B/A. `parent` moves the poles of its child.
@@ -30,18 +31,19 @@ function createHolomorphKernel(/** @type {number} */ sampleRate, /** @type {{ lo
 
   // ---- voices ----
   const vOn = new Uint8Array(NV), vGate = new Uint8Array(NV), vFast = new Uint8Array(NV), vFresh = new Uint8Array(NV), vHeld = new Uint8Array(NV), vLite = new Uint8Array(NV), vSlide = new Uint8Array(NV);
+  const vDegree = new Uint8Array(NV), vBrightness = new Float64Array(NV);
   const vId = new Float64Array(NV).fill(-1), vAge = new Float64Array(NV), vTime = new Float64Array(NV), vVel = new Float64Array(NV);
   const vLog = new Float64Array(NV), vLogTo = new Float64Array(NV), vStrike = new Float64Array(NV), vNoise = new Float64Array(NV);
   const vCap = new Float64Array(NV), vSeed = new Float64Array(NV), vEnd = new Float64Array(NV), vLastL = new Float64Array(NV), vLastR = new Float64Array(NV), vLoud = new Float64Array(NV);
   const kin = new Float64Array(NV * NL), kinTo = new Float64Array(NV * NL);
   const env = new Float64Array(NV * NL), stage = new Uint8Array(NV * NL);
-  const gainL0 = new Float64Array(NV * NL), gainR0 = new Float64Array(NV * NL), gainI0 = new Float64Array(NV * NL);
+  const gainL0 = new Float64Array(NV * NL), gainI0 = new Float64Array(NV * NL);
   // phasors (root runs at f / degree²)
   const pc = new Float64Array(NV * NL).fill(1), ps = new Float64Array(NV * NL);
   // poles: a and b of every orbit step, as they were at the end of the last tick
   const poles = new Float64Array(NV * NL * ND * 4), deep = new Float64Array(NV * 4);
-  const ramp = new Float64Array(4), deepStep = new Float64Array(4);
-  // orbit buffers of the running voice (real, imaginary) at the double rate
+  const ramp = new Float64Array(4);
+  // orbit buffers of the running voice (real, imaginary) at the internal rate
   const zx = Array.from({ length: NL }, () => new Float64Array(N2)), zy = Array.from({ length: NL }, () => new Float64Array(N2)), noiseBuf = new Float64Array(N2), coreX = new Float64Array(N2), coreY = new Float64Array(N2);
   const powers = [1, PHI, PHI * PHI, PHI * PHI * PHI], stepAngle = new Float64Array(NV * NL), pitch = new Float64Array(NL), mixL = new Float64Array(N2), mixR = new Float64Array(N2);
   let shiftRatio = 1.5, active = 0, clock = 0, seedCount = 0, degree = 2, rng = 2463534242;
@@ -94,9 +96,15 @@ function createHolomorphKernel(/** @type {number} */ sampleRate, /** @type {{ lo
   // envelope coefficients per generation, computed once per tick
   const kAttack = new Float64Array(3), kDecay = new Float64Array(3), kRelease = new Float64Array(3), decayShare = [0.5, 0.34, 0.23], releaseShare = [0.24, 0.19, 0.15];
   const fall = (/** @type {number} */ seconds) => 1 - Math.exp(-tickSec / seconds);
+  // Preserve the original 48 kHz time constants across device rates.
+  const kinK = 1 - Math.pow(1 - 0.012, 48000 / sr), sizeK = 1 - Math.pow(1 - 0.004, 48000 / sr);
   function setParam(/** @type {number} */ i, /** @type {any} */ value) {
     const v = +value;
-    if (i >= 0 && i < NPAR && v === v) target[i] = v < lo[i] ? lo[i] : v > hi[i] ? hi[i] : v;
+    if (i >= 0 && i < NPAR && v === v) {
+      target[i] = v < lo[i] ? lo[i] : v > hi[i] ? hi[i] : v;
+      // No ticks run while sleeping. The next attack must start with the edited patch.
+      if (!active && quiet > sleepTicks) cur[i] = target[i];
+    }
   }
   function setAll(/** @type {ArrayLike<number> | null | undefined} */ list, /** @type {boolean} */ now) {
     if (!list) return;
@@ -125,13 +133,15 @@ function createHolomorphKernel(/** @type {number} */ sampleRate, /** @type {{ lo
     }
     if (vOn[v]) { click[0] += vLastL[v]; click[1] += vLastR[v]; } else active++;
     const o = v * NL;
+    // A degree change reinterprets the stored root phase. Keep the old orbit until release.
+    vDegree[v] = degree; vBrightness[v] = 0;
     vOn[v] = 1; vGate[v] = 1; vFast[v] = 0; vFresh[v] = 1; vHeld[v] = 0; vSlide[v] = 0; vId[v] = id; vAge[v] = ++clock; vTime[v] = 0;
     vVel[v] = vel >= 0 ? (vel > 1.25 ? 1.25 : vel) : 0.8;
     vLog[v] = vLogTo[v] = Math.log2(safeHz(hz)); vStrike[v] = 1; vCap[v] = cap !== undefined && cap > 0 ? cap : 0; vLite[v] = lite ? 1 : 0;
     vEnd[v] = gate !== undefined && gate > 0 ? gate : 0;
     vSeed[v] = (++seedCount * PHI) % 1; vLastL[v] = vLastR[v] = 0; vLoud[v] = 1;
     for (let k = 0; k < NL; k++) {
-      env[o + k] = 0; stage[o + k] = 0; gainL0[o + k] = gainR0[o + k] = gainI0[o + k] = 0; kinTo[o + k] = 0;
+      env[o + k] = 0; stage[o + k] = 0; gainL0[o + k] = gainI0[o + k] = 0; kinTo[o + k] = 0;
       pc[o + k] = 1; ps[o + k] = 0;
     }
     setKin(v, ratios, true);
@@ -156,7 +166,14 @@ function createHolomorphKernel(/** @type {number} */ sampleRate, /** @type {{ lo
   function allOff() { for (let v = 0; v < NV; v++) vGate[v] = 0; }
   function handle(/** @type {any} */ m) {
     if (!m) return;
-    if (m.t === 'on') noteOn(+m.id, +m.hz, m.vel === undefined ? 0.8 : +m.vel, m.kin, m.cap, m.lite, m.gate);
+    if (m.t === 'on') {
+      const v = noteOn(+m.id, +m.hz, m.vel === undefined ? 0.8 : +m.vel, m.kin, m.cap, m.lite, m.gate);
+      // A collision colours only its own voice, never the other particles already sounding.
+      if (v >= 0 && m.lite && m.impact) {
+        vBrightness[v] = Math.max(0, Math.min(1, +m.impact.brightness || 0));
+        vStrike[v] += 0.5 * Math.max(0, Math.min(1, +m.impact.attackHardness || 0));
+      }
+    }
     else if (m.t === 'off') noteOff(+m.id, m.fast);
     else if (m.t === 'bend') bend(+m.id, +m.hz, m.kin, m.slide);
     else if (m.t === 'p') setParam(m.i | 0, m.v);
@@ -184,7 +201,7 @@ function createHolomorphKernel(/** @type {number} */ sampleRate, /** @type {{ lo
   }
 
   function renderVoice(/** @type {number} */ v) {
-    const o = v * NL, t = (vTime[v] += tickSec), seed = vSeed[v], m = cur[31];
+    const o = v * NL, t = (vTime[v] += tickSec), seed = vSeed[v], m = vLite[v] ? vBrightness[v] : cur[31];
     if (vHeld[v] && t >= 0.02) { vHeld[v] = 0; vGate[v] = 0; }
     if (vEnd[v] > 0 && t >= vEnd[v]) { vEnd[v] = 0; vGate[v] = 0; }
     const gate = vGate[v], fresh = vFresh[v];
@@ -227,7 +244,7 @@ function createHolomorphKernel(/** @type {number} */ sampleRate, /** @type {{ lo
     const layers = vLite[v] ? 3 : NL, anchor = cur[36]; // particles play without the grandchildren
     for (let k = 0; k < layers; k++) {
       const q = o + k, left = kinTo[q] - kin[q];
-      kin[q] = left < 1e-6 && left > -1e-6 ? kinTo[q] : kin[q] + left * 0.012;
+      kin[q] = left < 1e-6 && left > -1e-6 ? kinTo[q] : kin[q] + left * kinK;
       let hz = rootHz * Math.pow(2, kin[q]) + cur[21] * beatOf[k];
       if (k > 0) hz *= 1 + drift * 0.0012 * fractal(driftT * 1.3, seed + k * 0.37);
       pitch[k] = hz < 4 ? 4 : hz;
@@ -257,8 +274,8 @@ function createHolomorphKernel(/** @type {number} */ sampleRate, /** @type {{ lo
       const r0 = gainL0[q], i0 = gainI0[q];
       gainL0[q] = gr; gainI0[q] = gi;
 
-      // phasor step at the double rate
-      const div = k === 0 ? degree * degree : 1, w = TAU * hz / div / osr, w0 = fresh ? w : stepAngle[q], dw = (w - w0) / N2;
+      // phasor step at the internal rate
+      const div = k === 0 ? vDegree[v] * vDegree[v] : 1, w = TAU * hz / div / osr, w0 = fresh ? w : stepAngle[q], dw = (w - w0) / N2;
       // while the pitch moves, the step itself turns with every sample: a glissando without stairs
       const bendC = Math.cos(dw), bendS = Math.sin(dw), moving = dw !== 0;
       let cw = Math.cos(w0), sw = Math.sin(w0);
@@ -282,7 +299,7 @@ function createHolomorphKernel(/** @type {number} */ sampleRate, /** @type {{ lo
         let ax = deep[dO], ay = deep[dO + 1], bx = deep[dO + 2], by = deep[dO + 3];
         const dax = (nx1 - ax) / N2, day = (ny1 - ay) / N2, dbx = (nx2 - bx) / N2, dby = (ny2 - by) / N2;
         deep[dO] = nx1; deep[dO + 1] = ny1; deep[dO + 2] = nx2; deep[dO + 3] = ny2;
-        const three = degree === 3;
+        const three = vDegree[v] === 3;
         for (let i = 0; i < N2; i++) {
           if (moving) { const c = cw * bendC - sw * bendS; sw = cw * bendS + sw * bendC; cw = c; }
           const nx = x0 * cw - y0 * sw;
@@ -321,14 +338,18 @@ function createHolomorphKernel(/** @type {number} */ sampleRate, /** @type {{ lo
 
       // ---- orbit: the same map again and again ----
       const mine = gen === 0 ? steps : gen === 1 ? Math.min(steps, 3) : Math.min(steps, 2);
-      const limit = radiusLimit(hz, mine);
+      // Abyss adds two folds before the orbit. Reserve more bandwidth as their
+      // poles approach the unit circle. Use squared radii so gentle settings keep
+      // their colour; this is a spectral estimate, not a strict band limit.
+      const sub = k === 0 ? cur[4] : 0, ra = sub * 0.74, rb = sub * 0.592;
+      const limit = radiusLimit(hz / ((1 - ra * ra) * (1 - rb * rb)), mine);
       const moved = drift * fractal(driftT + k * 0.11, seed + k * 0.59);
       let radius = pull * (1 - 0.16 * gen) + moved * 0.2 * (0.25 + pull);
       // low notes get more of their upper partials, so that a melody keeps its light all the way down
       if (hz < 330) radius += (1 - radius) * 0.13 * (hz < 82.5 ? 2 : Math.log2(330 / hz)) * pull;
       radius = radius < 0 ? 0 : radius > 1 ? 1 : radius;
       radius = 1 - (1 - radius) * (1 - radius * 0.35);
-      radius += (1 - radius) * strike * 0.8;
+      radius += (1 - radius) * Math.min(1, strike * 0.8);
       radius *= 0.93;
       {
         const over = radius / (limit + 1e-9), o2 = over * over, o4 = o2 * o2;
@@ -397,7 +418,7 @@ function createHolomorphKernel(/** @type {number} */ sampleRate, /** @type {{ lo
       return;
     }
     spaceLive = true;
-    const size = (sizeNow[0] += (cur[24] - sizeNow[0]) * (sizeNow[0] > 0 ? 0.004 : 1));
+    const size = (sizeNow[0] += (cur[24] - sizeNow[0]) * (sizeNow[0] > 0 ? sizeK : 1));
     const t60 = cur[25], dk = 1 - Math.exp(-TAU * (16000 * Math.pow(900 / 16000, cur[26])) / sr), rise = cur[27];
     riseNow = rise < 0 ? -rise : rise;
     for (let i = 0; i < LINES; i++) { const len = base[i] * size; lineLen[i] = len; lineGain[i] = Math.pow(10, -3 * len / (t60 * sr)); }
@@ -422,8 +443,9 @@ function createHolomorphKernel(/** @type {number} */ sampleRate, /** @type {{ lo
       const spread = sum * (-2 / LINES);
       // two lines pass through a pair of moving heads: the cloud climbs or sinks along the tuning
       let u0 = lineOut[0] + spread, u1 = lineOut[1] + spread;
+      // Keep history current in bypass. Freezing these heads replays stale audio on re-enable.
+      s0[shiftPos] = u0; s1[shiftPos] = u1;
       if (riseNow > 0.001) {
-        s0[shiftPos] = u0; s1[shiftPos] = u1;
         for (let c = 0; c < 2; c++) {
           let ph = shiftPhase[c] + adv; ph -= Math.floor(ph); shiftPhase[c] = ph;
           let qh = ph + 0.5; qh -= Math.floor(qh);
@@ -434,8 +456,8 @@ function createHolomorphKernel(/** @type {number} */ sampleRate, /** @type {{ lo
           v += (s[k & ringMask] + (s[(k + 1) & ringMask] - s[k & ringMask]) * f) * w2;
           if (c) u1 += (v - u1) * riseNow; else u0 += (v - u0) * riseNow;
         }
-        shiftPos = (shiftPos + 1) & ringMask;
       }
+      shiftPos = (shiftPos + 1) & ringMask;
       for (let n = 0; n < LINES; n++) {
         let y = (n === 0 ? u0 : n === 1 ? u1 : lineOut[n] + spread) + (n & 1 ? xr : xl) * 0.42;
         y = y > 2 ? 2 : y < -2 ? -2 : y;
@@ -454,19 +476,25 @@ function createHolomorphKernel(/** @type {number} */ sampleRate, /** @type {{ lo
     for (let g = 0; g < 3; g++) { kAttack[g] = fall(cur[12] * (1 + 0.7 * g) * 0.42); kDecay[g] = fall(cur[13] * decayShare[g]); }
     mixL.fill(0); mixR.fill(0);
     for (let v = 0; v < NV; v++) if (vOn[v]) renderVoice(v);
-    // ---- half-band decimation of the sum ----
-    for (let i = 0; i < N2; i++) { histL[HB - 1 + i] = mixL[i]; histR[HB - 1 + i] = mixR[i]; }
+    // A stolen voice ends in the internal-rate mix. Its fade must pass through the same
+    // filter as its last samples, or both play at once for the FIR group delay.
     let cl = click[0], cr = click[1];
-    const fade = Math.exp(-1 / (sr * 0.0026));
-    for (let i = 0; i < TICK; i++) {
-      const c = i * 2 + HC;
-      let l = histL[c] * hb[HC], r = histR[c] * hb[HC];
-      for (let n = 1; n <= HC; n += 2) { const h = hb[HC + n]; l += h * (histL[c - n] + histL[c + n]); r += h * (histR[c - n] + histR[c + n]); }
-      cl *= fade; cr *= fade;
-      outL[i] = l + cl; outR[i] = r + cr;
+    if (cl || cr) {
+      const fade = Math.exp(-1 / (osr * 0.0026));
+      for (let i = 0; i < N2; i++) { mixL[i] += cl *= fade; mixR[i] += cr *= fade; }
+      click[0] = Math.abs(cl) < 1e-7 ? 0 : cl; click[1] = Math.abs(cr) < 1e-7 ? 0 : cr;
     }
-    click[0] = cl < 1e-7 && cl > -1e-7 ? 0 : cl; click[1] = cr < 1e-7 && cr > -1e-7 ? 0 : cr;
-    histL.copyWithin(0, N2); histR.copyWithin(0, N2);
+    if (OS === 1) { outL.set(mixL); outR.set(mixR); }
+    else {
+      histL.set(mixL, HB - 1); histR.set(mixR, HB - 1);
+      for (let i = 0; i < TICK; i++) {
+        const c = i * 2 + HC;
+        let l = histL[c] * hb[HC], r = histR[c] * hb[HC];
+        for (let n = 1; n <= HC; n += 2) { const h = hb[HC + n]; l += h * (histL[c - n] + histL[c + n]); r += h * (histR[c - n] + histR[c + n]); }
+        outL[i] = l; outR[i] = r;
+      }
+      histL.copyWithin(0, N2); histR.copyWithin(0, N2);
+    }
     // ---- tone: two gentle poles, and no direct current ----
     const tk = 1 - Math.exp(-TAU * Math.min(cur[29], sr * 0.45) / sr), skip = cur[29] > 19000;
     let a0 = toneState[0], a1 = toneState[1], b0 = toneState[2], b1 = toneState[3], x1 = dc[0], y1 = dc[1], x2 = dc[2], y2 = dc[3];
@@ -486,18 +514,21 @@ function createHolomorphKernel(/** @type {number} */ sampleRate, /** @type {{ lo
     renderSpace();
     const level = cur[30] * 1.35;
     peak = 0;
+    let tailQuiet = true;
     for (let i = 0; i < TICK; i++) {
+      // A muted output must not freeze a loud reverb in memory.
+      if (!active && (Math.abs(outL[i]) > 2e-5 || Math.abs(outR[i]) > 2e-5)) tailQuiet = false;
       let l = outL[i] * level, r = outR[i] * level;
       // transparent up to about −4 dB, then a soft knee
       if (l > 0.6 || l < -0.6) { const s = l < 0 ? -1 : 1, e = (l * s - 0.6) / 0.4; l = s * (0.6 + 0.4 * e / (1 + e)); }
       if (r > 0.6 || r < -0.6) { const s = r < 0 ? -1 : 1, e = (r * s - 0.6) / 0.4; r = s * (0.6 + 0.4 * e / (1 + e)); }
       outL[i] = l; outR[i] = r;
       const a = l < 0 ? -l : l, b = r < 0 ? -r : r;
+      if (!(a <= 1.01 && b <= 1.01)) { reset(); return; }
       if (a > peak) peak = a;
       if (b > peak) peak = b;
     }
-    if (!(peak <= 1.01)) reset();
-    quiet = active === 0 && peak < 2e-5 ? quiet + 1 : 0;
+    quiet = active === 0 && tailQuiet && peak < 2e-5 ? quiet + 1 : 0;
   }
   /** Silence and clean memories; also the answer to a value that is not a number. */
   function reset() {

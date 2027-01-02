@@ -66,5 +66,13 @@ box.globalThis=box;vm.createContext(box);
   assert.equal(subs.size,0,'unsubscribed from grid when last lane dropped');
  }
  H.dispose();assert.deepEqual(JSON.parse(JSON.stringify(H.status().lanes)),[]);
+ const full={format:'xensonar.psylab',version:1,working:{id:'w',name:'w',params:[]},user:Array.from({length:500},(_,i)=>({id:'user:'+i,name:'Own '+i,params:[]}))};
+ store[Chunk.__test.STORE_KEY]=JSON.stringify(full);
+ const draftId='psylab:factory:Liquid Bell', draft=H.find(draftId).params.slice();
+ draft[0]=H.PARAMS[0][3];H.draft(draftId,draft);
+ assert.throws(()=>H.savePatch(draftId,'Overflow',draft),/full/);
+ assert.equal(store[Chunk.__test.STORE_KEY],JSON.stringify(full));
+ assert.equal(H.find(draftId).params[0],draft[0]);
+ assert.equal(H.savePatch('psylab:user:0','',draft),'psylab:user:0','existing sounds remain writable');
  console.log('PASS ROOM5-08 live host contract');
 })().catch(e=>{console.error(e);process.exit(1)});

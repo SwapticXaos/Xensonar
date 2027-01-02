@@ -120,11 +120,12 @@ const __xenSoundWindow = (() => {
     const save = el('button', { type: 'button', textContent: 'Save', title: 'Save the changes in this sound', onclick: () => {
       try {
         const id = model.commit?.(o.id);
+        failure = id === false ? 'The sound could not be saved.' : '';
         if (typeof id === 'string' && id !== o.id) { const old = o.id; o.id = id; past = []; o.choose(id); __XenSoundPanel.follow(old, id); }
       } catch (error) { failure = why(error); }
       build();
     } });
-    const undo = el('button', { type: 'button', textContent: 'Undo', title: 'Back to the values before the last change', onclick: () => { const was = past.pop(); if (was) model.edit(o.id, was.params); build(); } });
+    const undo = el('button', { type: 'button', textContent: 'Undo', title: 'Back to the values before the last change', onclick: () => { const was = past.pop(); if (was && was.id === o.id) model.edit(o.id, was.params); build(); } });
     const notes = /** @type {(() => void)[]} */ ([]);
     const remember = () => { past.push({ id: o.id, params: copy(model.params(o.id)) }); if (past.length > 40) past.shift(); };
     const update = () => {
@@ -190,9 +191,21 @@ const __xenSoundWindow = (() => {
       } }));
       if (model.importText) row.append(el('button', { type: 'button', textContent: 'Import', title: 'Open a sound file', onclick: () => {
         const input = el('input', { type: 'file', accept: '.json,application/json' });
+        const selected = o.id;
+        const current = () => open === o && o.id === selected && row.isConnected;
         input.onchange = async () => {
-          try { const ids = /** @type {any} */ (model).importText(await /** @type {FileList} */ (input.files)[0].text()); failure = ''; if (ids.length) { o.id = ids[0]; o.choose(ids[0]); } }
-          catch (error) { failure = error instanceof SyntaxError ? 'This is not a sound file.' : String(/** @type {any} */ (error)?.message ?? error); }
+          const file = input.files?.[0];
+          if (!file) return;
+          try {
+            const json = await file.text();
+            if (!current()) return;
+            const ids = model.importText?.(json);
+            failure = '';
+            if (ids?.length) { past = []; o.id = ids[0]; o.choose(ids[0]); }
+          } catch (error) {
+            if (!current()) return;
+            failure = error instanceof SyntaxError ? 'This is not a sound file.' : why(error);
+          }
           build();
         };
         input.click();
@@ -202,7 +215,7 @@ const __xenSoundWindow = (() => {
         del.onclick = () => {
           if (!sureTimer) { del.textContent = 'Sure?'; sureTimer = window.setTimeout(() => { sureTimer = 0; del.textContent = 'Delete'; }, 3000); return; }
           const gone = o.id;
-          try { if (!model.remove?.(gone)) return; } catch (error) { failure = why(error); build(); return; }
+          try { if (!model.remove?.(gone)) { failure = 'The sound could not be deleted.'; build(); return; } failure = ''; } catch (error) { failure = why(error); build(); return; }
           o.id = model.fallback; o.choose(model.fallback); __XenSoundPanel.follow(gone, model.fallback); past = []; build();
         };
         row.append(del);

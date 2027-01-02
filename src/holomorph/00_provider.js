@@ -60,6 +60,16 @@ const __XenHolomorph = (() => {
     const e = cursor?.expression?.();
     return typeof e === 'number' && Number.isFinite(e) ? Math.max(0.12, Math.min(2, 1 + e * 2.35)) : 1;
   }
+  // Lane gain is independent of gesture strength, including held notes and effect tails.
+  function syncGain(/** @type {string} */ lane, now = false) {
+    const v = cursor?.laneVolume?.(lane);
+    const scale = typeof v === 'number' && Number.isFinite(v) ? Math.max(0, Math.min(1, v)) / (lane === 'particle' ? 0.165 : 0.3) : 1;
+    loaded()?.gain(lane, scale * (lane === 'keyboard' ? exprLast : 1), now);
+  }
+  function syncVolumes() {
+    if (!loaded()) return;
+    syncGain('wave'); syncGain('keyboard'); syncGain('particle');
+  }
   function gradient() {
     const g = cursor?.grad?.();
     return g ? __XenPsyLab.law(g.tOn, g.tMode, g.x / Math.max(1, g.width)) : null;
@@ -78,7 +88,7 @@ const __XenHolomorph = (() => {
     octPos += (up - octPos) * (1 - Math.exp(-dt / 0.04));
     if (Math.abs(up - octPos) < 0.002) octPos = up;
     const level = expression();
-    if (Math.abs(level - exprLast) > 0.003) { exprLast = level; host.gain('keyboard', level); }
+    if (Math.abs(level - exprLast) > 0.003) { exprLast = level; syncGain('keyboard'); }
     const x = gradient();
     for (const f of followers.values()) {
       let target;
@@ -113,9 +123,15 @@ const __XenHolomorph = (() => {
     const host = load().host, particle = lane === 'particle', preview = req.isPreview === true;
     const gated = preview || particle || req.isHoldPulse === true || Number.isFinite(req.gateMs);
     const keyId = req.keyId || (preview ? 'prev' : 'n' + ++serial % 64), key = keyOf(lane, keyId);
-    const velocity = req.velocity ?? 0.8;
+    const velocity = cursor?.laneVolume && typeof req.rawVelocity === 'number' && Number.isFinite(req.rawVelocity)
+      ? Math.max(0, Math.min(1.2, req.rawVelocity)) : req.velocity ?? 0.8;
     unpoint(key); deferred.delete(key); unfollow(key);
-    if (lane === 'keyboard' && !preview) { exprLast = expression(); host.gain(lane, exprLast, true); }
+    if (lane === 'keyboard') exprLast = preview ? 1 : expression();
+    const start = (/** @type {number} */ pitch, /** @type {import('../ts/holomorph/holomorph').HolomorphNoteOptions | undefined} */ options = undefined) => {
+      const ok = host.start(lane, keyId, req.id, pitch, velocity, req.macro, options);
+      syncGain(lane, true);
+      return ok;
+    };
     if (!followers.size) octPos = octaveKey();
     const raised = particle || preview ? hz : hz * Math.pow(2, octPos);
     if (gated) {
@@ -123,17 +139,17 @@ const __XenHolomorph = (() => {
       const gateMs = Number.isFinite(req.gateMs) ? /** @type {number} */ (req.gateMs) : preview ? 520 : particle ? 220 : Math.max(40, Math.min((beat || 240) * 0.72, 420));
       // pulses may ring into the next one, never pile up; swarms stay light
       const cap = particle ? 1.4 : req.isHoldPulse ? Math.max(0.25, Math.min(2.5, (beat || 400) / 500)) : undefined;
-      return host.start(lane, keyId, req.id, raised, velocity, req.macro, { gateMs, cap, lite: particle });
+      return start(raised, { gateMs, cap, lite: particle, when: req.when, impact: req.impact });
     }
     if (lane === 'keyboard') {
-      if (!host.start(lane, keyId, req.id, raised, velocity, req.macro)) return false;
+      if (!start(raised)) return false;
       follow(lane, keyId, hz, raised, 'wheel');
       return true;
     }
-    if (!req.pointer) return host.start(lane, keyId, req.id, raised, velocity, req.macro, { gateMs: 600 });
+    if (!req.pointer) return start(raised, { gateMs: 600 });
     // the mouse: without Snap the note begins on the grid tone under the pointer and glides from there
     const begin = cursor?.snap?.() === true ? hz : host.land(lane, hz, req.id), sounding = begin * Math.pow(2, octPos);
-    if (!host.start(lane, keyId, req.id, sounding, velocity, req.macro)) return false;
+    if (!start(sounding)) return false;
     follow(lane, keyId, begin, sounding, 'cursor');
     // a button that loses the focus also sends "blur" through the window; only the window itself counts
     const end = (/** @type {Event} */ e) => { if (e.type === 'blur' && e.target !== window) return; unpoint(key); stop(lane, keyId, false); };
@@ -175,7 +191,13 @@ const __XenHolomorph = (() => {
     id: 'holomorph', label: 'Holomorph', order: 35, prefix: PREFIX, builtin: true, directDispatch: true,
     capabilities: { envelope: 'sustained', pitchMode: 'hz', targets: ['wave', 'keyboard', 'particle'], supportsHoldPattern: true, supportsGlide: true, supportsPan: false, maxParticleVoices: 8 },
     entries,
-    warm: (lane, id) => isId(id) && load().host.prepare(lane, id),
+    warm(lane, id) {
+      if (!isId(id)) return false;
+      const ok = load().host.prepare(lane, id);
+      syncGain(lane, true);
+      return ok;
+    },
+    syncVolumes,
     trigger,
     bend: (lane, keyId, hz) => loaded()?.bend(lane, keyId, hz),
     macro: (lane, value) => loaded()?.macro(lane, value),
